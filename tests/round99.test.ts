@@ -208,3 +208,16 @@ test('the table menu is filled from the app: categories, sold out, specials, men
   assert.equal(mealAt(23 * 60), 'late')
   assert.equal(mealAt(2 * 60), 'late')
 })
+
+test('Round 101: an unsaved look survives the preview link, and junk is ignored', async () => {
+  const { encodePreview, decodePreview } = await import('../lib/table-menu-data.ts')
+  const { normalizeDesign, DEFAULT_DESIGN } = await import('../lib/menu-design.ts')
+  const design = { ...DEFAULT_DESIGN, mode: 'style', style: 'lotus', way: 2, colours: ['#7A2E5A', '#F5EBDD', '#E8A33D'] }
+  const link = encodePreview(design)
+  assert.match(link, /^[A-Za-z0-9_-]+$/)
+  assert.deepEqual(normalizeDesign(decodePreview(link), null), normalizeDesign(design, null))
+  assert.equal(decodePreview(null), null)
+  assert.equal(decodePreview('not-base64!!'), null)
+  assert.equal(decodePreview(encodePreview('just text')), null)
+  assert.equal(decodePreview('a'.repeat(9000)), null)
+})

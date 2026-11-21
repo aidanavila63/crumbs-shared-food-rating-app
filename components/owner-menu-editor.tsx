@@ -297,17 +297,17 @@ export function OwnerMenu({
         ) : (
           <input className="field !min-h-10 text-sm" aria-label="Price" inputMode="decimal" placeholder={effect === 'addons' ? 'Extra cost, e.g. 1.50' : 'Price'} value={d.price} onChange={(e) => set({ price: e.target.value })} />
         )}
-        <div className="chip-row" aria-label="Course">
+        <div className="flex flex-wrap gap-1.5" aria-label="Course">
           {COURSES.map((c) => (
             <button key={c.id} type="button" aria-pressed={d.course === c.id} className={`chip chip-sm ${d.course === c.id ? 'chip-active' : ''}`} onClick={() => set({ course: d.course === c.id ? null : c.id })}>{c.label}</button>
           ))}
         </div>
-        <div className="chip-row" aria-label="Diet">
+        <div className="flex flex-wrap gap-1.5" aria-label="Diet">
           {DIET_FILTERS.map((t) => (
             <button key={t} type="button" aria-pressed={d.diet.includes(t)} className={`chip chip-sm ${d.diet.includes(t) ? 'chip-active' : ''}`} onClick={() => set({ diet: toggle(d.diet, t) })}>{t}</button>
           ))}
         </div>
-        <div className="chip-row" aria-label="Badges">
+        <div className="flex flex-wrap gap-1.5" aria-label="Badges">
           {BADGES.map((t) => (
             <button key={t} type="button" aria-pressed={d.badges.includes(t)} className={`chip chip-sm ${d.badges.includes(t) ? 'chip-active' : ''}`} onClick={() => set({ badges: toggle(d.badges, t) })}>{t}</button>
           ))}
@@ -324,7 +324,7 @@ export function OwnerMenu({
               <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">Own language</span>
               <input className="field !min-h-10 min-w-0 flex-1 text-sm" maxLength={120} placeholder="e.g. 唐揚げ" value={d.local} onChange={(e) => set({ local: e.target.value })} />
             </label>
-            <div className="flex items-center gap-2" role="radiogroup" aria-label="Spice">
+            <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Spice">
               <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">Spice</span>
               {[0, 1, 2, 3].map((n) => (
                 <button key={n} type="button" role="radio" aria-checked={d.spice === n} className={`chip chip-sm ${d.spice === n ? 'chip-active' : ''}`} onClick={() => set({ spice: n })}>{n === 0 ? 'None' : '🌶'.repeat(n)}</button>
@@ -340,20 +340,19 @@ export function OwnerMenu({
         <details className="text-sm" open={!!(d.served.length || d.menu || d.from || d.to) || undefined}>
           <summary className="cursor-pointer font-semibold">When it’s served, which menu, seasonal</summary>
           <div className="mt-2 flex flex-col gap-2">
-            <div className="chip-row" aria-label="Served at">
+            <div className="flex flex-wrap gap-1.5" aria-label="Served at">
               {SERVED.map((t) => (
                 <button key={t.id} type="button" aria-pressed={d.served.includes(t.id)} className={`chip chip-sm ${d.served.includes(t.id) ? 'chip-active' : ''}`} onClick={() => set({ served: toggle(d.served, t.id) })}>{t.label}</button>
               ))}
             </div>
-            <input className="field !min-h-10 text-sm" aria-label="Which menu" list="owner-menu-names" maxLength={30} placeholder="Menu: blank = main (or Brunch, Drinks…)" value={d.menu} onChange={(e) => set({ menu: e.target.value })} />
-            <div className="flex gap-2">
-              <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">Seasonal from
-                <input className="field !min-h-10 w-full min-w-0 text-sm" type="date" value={d.from} onChange={(e) => set({ from: e.target.value })} />
-              </label>
-              <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">until
-                <input className="field !min-h-10 w-full min-w-0 text-sm" type="date" min={d.from || undefined} value={d.to} onChange={(e) => set({ to: e.target.value })} />
-              </label>
-            </div>
+            <input className="field !min-h-10 text-sm" aria-label="Which menu" list="owner-menu-names" maxLength={30} placeholder="Menu name (blank = main menu)" value={d.menu} onChange={(e) => set({ menu: e.target.value })} />
+            {/* stacked: iPhone date boxes won't shrink to half the card */}
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">Seasonal from
+              <input className="field !min-h-10 block w-full min-w-0 appearance-none text-sm" type="date" value={d.from} onChange={(e) => set({ from: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">until
+              <input className="field !min-h-10 block w-full min-w-0 appearance-none text-sm" type="date" min={d.from || undefined} value={d.to} onChange={(e) => set({ to: e.target.value })} />
+            </label>
           </div>
         </details>
         <div className="flex gap-2">
@@ -420,7 +419,7 @@ export function OwnerMenu({
 
   const loose = inSection(null)
   return (
-    <section className="surface flex flex-col gap-3">
+    <section className="surface flex min-w-0 flex-col gap-3 overflow-x-clip">
       <div className="flex items-baseline justify-between">
         <h3 className="font-serif text-xl font-bold">Menu</h3>
         <span className="text-xs text-muted-foreground">{menu.length} dishes</span>
@@ -482,7 +481,7 @@ export function OwnerMenu({
       })}
 
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); saveCategory(null, newCat, '', { effect: 'list', sizes: [], show_prices: true, note: '', label: '' }) }}>
-        <input className="field !min-h-10 min-w-0 flex-1 text-sm" aria-label="New category" placeholder="New category (Pizza, Flavours…)" maxLength={40} value={newCat} onChange={(e) => setNewCat(e.target.value)} />
+        <input className="field !min-h-10 min-w-0 flex-1 text-sm" aria-label="New category" placeholder="New category" maxLength={40} value={newCat} onChange={(e) => setNewCat(e.target.value)} />
         <button className="secondary !min-h-10 shrink-0 text-sm" disabled={!newCat.trim()}><Plus size={15} className="mr-1 inline" />Category</button>
       </form>
 

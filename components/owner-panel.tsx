@@ -353,7 +353,7 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   const utc = (r.opening_hours as Hours | null)?.utc ?? localUtcOffset()
   return (
     // O12 (Round 95): two columns on a computer (.owner-wide in polish.css)
-    <div className="owner-wide stagger flex flex-col gap-4">
+    <div className="owner-wide stagger flex min-w-0 flex-col gap-4 overflow-x-clip">
       <div className="surface flex flex-col gap-1">
         <VerifiedBadge />
         <p className="text-sm text-muted-foreground">
@@ -418,7 +418,7 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
             <div key={f} className="profile-row flex flex-col gap-1 py-2">
               <div className="flex items-start gap-2">
                 <span className="w-16 shrink-0 text-sm font-semibold">{LABEL[f]}</span>
-                <span className="min-w-0 flex-1 text-sm">
+                <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
                   {text ?? <span className="text-muted-foreground">Not set</span>}
                 </span>
                 {editing !== f && (

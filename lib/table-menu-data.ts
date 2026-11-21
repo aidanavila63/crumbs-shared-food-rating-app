@@ -151,3 +151,18 @@ export function buildTableMenu(
     hasLocal: all.some((i) => !!i.local) || sections.some((s) => !!s.local) || !!src.name_local,
   }
 }
+
+/** Round 101: an owner's unsaved look rides in the "Preview this look" link (?preview=…), so they can
+ * see it on the real menu before saving. Only changes what that one phone shows. */
+export function encodePreview(design: unknown): string {
+  return btoa(JSON.stringify(design)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+export function decodePreview(raw: string | null | undefined): unknown {
+  if (!raw || raw.length > 8000) return null
+  try {
+    const value = JSON.parse(atob(raw.replace(/-/g, '+').replace(/_/g, '/')))
+    return value && typeof value === 'object' ? value : null
+  } catch {
+    return null
+  }
+}

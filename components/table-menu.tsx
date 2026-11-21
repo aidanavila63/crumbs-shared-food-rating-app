@@ -14,7 +14,7 @@ import { MenuView } from './menu-view'
 import { countTap } from '@/lib/taps'
 import { restaurantPath, type PublicRestaurant } from '@/lib/public-page'
 import { isNight, normalizeDesign, resolveLook, seasonFor, torontoMinutes } from '@/lib/menu-design'
-import { buildTableMenu, mealAt, MEAL_LABEL, menuNames } from '@/lib/table-menu-data'
+import { buildTableMenu, decodePreview, mealAt, MEAL_LABEL, menuNames } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { photoUrl } from '@/lib/photos'
 
@@ -27,9 +27,28 @@ function Pill({ on, onClick, children, label, t }: { on: boolean; onClick: () =>
   )
 }
 
+function readPreview(): unknown {
+  try {
+    return decodePreview(new URLSearchParams(window.location.search).get('preview'))
+  } catch {
+    return null
+  }
+}
+
 export function TableMenu({ data }: { data: PublicRestaurant }) {
-  useEffect(() => countTap(data.id, 'table_menu', data.claimed), [data.id, data.claimed])
-  const design = useMemo(() => normalizeDesign(data.menu_design, data.menu_theme), [data.menu_design, data.menu_theme])
+  // an owner trying a look before saving it: shown only to them, and not counted as a scan
+  const [preview, setPreview] = useState<unknown>(null)
+  useEffect(() => {
+    const p = readPreview()
+    if (p) setTimeout(() => setPreview(p), 0)
+    else countTap(data.id, 'table_menu', data.claimed)
+  }, [data.id, data.claimed])
+  const design = useMemo(() => normalizeDesign(preview ?? data.menu_design, data.menu_theme), [preview, data.menu_design, data.menu_theme])
+  // Round 101: a way back — to wherever you came from, or the restaurant's Crumbs page
+  const goBack = () => {
+    if (window.history.length > 1) window.history.back()
+    else window.location.href = data.city && data.slug ? restaurantPath(data.city, data.slug) : '/'
+  }
   // the phone's clock (not the server's: the page is kept for up to an hour)
   const [clock, setClock] = useState<Date | null>(null)
   useEffect(() => {
@@ -56,39 +75,42 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
   const season = today ? seasonFor(today, design) : null
   const t = look.theme
   const bar = { ink: t.ink, bg: t.bg, line: t.line }
-  const showBar = built.diets.length > 0 || built.hasLocal || names.length > 1 || built.notNow > 0 || wholeMenu
 
   return (
     <div className="table-menu min-h-dvh" style={{ background: look.style?.frame || look.layout === 'board' ? '#1C1C1E' : t.bg, color: t.ink }}>
       <div className="mx-auto flex max-w-[520px] flex-col">
-        {showBar && (
-          <nav aria-label="Menu options" className="sticky top-0 z-10 flex flex-col gap-2 px-3 py-2"
-            style={{ background: `${t.bg}F2`, borderBottom: `1px solid ${t.line}`, backdropFilter: 'blur(6px)' }}>
-            {names.length > 1 && (
-              <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Which menu">
-                {names.map((n) => (
-                  <Pill key={n || 'main'} t={bar} on={(menuName ?? names[0]) === n} onClick={() => setMenuName(n)}>{n || 'Menu'}</Pill>
-                ))}
-              </div>
-            )}
-            <div className="flex gap-1.5 overflow-x-auto">
-              {built.diets.map((d) => (
-                <Pill key={d} t={bar} on={diet === d} onClick={() => setDiet(diet === d ? null : d)}>{d}</Pill>
+        <nav aria-label="Menu options" className="sticky top-0 z-10 flex flex-col gap-2 px-3 py-2"
+          style={{ background: `${t.bg}F2`, borderBottom: `1px solid ${t.line}`, backdropFilter: 'blur(6px)' }}>
+          {names.length > 1 && (
+            <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Which menu">
+              {names.map((n) => (
+                <Pill key={n || 'main'} t={bar} on={(menuName ?? names[0]) === n} onClick={() => setMenuName(n)}>{n || 'Menu'}</Pill>
               ))}
-              {built.hasLocal && <Pill t={bar} on={local} onClick={() => setLocal(!local)} label="Show names in the restaurant’s own language">{local ? 'English names' : 'Original names'}</Pill>}
-              <Pill t={bar} on={big} onClick={() => setBig(!big)} label="Bigger text">A+</Pill>
             </div>
-            {(built.notNow > 0 || wholeMenu) && (
-              <p className="m-0 text-xs" style={{ color: t.muted }}>
-                {wholeMenu ? 'Showing the whole menu. ' : `${MEAL_LABEL[mealAt(torontoMinutes(clock ?? new Date()))]} menu: ${built.notNow} dish${built.notNow === 1 ? '' : 'es'} served at other times. `}
-                <button type="button" className="font-semibold underline" style={{ color: t.ink }} onClick={() => setWholeMenu(!wholeMenu)}>
-                  {wholeMenu ? 'Show what’s served now' : 'Show the whole menu'}
-                </button>
-              </p>
-            )}
-            {diet && <p className="m-0 text-xs" style={{ color: t.muted }}>Labels come from the restaurant. Always check with your server about allergies.</p>}
-          </nav>
-        )}
+          )}
+          {!!preview && (
+            <p className="m-0 rounded-lg px-2 py-1 text-xs font-semibold" style={{ background: t.ink, color: t.bg }}>
+              Preview of your unsaved look. Diners still see the saved one until you tap Save look.
+            </p>
+          )}
+          <div className="flex gap-1.5 overflow-x-auto">
+            <Pill t={bar} on={false} onClick={goBack} label="Back">‹ Back</Pill>
+            {built.diets.map((d) => (
+              <Pill key={d} t={bar} on={diet === d} onClick={() => setDiet(diet === d ? null : d)}>{d}</Pill>
+            ))}
+            {built.hasLocal && <Pill t={bar} on={local} onClick={() => setLocal(!local)} label="Show names in the restaurant’s own language">{local ? 'English names' : 'Original names'}</Pill>}
+            <Pill t={bar} on={big} onClick={() => setBig(!big)} label="Bigger text">A+</Pill>
+          </div>
+          {(built.notNow > 0 || wholeMenu) && (
+            <p className="m-0 text-xs" style={{ color: t.muted }}>
+              {wholeMenu ? 'Showing the whole menu. ' : `${MEAL_LABEL[mealAt(torontoMinutes(clock ?? new Date()))]} menu: ${built.notNow} dish${built.notNow === 1 ? '' : 'es'} served at other times. `}
+              <button type="button" className="font-semibold underline" style={{ color: t.ink }} onClick={() => setWholeMenu(!wholeMenu)}>
+                {wholeMenu ? 'Show what’s served now' : 'Show the whole menu'}
+              </button>
+            </p>
+          )}
+          {diet && <p className="m-0 text-xs" style={{ color: t.muted }}>Labels come from the restaurant. Always check with your server about allergies.</p>}
+        </nav>
         <div style={{ zoom: big ? 1.18 : 1 }}>
           <MenuView data={built.data} design={design} look={look} season={season} diner={{ diet, local }} photoUrl={photoUrl} />
         </div>

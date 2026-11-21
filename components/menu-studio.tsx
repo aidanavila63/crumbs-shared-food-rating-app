@@ -10,6 +10,7 @@ import {
   type EffectId, type MenuDesign, type SectionDisplay, artColour, bgCss, frameById, normHex, pairingFont, resolveLook, seasonFor, styleById,
 } from '@/lib/menu-design'
 import { menuFont } from '@/lib/menu-fonts'
+import { encodePreview } from '@/lib/table-menu-data'
 import { MenuView, type MenuViewData } from './menu-view'
 import { Switch } from './switch'
 
@@ -291,7 +292,12 @@ export function MenuLookStudio({
             {saving ? 'Saving…' : dirty ? 'Save look' : 'Saved'}
           </button>
           {dirty && <button type="button" className="secondary" onClick={() => setD(initial)}>Undo changes</button>}
-          {previewLink && <a className="text-sm font-semibold text-primary underline" href={previewLink} target="_blank" rel="noopener noreferrer">See what diners see</a>}
+          {previewLink && (
+            // Round 101: unsaved changes open as a preview of this look (diners still see the saved one)
+            <a className="text-sm font-semibold text-primary underline" href={dirty ? `${previewLink}?preview=${encodePreview(d)}` : previewLink} target="_blank" rel="noopener noreferrer">
+              {dirty ? 'Preview this look on your menu' : 'See what diners see'}
+            </a>
+          )}
         </div>
       </div>
 

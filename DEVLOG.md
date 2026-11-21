@@ -1,9 +1,9 @@
 # Crumbs devlog
 
 ## Current state (Nov 20 — read this first)
-- **Live:** Rounds 1–99 (Aidan pushed Round 99 as `bb855dd` on Nov 18). SQL: 39 files confirmed run; `20261204_round99` (the 40th) not yet confirmed.
-- **Round 100 (no SQL), built, not pushed:** Google sign-in always shows the account picker.
-- **Next:** Aidan's phone test of Round 99 (real menu, real logo, printing a tent).
+- **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
+- **Round 101 (no SQL), built, not pushed:** fixes from Aidan's Round 99 phone test.
+- **Next:** the rest of the Round 99 phone test (look studio, print).
 
 ## Earlier state (Nov 17)
 - `main` is live on Vercel with **Rounds 1–83**. Aidan applied `crumbs-rounds77-83.patch` and pushed on Nov 17 (7893900..a216922), ran all seven SQL files (Admin → Database updates: 28 of 28, newest `20261122_round83`) and tested everything on his phone: all good. A long group name ends in "…" in the header, as designed; he may want look-and-feel changes later.
@@ -1087,3 +1087,11 @@ Aidan (Nov 18), after the design previews: "Do it all" — and "the sold out tod
 Aidan (Nov 20): logged out of Crumbs on his phone, and "Continue with Google" went straight into a different Google account of his. Google skips its account picker when it thinks it knows which account you want. Now the button asks Google to always show the picker (`prompt: 'select_account'` in `components/sign-in-form.tsx`). No SQL. Signing in by email (magic link or the 6-digit code) was already a way around it.
 **Checks:** typecheck; unit tests.
 **Not verified:** on a phone with several Google accounts (no Google sign-in here). If a Crumbs account was made for the wrong Google account, it's an empty separate account; it can be removed in Supabase → Authentication → Users.
+
+## Round 101 - Round 99 phone-test fixes: a way back from the table menu, preview before saving, editor fits the phone (Nov 20, Claude)
+Aidan's phone test of Round 99 (screenshots): there was no way back from the table menu to the app; "See what diners see" only showed changes after saving; and on the menu editor the chip rows ran off the card, the "until" date box and the spice row stuck out, and the whole owner page could be pushed sideways (the restaurant's long website link didn't wrap). No SQL.
+- **Back:** the table menu's top bar is always there now and starts with "‹ Back" — back to where you came from, or the restaurant's Crumbs page when the menu was opened straight from a QR scan.
+- **Preview before saving:** with unsaved changes the studio's link reads "Preview this look on your menu" and carries the look in the link (`?preview=…`, `encodePreview`/`decodePreview` in `lib/table-menu-data.ts`). The menu then shows that look with a note that diners still see the saved one; it only changes that phone's view, and preview visits aren't counted as scans. Saved menu content (categories, prices, sold out) already showed straight away.
+- **Fits the phone:** diet, badge, course and served-at chips wrap onto more lines; spice wraps; the two seasonal dates are stacked full width; shorter placeholders ("New category", "Menu name (blank = main menu)"); long values in Details wrap anywhere; the owner page and Menu card can't be pushed sideways.
+**Checks:** 267 unit tests (new: the preview link round-trips a look and ignores junk); typecheck; eslint (no new warnings); demo build + headless Chrome at 390 px: dish editor with both sections open fits the card, preview link opens the menu with the unsaved look and the note, Back returns to the app, no page errors.
+**Not verified:** on Aidan's iPhone (iOS date boxes, the home-screen app's Back).
