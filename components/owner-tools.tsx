@@ -304,7 +304,7 @@ export function OwnerTableQr({
         <OsRow icon={<Printer size={19} />} title="Print table tents or a paper menu" sub="Matches your look" href={`${link}/print`} />
       </OsGroup>
       {open && computer && studio && createPortal(
-        <div className="fixed inset-0 z-[80] flex flex-col bg-[var(--background)]" role="dialog" aria-modal="true" aria-label={`Menu designer for ${name}`}>
+        <div className="fixed inset-0 z-[80] flex flex-col bg-[var(--card)]" role="dialog" aria-modal="true" aria-label={`Menu designer for ${name}`}>
           <header className="flex items-center gap-3 border-b border-border px-5 py-3">
             <QrCode size={20} aria-hidden="true" />
             <h2 className="min-w-0 flex-1 truncate font-serif text-xl font-bold">Menu designer · {name}</h2>

@@ -2,7 +2,7 @@
 
 ## Current state (Nov 20 — read this first)
 - **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
-- **Rounds 101–103, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41).
+- **Rounds 101–103, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL).
 - **Next:** the rest of the Round 99 phone test (look studio, print).
 
 ## Earlier state (Nov 17)
@@ -1116,3 +1116,11 @@ Aidan (Nov 25): make the owner area "more modern and slick" on phone and compute
 - What's new card updated (`2026-11-r103`). Admin newest SQL `20261205_round103`.
 **Checks:** 269 unit tests (new: menus' words, seasons incl. past New Year and once, days and hours incl. past midnight, the Toronto weekday, which dishes each menu shows incl. Round 97 names; holidays turned off one by one); typecheck; eslint 0 errors (53 warnings, none new); database suite 56 files on a brand-new Postgres (`round103_test`: 7 expected refusals — a non-owner adds a menu, a one-time season ending before it starts, a day that doesn't exist, a start time without an end, a category or a dish on another restaurant's menu, a non-owner removes a menu — plus days kept in order, dates dropped for an always-on menu, removing menus cleans up); demo build + headless Chrome at 390 px and 1280 px through the list, Menu, a dish, a category, Menus & times, Table menu & QR, the badge help and the phone look page: no page errors, nothing scrolls sideways.
 **Not verified:** on the live database or Aidan's phone/computer; the builders' steps against their current screens; the look studio itself still has its Round 99 styling (cleaning it up is a next step).
+
+## Round 104 - The table menu's look designer in the clean style (Nov 25, Claude)
+Aidan (Nov 25): "Next" — the look designer was the one owner screen still in Round 99's boxed-button style. No SQL.
+- `components/menu-studio.tsx` (MenuLookStudio rewritten): five steps — Look, Colours, Fonts, Layout, Logo — as rows that open one at a time, each saying what's picked (Colours with its swatch). Look: Ready-made / Build your own and Cuisines / Kinds of place as sliding choices; styles, full designs and patterns as borderless picture tiles with a ring on the picked one. Colours: a colourway list (ready-made) or three colour rows plus colour sets as round swatches that scroll sideways (build your own). Fonts: a list, each showing "Menu" in that font. Layout and logo position: lists with a round check; white plate as a switch. Save look / Undo / Preview on your menu at the top.
+- The preview sits on top on a phone (a bit shorter, so the steps show) and beside the steps on a computer; Phone / Paper as a sliding choice; readability as one quiet line. The full-screen designer on a computer is white like the owner pages.
+- The old step 4 note is a line at the bottom ("Each category's own look … Menu → Category settings"). `Choice` removed.
+**Checks:** unit tests; typecheck; eslint (no new warnings); demo build + headless Chrome at 390 and 1280 px (open the designer, switch to Ready-made, pick a style, open Fonts): no page errors, no sideways scroll.
+**Not verified:** on Aidan's phone/computer.

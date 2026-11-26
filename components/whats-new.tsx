@@ -11,6 +11,7 @@ export const WHATS_NEW = {
     'Menus with their own days, hours and seasons: brunch on weekends, a summer menu that shows up by itself',
     'A simpler dish editor: categories sort your menu, and it only shows what that category uses',
     'Pick which holidays decorate your table menu, and step-by-step help to add your website badge',
+    'The table menu’s look designer is calmer too: one step open at a time, with the preview on top',
   ],
 }
 
