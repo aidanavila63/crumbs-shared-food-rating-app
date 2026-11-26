@@ -2,7 +2,7 @@
 
 ## Current state (Nov 26 — read this first)
 - **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
-- **Rounds 101–105, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL); 106 the owner tools' ideas on the diner side (no SQL); 107 the photo-first look (no SQL); 108 the rest of the app photo-first (no SQL).
+- **Rounds 101–105, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL); 106 the owner tools' ideas on the diner side (no SQL); 107 the photo-first look (no SQL); 108 the rest of the app photo-first (no SQL); 109 the last screens + the squashed Achievements fix (no SQL).
 - **Next:** Aidan's phone and computer check of 101–105; the rest of the Round 99 phone test (look studio, print).
 
 ## Earlier state (Nov 17)
@@ -1173,3 +1173,15 @@ Aidan (Nov 26): holding the push until the redesign is complete; saw the mock-up
 - What's new card updated (`2026-11-r108`).
 **Checks:** 269 unit tests; typecheck; eslint 0 errors (53 warnings, none new); demo build + headless Chrome at 390 px (Decide, Decide together, swiping, Group Activity / Members / Memories, Map with a place tapped, Log a visit pick + details, Everyone's) and 1280 px (Decide, Group), and the Round 107 walkthrough again: no page errors, nothing scrolls sideways.
 **Not verified:** on Aidan's iPhone and computer; with real photos; On this day with real memories (the demo has none).
+
+## Round 109 - The last screens in the new look (Nov 26, Claude)
+Aidan (Nov 26): "do the other items that you are able to first, and then we will do a big push" — the screens still in the old look that don't need anything from him. No SQL.
+- **Bug fix (from Round 83):** the group-badge emoji picker in Group settings used the class `.badge-grid`, and its second rule (44 px auto-fill columns) also hit **Achievements**, squashing the badges into seven narrow columns with words broken across lines. The picker now has its own class (`.group-badge-grid` in `group-settings.tsx` / `globals.css`).
+- **Badges** (Achievements and the Building Crumbs badges) are rows in a white group: the emoji in a circle (grey until earned, tinted when earned), the name, how to get it and the progress bar.
+- **Profile pages** — Achievements, Cuisine passport, Stats & memories, Public profile, Settings, Admin and Wrapped (before it opens) — slide in with "‹ Profile" at the top instead of the round ✕ (`back` on `Overlay`), on the off-white page. Wrapped before it opens is a plum card like the story. Your restaurants (owner side) is unchanged.
+- **Warmer soft fills:** while the app is on screen `--muted` and `--border` are warm (`#ebe7df` / `#e0dbd1`) instead of mint, so the soft boxes, switches and chips everywhere (Plan, Settings, Stats, Passport…) match the off-white page. Dark mode and the public pages are unchanged.
+- **For you:** Hidden gems and Group favourites are rows with a round photo and "x /5"; Next up from your list is photo cards you swipe sideways (the "See all" toggle went with it).
+- Not changed on purpose: the sign-in / welcome page and public pages (`/r/…`, `/u/…`) keep the mint brand look.
+- What's new card updated (`2026-11-r109`).
+**Checks:** typecheck; eslint 0 errors (53 warnings, none new); demo build + headless Chrome at 390 px through Achievements, Passport, Stats, Wrapped, Public profile, Settings, Plan, For you: no page errors.
+**Not verified:** on Aidan's devices; the Group settings badge picker by eye (class renamed only).

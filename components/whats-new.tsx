@@ -5,7 +5,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { Sparkles, X } from 'lucide-react'
 
 export const WHATS_NEW = {
-  id: '2026-11-r108',
+  id: '2026-11-r109',
   lines: [
     'A fresh look: a warm off-white page, big titles, and a tab bar that floats',
     'Want to try is a row of photo cards; places you’ve been show “4.5 /5” with a round photo',
@@ -13,6 +13,7 @@ export const WHATS_NEW = {
     'Lists show a few photos from the places in them',
     'Tonight? is a big photo card; Decide together, the group feed, Memories, Log a visit, the map and recipes all show photos too',
     'Home cooking: search with a + to add a meal, Surprise me and Shopping list, Want to cook as photo cards',
+    'Your profile pages (Achievements, Passport, Stats, Settings) open with a back button, and badges are a tidy list now',
     'One + button to log a visit, add a place or a home meal; Decide’s tools open as their own pages',
   ],
 }

@@ -570,7 +570,7 @@ function EmojiPicker({
       )}
       <div className="flex flex-col gap-1">
         <span className="text-xs font-semibold text-muted-foreground uppercase">Crumbs originals</span>
-        <div className="badge-grid" role="radiogroup" aria-label="Crumbs badges">
+        <div className="group-badge-grid" role="radiogroup" aria-label="Crumbs badges">
           {CRUMBS_BADGES.map((b) => (
             <button
               key={b.id}

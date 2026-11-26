@@ -267,7 +267,7 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'achievements' && (
-        <Overlay label="Achievements" title="Achievements" onClose={closeTop}>
+        <Overlay back="Profile" label="Achievements" title="Achievements" onClose={closeTop}>
           <div className="stagger flex flex-col gap-4">
             <StreakCard places={allPlaces} />
             <PassportCard places={allPlaces} />
@@ -304,7 +304,7 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'public' && (
-        <Overlay label="Public profile" title="Public profile" onClose={closeTop}>
+        <Overlay back="Profile" label="Public profile" title="Public profile" onClose={closeTop}>
           <PublicProfileSettings
             supabase={settings.supabase}
             demo={settings.demo}
@@ -316,7 +316,7 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'passport' && (
-        <Overlay label="Cuisine passport" title="Cuisine passport" onClose={closeTop}>
+        <Overlay back="Profile" label="Cuisine passport" title="Cuisine passport" onClose={closeTop}>
           <div className="stagger flex flex-col gap-4">
             <BingoCard places={allPlaces} />
           </div>
@@ -324,7 +324,7 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'stats' && (
-        <Overlay label="Stats and memories" title="Stats & memories" onClose={closeTop}>
+        <Overlay back="Profile" label="Stats and memories" title="Stats & memories" onClose={closeTop}>
           <div className="stagger flex flex-col gap-4">
             <StatsPanel
               places={places}
@@ -344,7 +344,7 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'admin' && profile?.is_admin && (
-        <Overlay label="Admin" title="Admin" onClose={closeTop}>
+        <Overlay back="Profile" label="Admin" title="Admin" onClose={closeTop}>
           <AdminPanel supabase={settings.supabase} demo={settings.demo} />
         </Overlay>
       )}
@@ -362,13 +362,14 @@ export function ProfileHub({
         </Overlay>
       )}
       {pages.at(-1) === 'wrapped' && !wrappedOpen && (
-        <Overlay label="Crumbs Wrapped" title="Crumbs Wrapped" onClose={closeTop}>
-          <div className="surface flex flex-col items-center gap-2 text-center">
+        <Overlay back="Profile" label="Crumbs Wrapped" title="Crumbs Wrapped" onClose={closeTop}>
+          {/* Round 109: a plum card like the Wrapped story itself */}
+          <div className="wrapped-soon flex flex-col items-center gap-2 text-center">
             <p className="text-5xl" aria-hidden="true">
               🎁
             </p>
-            <p className="font-serif text-2xl font-bold">Back on {season.opens}</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="font-serif text-3xl">Back on {season.opens}</p>
+            <p className="text-sm opacity-90">
               Wrapped is an event: your year in food opens every December (until the end of
               January), and a first-half look opens every July. Keep logging visits and home
               cooking — it builds itself.
@@ -395,7 +396,7 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'settings' && (
-        <Overlay label="Settings" title="Settings" onClose={closeTop}>
+        <Overlay back="Profile" label="Settings" title="Settings" onClose={closeTop}>
           <SettingsPanel profile={profile} group={group} {...settings} />
         </Overlay>
       )}

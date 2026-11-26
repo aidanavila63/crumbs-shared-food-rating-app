@@ -2440,13 +2440,14 @@ html[data-motion='off'] .wrap-emoji { animation: none; }
 .menu-row svg:first-child {
   color: var(--primary);
 }
-/* Crumbs' own badges in the emoji picker */
-.badge-grid {
+/* Crumbs' own badges in the emoji picker (Round 109: its own class — it used to share
+   .badge-grid with Achievements and squashed that into narrow columns) */
+.group-badge-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: 6px;
 }
-.badge-grid button {
+.group-badge-grid button {
   display: grid;
   place-items: center;
   height: 44px;
@@ -2454,7 +2455,7 @@ html[data-motion='off'] .wrap-emoji { animation: none; }
   color: #fff;
   border: 2px solid transparent;
 }
-.badge-grid button[aria-checked='true'] {
+.group-badge-grid button[aria-checked='true'] {
   border-color: var(--foreground);
 }
 /* D3 underline tabs */

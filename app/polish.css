@@ -899,3 +899,24 @@ button.dn-row:active { opacity: 0.7; }
 /* Recipe cards (Everyone's, Saved): white, with a photo */
 .recipe-card { background: var(--card); border-radius: 20px; padding: 12px 14px; box-shadow: 0 1px 2px rgb(28 42 35 / 5%); }
 .recipe-thumb { width: 60px; height: 60px; border-radius: 16px; }
+
+/* ---------- Round 109: the last screens in the new look ---------- */
+/* Warm the old mint fills (soft boxes, switches, chips) to go with the off-white page */
+:root:has(.app-main) { --muted: #ebe7df; --border: #e0dbd1; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']):has(.app-main) { --muted: #26382d; --border: #34493c; } }
+:root[data-theme='dark']:has(.app-main) { --muted: #26382d; --border: #34493c; }
+
+/* Badges as rows in a white group instead of a grid of boxes */
+.badge-grid { display: flex; flex-direction: column; gap: 0; padding: 0 16px; border-radius: 20px; background: var(--card); box-shadow: 0 1px 2px rgb(28 42 35 / 5%); }
+.badge-grid > * { animation: none; }
+.badge { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: center; padding: 12px 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
+.badge:last-child { border-bottom: 0; }
+.badge .badge-emoji { grid-row: 1 / span 3; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--muted); font-size: 1.35rem; }
+.badge > :not(.badge-emoji) { grid-column: 2; }
+.badge:not(.badge-earned) .badge-emoji { filter: grayscale(1); opacity: 0.6; }
+.badge.badge-earned { border-color: color-mix(in srgb, var(--border) 80%, transparent); }
+.badge.badge-earned .badge-emoji { background: color-mix(in srgb, var(--primary) 12%, var(--card)); }
+.badge .badge-bar { margin-top: 4px; width: 100%; max-width: 220px; }
+.contrib-card .badge-grid, .surface .badge-grid { padding: 0; box-shadow: none; }
+/* Wrapped, before it opens */
+.wrapped-soon { padding: 40px 22px; border-radius: 24px; color: #fff; background: radial-gradient(120% 80% at 0% 0%, #9b3f75, transparent 60%), linear-gradient(160deg, #5a1f42, #1d1622); box-shadow: 0 10px 30px rgb(60 20 45 / 25%); }

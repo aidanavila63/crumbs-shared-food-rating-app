@@ -31,6 +31,7 @@ import { locate, openLocationSetup } from '@/lib/location'
 import { DishFinder } from './dish-finder'
 import { UnderlineTabs } from './underline-tabs'
 import { DnBadge, DnCard, DnRow } from './diner-ui'
+import { OutOf, PfHead, PfStrip, Photo, PhotoCard, placePhoto } from './photo-first'
 
 type Idea = { title: string; why: string }
 
@@ -245,7 +246,6 @@ export function DecideTab({
     }
   }
 
-  const [allPicks, setAllPicks] = useState(false)
   const [allFavs, setAllFavs] = useState(false)
   const [section, setSection] = useState<'decide' | 'plan' | 'foryou'>('decide')
   const [finding, setFinding] = useState(false)
@@ -487,54 +487,52 @@ export function DecideTab({
       )}
 
       {gems.length > 0 && (
-        <div className="surface flex flex-col gap-3">
-          <h3 className="card-heading">Hidden gem{gems.length > 1 ? 's' : ''}</h3>
-          {gems.slice(0, 2).map((place) => {
-            const saved = gemCounts?.saved[place.restaurant_id!] ?? 1
-            return (
-              <button
-                key={place.id}
-                className="surface-soft flex items-center justify-between gap-2 text-left"
-                onClick={() => onSelect?.(place)}
-              >
-                <span className="min-w-0">
-                  <span className="block font-semibold">{place.name}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {saved <= 1
-                      ? 'Only your group has found it on Crumbs'
-                      : 'Only one other group has found it on Crumbs'}
+        // Round 109: rows with a round photo, like your places
+        <section className="flex flex-col gap-2">
+          <PfHead title={`Hidden gem${gems.length > 1 ? 's' : ''}`} />
+          <div className="pf-group">
+            {gems.slice(0, 2).map((place) => {
+              const saved = gemCounts?.saved[place.restaurant_id!] ?? 1
+              return (
+                <button key={place.id} className="place-row text-left" onClick={() => onSelect?.(place)}>
+                  <Photo path={placePhoto(place)} seed={place.name} alt="" className="place-thumb" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-serif text-lg leading-tight">{place.name}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {saved <= 1
+                        ? 'Only your group has found it on Crumbs'
+                        : 'Only one other group has found it on Crumbs'}
+                    </span>
                   </span>
-                </span>
-                <span className="font-serif text-xl text-primary">{show(placeAverage(place))}</span>
-              </button>
-            )
-          })}
-        </div>
+                  {placeAverage(place) > 0 && <OutOf value={show(placeAverage(place))} />}
+                </button>
+              )
+            })}
+          </div>
+        </section>
       )}
 
       {insights.picks.length > 0 && (
-        <div className="surface flex flex-col gap-3">
-          <h3 className="card-heading">Next up from your list</h3>
-          {(allPicks ? insights.picks : insights.picks.slice(0, 3)).map((place) => (
-            <button
-              key={place.id}
-              className="surface-soft text-left"
-              onClick={() => onSelect?.(place)}
-            >
-              <p className="font-semibold">{place.name}</p>
-              <p className="text-sm text-muted-foreground">
-                {place.cuisine && insights.liked.has(place.cuisine)
-                  ? `You both rate ${place.cuisine} highly`
-                  : place.formatted_address || 'On your want-to-try list'}
-              </p>
-            </button>
-          ))}
-          {insights.picks.length > 3 && (
-            <button className="see-all" onClick={() => setAllPicks((v) => !v)}>
-              {allPicks ? 'Show less' : `See all ${insights.picks.length}`}
-            </button>
-          )}
-        </div>
+        // Round 109: photo cards you swipe sideways, like Want to try
+        <section className="flex flex-col gap-3">
+          <PfHead title="Next up from your list" />
+          <PfStrip>
+            {insights.picks.map((place) => (
+              <PhotoCard
+                key={place.id}
+                title={place.name}
+                sub={
+                  place.cuisine && insights.liked.has(place.cuisine)
+                    ? `You both rate ${place.cuisine} highly`
+                    : place.cuisine || 'On your list'
+                }
+                path={placePhoto(place)}
+                seed={place.name}
+                onClick={() => onSelect?.(place)}
+              />
+            ))}
+          </PfStrip>
+        </section>
       )}
 
       {/* U22 (Round 96) */}
@@ -553,24 +551,28 @@ export function DecideTab({
       )}
 
       {insights.favourites.length > 0 && (
-        <div className="surface flex flex-col gap-3">
-          <h3 className="card-heading">Group favourites</h3>
-          {(allFavs ? insights.favourites : insights.favourites.slice(0, 3)).map((place) => (
-            <button
-              key={place.id}
-              className="surface-soft flex items-center justify-between text-left"
-              onClick={() => onSelect?.(place)}
-            >
-              <span className="font-semibold">{place.name}</span>
-              <span className="font-serif text-xl text-primary">{show(placeAverage(place))}</span>
-            </button>
-          ))}
-          {insights.favourites.length > 3 && (
-            <button className="see-all" onClick={() => setAllFavs((v) => !v)}>
-              {allFavs ? 'Show less' : `See all ${insights.favourites.length}`}
-            </button>
-          )}
-        </div>
+        <section className="flex flex-col gap-2">
+          <PfHead
+            title="Group favourites"
+            action={
+              insights.favourites.length > 3
+                ? allFavs
+                  ? 'Show less'
+                  : `See all ${insights.favourites.length}`
+                : undefined
+            }
+            onAction={() => setAllFavs((v) => !v)}
+          />
+          <div className="pf-group">
+            {(allFavs ? insights.favourites : insights.favourites.slice(0, 3)).map((place) => (
+              <button key={place.id} className="place-row text-left" onClick={() => onSelect?.(place)}>
+                <Photo path={placePhoto(place)} seed={place.name} alt="" className="place-thumb" />
+                <span className="min-w-0 flex-1 truncate font-serif text-lg leading-tight">{place.name}</span>
+                <OutOf value={show(placeAverage(place))} />
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {insights.topCuisines.length > 0 && (
