@@ -1,5 +1,5 @@
 'use client'
-import { OutOf, Photo, placePhoto } from './photo-first'
+import { OutOf, Photo, placePhoto, placeEmoji } from './photo-first'
 import { useShowScore } from './score-input'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LocateFixed, MapPin, SlidersHorizontal, Telescope, X } from 'lucide-react'
@@ -683,7 +683,7 @@ export function MapTab({
           >
             <div className="flex items-start gap-3">
               {/* Round 108: the place's photo beside its name */}
-              <Photo path={placePhoto(preview)} seed={preview.name} alt="" className="map-preview-photo" />
+              <Photo path={placePhoto(preview)} seed={preview.name} emoji={placeEmoji(preview)} alt="" className="map-preview-photo" />
               <div className="min-w-0 flex-1">
                 <p className="font-serif text-xl">{preview.name}</p>
                 <p className="text-xs text-muted-foreground">

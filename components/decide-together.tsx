@@ -1,5 +1,5 @@
 'use client'
-import { Photo, placePhoto } from './photo-first'
+import { Photo, placePhoto, placeEmoji } from './photo-first'
 // Decide together page: #30 swipe to match, #40 vote on a list, #34 occasion picker.
 // Everyone in the group votes yes/no on the same short list; places everyone said yes to match.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -95,6 +95,7 @@ export function DecideTogether({
                       key={id}
                       path={place ? placePhoto(place) : null}
                       seed={place?.name ?? id}
+                      emoji={place ? placeEmoji(place) : undefined}
                       alt=""
                       className="pf-stack-photo"
                       style={{ left: i * 22 }}
@@ -348,7 +349,7 @@ function PlaceFace({ place }: { place: Place }) {
   return (
     <>
       {/* Round 108: the place's photo on the card you swipe */}
-      <Photo path={placePhoto(place)} seed={place.name} alt="" className="swipe-photo" />
+      <Photo path={placePhoto(place)} seed={place.name} emoji={placeEmoji(place)} alt="" className="swipe-photo" />
       <p className="text-sm font-semibold text-muted-foreground">
         {[place.cuisine, place.price_level ? '$'.repeat(place.price_level) : null, place.status]
           .filter(Boolean)

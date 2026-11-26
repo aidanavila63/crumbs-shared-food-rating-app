@@ -1,7 +1,7 @@
 'use client'
 import { memo } from 'react'
 import { useShowScore } from './score-input'
-import { OutOf, Photo, placePhoto } from './photo-first'
+import { OutOf, Photo, placePhoto, placeEmoji } from './photo-first'
 import { ChevronRight, Pin } from 'lucide-react'
 import { average5 } from '@/lib/ratings'
 import { basedOn } from '@/lib/based-on'
@@ -57,7 +57,7 @@ export const PlaceCard = memo(function PlaceCard({
       aria-label={`Open ${place.name}`}
     >
       {/* Round 107: a round photo (or a warm colour block) on the left */}
-      <Photo path={placePhoto(place)} seed={place.name} alt="" className="place-thumb" />
+      <Photo path={placePhoto(place)} seed={place.name} emoji={placeEmoji(place)} alt="" className="place-thumb" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate font-serif text-lg font-bold leading-tight">{place.name}</span>

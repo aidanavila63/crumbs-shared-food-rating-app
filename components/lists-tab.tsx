@@ -2,7 +2,7 @@
 import { NearbyOffList, centreOf } from './nearby-off-list'
 import { listEmoji } from '@/lib/group-look'
 import { useShowScore } from './score-input'
-import { Photo, placePhoto } from './photo-first'
+import { Photo, placePhoto, placeEmoji } from './photo-first'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { undoableDelete } from '@/lib/undoable'
@@ -369,6 +369,7 @@ export function ListsTab({
                       key={i}
                       path={place ? placePhoto(place) : null}
                       seed={place?.name ?? `${list.name}${i}`}
+                      emoji={place ? placeEmoji(place) : ''}
                       alt=""
                       className={i === 0 ? 'pf-list-main' : ''}
                     />

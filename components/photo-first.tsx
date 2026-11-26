@@ -7,6 +7,7 @@ import { Bookmark } from 'lucide-react'
 import type { Place } from '@/hooks/use-crumbs-data'
 import { ThumbImg } from './thumb-img'
 import { ScaleContext } from './score-input'
+import { foodEmoji } from '@/lib/food-emoji'
 
 /** The photo that stands for a place: its cover, else the newest visit photo, else a dish photo. */
 export function placePhoto(place: Place): string | null {
@@ -16,6 +17,11 @@ export function placePhoto(place: Place): string | null {
   )
   for (const visit of visits) if (visit.photo_paths?.length) return visit.photo_paths[0]
   return place.dishes?.find((dish) => dish.photo_path)?.photo_path ?? null
+}
+
+/** Round 111: the emoji on a place's colour block when it has no photo (from cuisine + name). */
+export function placeEmoji(place: Pick<Place, 'name' | 'cuisine'>) {
+  return foodEmoji(place.cuisine, place.name)
 }
 
 const WARM = [
@@ -34,23 +40,32 @@ export function swatch(seed: string) {
   return `linear-gradient(135deg, ${a}, ${b})`
 }
 
-/** A photo, or the colour block when there isn't one. */
+/** A photo, or the colour block with a food emoji when there isn't one (Round 111). */
 export function Photo({
   path,
   seed,
   alt,
+  emoji,
   className = '',
   style,
 }: {
   path: string | null | undefined
   seed: string
   alt: string
+  /** the emoji on the colour block; worked out from `seed` (the name) when not given */
+  emoji?: string
   className?: string
   style?: React.CSSProperties
 }) {
   return (
     <span className={`pf-photo ${className}`} style={{ background: swatch(seed), ...style }}>
-      {path && <ThumbImg path={path} alt={alt} className="pf-photo-img" />}
+      {path ? (
+        <ThumbImg path={path} alt={alt} className="pf-photo-img" />
+      ) : (
+        <span className="pf-photo-emoji" aria-hidden="true">
+          <span>{emoji ?? foodEmoji(seed)}</span>
+        </span>
+      )}
     </span>
   )
 }
@@ -72,6 +87,7 @@ export function PhotoCard({
   sub,
   path,
   seed,
+  emoji,
   onClick,
   saved = false,
   label,
@@ -80,13 +96,14 @@ export function PhotoCard({
   sub?: string
   path: string | null | undefined
   seed: string
+  emoji?: string
   onClick: () => void
   saved?: boolean
   label?: string
 }) {
   return (
     <button type="button" className="pf-card" onClick={onClick} aria-label={label ?? `Open ${title}`}>
-      <Photo path={path} seed={seed} alt="" className="pf-card-photo" />
+      <Photo path={path} seed={seed} emoji={emoji} alt="" className="pf-card-photo" />
       {saved && (
         <span className="pf-card-mark" aria-hidden="true">
           <Bookmark size={14} fill="currentColor" />

@@ -1730,7 +1730,19 @@ export function PlaceSheet({
           ourSub={groupLine(place, names, userId, showScore)}
           ourTiles={(open) => <GroupTiles place={place} names={names} userId={userId} onOpen={open} />}
           heroPath={placePhoto(place)}
-          inspection={<InspectionLine place={place} demo={demo} />}
+          heroAdd={
+            <PhotoButton
+              hero
+              aspect={4 / 3}
+              label={place.name}
+              path={place.photo_path}
+              folder={place.group_id}
+              supabase={supabase}
+              demo={demo}
+              onChange={setPlacePhoto}
+            />
+          }
+          inspection={(where) => <InspectionLine place={place} demo={demo} where={where} />}
           dishPhoto={(name) =>
             place.dishes?.find((d) => d.name.trim().toLowerCase() === name.trim().toLowerCase())
               ?.photo_path

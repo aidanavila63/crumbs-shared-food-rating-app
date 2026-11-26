@@ -767,7 +767,7 @@ button.dn-row:active { opacity: 0.7; }
 .pf-card { position: relative; flex: none; width: 160px; height: 208px; border-radius: 22px; overflow: hidden; scroll-snap-align: start; text-align: left; background: none; box-shadow: 0 2px 10px rgb(28 42 35 / 10%); }
 .pf-card:active { transform: scale(0.98); }
 .pf-card-photo { position: absolute; inset: 0; }
-.pf-card-mark { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / 92%); color: var(--primary); }
+.pf-card-mark { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / 92%); color: var(--accent-l); }
 .pf-card-text { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; gap: 2px; padding: 40px 13px 12px; background: linear-gradient(transparent, rgb(0 0 0 / 64%)); }
 .pf-card-title { font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.12; color: #fff; overflow-wrap: anywhere; }
 .pf-card-sub { font-size: 0.76rem; font-weight: 600; color: rgb(255 255 255 / 86%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -858,13 +858,13 @@ button.dn-row:active { opacity: 0.7; }
 .tonight-photo { position: relative; min-height: 250px; display: flex; flex-direction: column; justify-content: space-between; }
 .tonight-img { position: absolute; inset: 0; }
 .tonight-top { position: relative; display: flex; align-items: center; gap: 8px; padding: 14px; }
-.tonight-label { padding: 5px 10px; border-radius: 999px; background: rgb(255 255 255 / 92%); color: var(--primary); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.tonight-label { padding: 5px 10px; border-radius: 999px; background: rgb(255 255 255 / 92%); color: var(--accent-l); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .tonight-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 999px; background: rgb(0 0 0 / 32%); color: #fff; font-size: 0.78rem; font-weight: 600; backdrop-filter: blur(8px); }
-.tonight-chip-on { background: rgb(255 255 255 / 92%); color: var(--primary); }
+.tonight-chip-on { background: rgb(255 255 255 / 92%); color: var(--accent-l); }
 .tonight-text { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 60px 16px 16px; background: linear-gradient(transparent, rgb(0 0 0 / 68%)); }
 .tonight-name { margin: 0; font-family: var(--font-serif); font-size: 1.75rem; line-height: 1.1; color: #fff; overflow-wrap: anywhere; }
 .tonight-sub { margin: 0; font-size: 0.82rem; font-weight: 600; color: rgb(255 255 255 / 88%); }
-.tonight-another { min-height: 48px; border-radius: 14px; background: rgb(255 255 255 / 94%); color: var(--foreground); font-weight: 700; }
+.tonight-another { min-height: 48px; border-radius: 14px; background: rgb(255 255 255 / 94%); color: #2a1f26; font-weight: 700; }
 .tonight-filters { padding: 14px 16px 16px; }
 /* Decide together: stacked photos on a session, a photo on the card you swipe */
 .pf-stack { position: relative; flex: none; width: 118px; height: 52px; }
@@ -885,7 +885,7 @@ button.dn-row:active { opacity: 0.7; }
 .pf-group .member-row + .member-row { border-top-color: color-mix(in srgb, var(--border) 70%, transparent); }
 .memory-photo { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 170px; border-radius: 20px; overflow: hidden; padding: 0; }
 .memory-photo-img { position: absolute; inset: 0; }
-.memory-photo-tag { position: relative; align-self: flex-start; margin: 12px; padding: 5px 10px; border-radius: 999px; background: rgb(255 255 255 / 92%); color: var(--primary); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.memory-photo-tag { position: relative; align-self: flex-start; margin: 12px; padding: 5px 10px; border-radius: 999px; background: rgb(255 255 255 / 92%); color: var(--accent-l); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .memory-photo-text { position: relative; padding: 44px 14px 14px; background: linear-gradient(transparent, rgb(0 0 0 / 64%)); color: #fff; font-family: var(--font-serif); font-size: 1.15rem; line-height: 1.2; }
 .app-main .surface-soft:has(> .font-serif.text-3xl.text-primary) { background: var(--card); box-shadow: 0 1px 2px rgb(28 42 35 / 5%); }
 /* Log a visit: round photos in the list, the picked place's photo on top */
@@ -925,3 +925,17 @@ button.dn-row:active { opacity: 0.7; }
 .inspection-line { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); color: #2f7d4f; text-decoration: none; box-shadow: 0 1px 2px rgb(28 42 35 / 5%); font-size: 0.9rem; }
 .inspection-line .font-semibold { color: var(--foreground); }
 .inspection-line-warn { color: #b7791f; }
+
+/* Round 111: places without photos — a food emoji on the colour block, and "Add a photo" on a
+   place's big photo */
+.pf-photo-emoji { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; pointer-events: none; }
+.pf-photo-emoji > span { font-size: 42cqmin; line-height: 1; filter: drop-shadow(0 2px 6px rgb(60 30 10 / 18%)); }
+.pf-card-photo .pf-photo-emoji { inset: 0 0 34% 0; }
+.pf-card-photo .pf-photo-emoji > span { font-size: 40cqmin; }
+.pf-hero-photo .pf-photo-emoji { inset: 56px 0 50% 0; }
+.pf-hero-photo .pf-photo-emoji > span { font-size: 62cqmin; }
+.pf-list-collage .pf-photo-emoji > span { font-size: 34cqmin; }
+.tonight-img .pf-photo-emoji { inset: 40px 0 auto 0; height: 56px; }
+.tonight-img .pf-photo-emoji > span { font-size: 44px; }
+.pf-hero-add { position: absolute; left: 50%; top: 53%; transform: translate(-50%, -50%); z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; background: rgb(255 255 255 / 92%); color: #3a2a33; font-size: 0.85rem; font-weight: 700; box-shadow: 0 4px 14px rgb(0 0 0 / 16%); backdrop-filter: blur(8px); }
+.pf-hero-add:disabled { opacity: 0.7; }

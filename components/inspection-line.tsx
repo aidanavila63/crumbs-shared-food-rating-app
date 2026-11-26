@@ -14,18 +14,40 @@ import {
 } from '@/lib/inspection'
 
 const DEMO: Inspection = { status: 'Pass', date: '2026-10-14', infractions: 0 }
+// One lookup per place while the app is open (the line can show in two spots).
+const asked = new Map<string, Promise<Inspection | null>>()
+function lookUp(url: string) {
+  if (!asked.has(url))
+    asked.set(
+      url,
+      fetch(url)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body) => (body?.inspection ?? null) as Inspection | null)
+        .catch(() => {
+          asked.delete(url)
+          return null
+        }),
+    )
+  return asked.get(url)!
+}
 
-export function InspectionLine({ place, demo }: { place: Place; demo: boolean }) {
+/** Round 111: always in Hours & info; near the top of a place only when it wasn't a pass. */
+export function InspectionLine({
+  place,
+  demo,
+  where = 'info',
+}: {
+  place: Place
+  demo: boolean
+  where?: 'top' | 'info'
+}) {
   const toronto = inToronto(place.latitude, place.longitude)
   const [found, setFound] = useState<Inspection | null>(null)
   useEffect(() => {
     if (!toronto || !place.formatted_address || demo) return
     let live = true
     const url = `/api/inspection?name=${encodeURIComponent(place.name)}&address=${encodeURIComponent(place.formatted_address)}`
-    fetch(url)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body) => live && setFound(body?.inspection ?? null))
-      .catch(() => {})
+    lookUp(url).then((inspection) => live && setFound(inspection))
     return () => {
       live = false
     }
@@ -34,6 +56,7 @@ export function InspectionLine({ place, demo }: { place: Place; demo: boolean })
   const shown = demo ? DEMO : found
   if (!shown) return null
   const good = shown.status === 'Pass'
+  if (where === 'top' && good) return null
   return (
     <a
       className={`inspection-line ${good ? '' : 'inspection-line-warn'}`}

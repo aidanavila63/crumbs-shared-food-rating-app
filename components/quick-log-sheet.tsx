@@ -12,7 +12,7 @@ import { useUserLocation } from '@/lib/use-user-location'
 import { haptic } from '@/lib/motion'
 import { Sheet } from './sheet'
 import { DnCard, DnRow } from './diner-ui'
-import { Photo, placePhoto } from './photo-first'
+import { Photo, placePhoto, placeEmoji } from './photo-first'
 import { ReadPhotoButton } from './photo-reader'
 import { receiptItems, receiptTotal, type MenuLine } from '@/lib/ocr-parse'
 import { linkRestaurant, shareDishes } from '@/lib/restaurants'
@@ -235,7 +235,7 @@ export function QuickLogSheet({
     <Sheet label="Quick log" onClose={onClose}>
       {/* Round 108: once a place is picked, its photo across the top */}
       {picked && (
-        <Photo path={placePhoto(picked)} seed={picked.name} alt="" className="log-hero" />
+        <Photo path={placePhoto(picked)} seed={picked.name} emoji={placeEmoji(picked)} alt="" className="log-hero" />
       )}
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -367,7 +367,7 @@ export function QuickLogSheet({
               {options.map(({ place, km }) => (
                 <DnRow
                   key={place.id}
-                  icon={<Photo path={placePhoto(place)} seed={place.name} alt="" className="place-thumb" />}
+                  icon={<Photo path={placePhoto(place)} seed={place.name} emoji={placeEmoji(place)} alt="" className="place-thumb" />}
                   title={<span className="font-serif text-[1.05rem] font-normal">{place.name}</span>}
                   sub={[place.status, place.cuisine].filter(Boolean).join(' · ') || undefined}
                   right={

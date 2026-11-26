@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { photoUrl, removePhoto, uploadPhoto } from '@/lib/photos'
 import { PhotoCropper } from './photo-cropper'
+import { Camera } from 'lucide-react'
 
 /** One photo: add, replace, remove. The caller saves the returned path on its own row. */
 export function PhotoButton({
@@ -13,8 +14,11 @@ export function PhotoButton({
   label,
   compact,
   aspect = 2,
+  hero,
   onChange,
 }: {
+  /** Round 111: just an "Add a photo" pill, for a place's big photo when it has none */
+  hero?: boolean
   /** shape of where the photo is shown (width ÷ height); you crop to it before it's saved */
   aspect?: number
   path?: string | null
@@ -59,7 +63,7 @@ export function PhotoButton({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className={hero ? 'contents' : 'flex items-center gap-2'}>
       <input
         ref={input}
         type="file"
@@ -83,7 +87,18 @@ export function PhotoButton({
           }}
         />
       )}
-      {url && (
+      {hero ? (
+        <button
+          type="button"
+          className="pf-hero-add"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+        >
+          <Camera size={16} aria-hidden="true" />
+          {busy ? 'Uploading…' : 'Add a photo'}
+        </button>
+      ) : null}
+      {!hero && url && (
         <a href={url} target="_blank" rel="noreferrer" aria-label={`Open ${label} photo`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -95,6 +110,7 @@ export function PhotoButton({
           />
         </a>
       )}
+      {!hero && (
       <div className="flex gap-3 text-xs text-muted-foreground">
         <button
           type="button"
@@ -110,6 +126,7 @@ export function PhotoButton({
           </button>
         )}
       </div>
+      )}
     </div>
   )
 }

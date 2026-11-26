@@ -31,7 +31,7 @@ import { locate, openLocationSetup } from '@/lib/location'
 import { DishFinder } from './dish-finder'
 import { UnderlineTabs } from './underline-tabs'
 import { DnBadge, DnCard, DnRow } from './diner-ui'
-import { OutOf, PfHead, PfStrip, Photo, PhotoCard, placePhoto } from './photo-first'
+import { OutOf, PfHead, PfStrip, Photo, PhotoCard, placePhoto, placeEmoji } from './photo-first'
 
 type Idea = { title: string; why: string }
 
@@ -495,7 +495,7 @@ export function DecideTab({
               const saved = gemCounts?.saved[place.restaurant_id!] ?? 1
               return (
                 <button key={place.id} className="place-row text-left" onClick={() => onSelect?.(place)}>
-                  <Photo path={placePhoto(place)} seed={place.name} alt="" className="place-thumb" />
+                  <Photo path={placePhoto(place)} seed={place.name} emoji={placeEmoji(place)} alt="" className="place-thumb" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-serif text-lg leading-tight">{place.name}</span>
                     <span className="block text-sm text-muted-foreground">
@@ -527,7 +527,7 @@ export function DecideTab({
                     : place.cuisine || 'On your list'
                 }
                 path={placePhoto(place)}
-                seed={place.name}
+                seed={place.name} emoji={placeEmoji(place)}
                 onClick={() => onSelect?.(place)}
               />
             ))}
@@ -566,7 +566,7 @@ export function DecideTab({
           <div className="pf-group">
             {(allFavs ? insights.favourites : insights.favourites.slice(0, 3)).map((place) => (
               <button key={place.id} className="place-row text-left" onClick={() => onSelect?.(place)}>
-                <Photo path={placePhoto(place)} seed={place.name} alt="" className="place-thumb" />
+                <Photo path={placePhoto(place)} seed={place.name} emoji={placeEmoji(place)} alt="" className="place-thumb" />
                 <span className="min-w-0 flex-1 truncate font-serif text-lg leading-tight">{place.name}</span>
                 <OutOf value={show(placeAverage(place))} />
               </button>

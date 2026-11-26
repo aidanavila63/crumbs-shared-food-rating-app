@@ -6,7 +6,7 @@ import { openStatus, tonightPick } from '@/lib/place-info'
 import { distanceKm } from '@/lib/stats'
 import { haptic } from '@/lib/motion'
 import { placeAverage } from './place-card'
-import { Photo, placePhoto } from './photo-first'
+import { Photo, placePhoto, placeEmoji } from './photo-first'
 
 // #32 Tonight filter: budget, distance, open now, craving. Remembered on this phone.
 type TonightFilter = { budget: number; km: number; openNow: boolean; cuisine: string | null }
@@ -99,6 +99,7 @@ export function TonightCard({
         <Photo
           path={pick ? placePhoto(pick.place) : null}
           seed={pick?.place.name ?? 'tonight'}
+          emoji={pick ? placeEmoji(pick.place) : undefined}
           alt=""
           className="tonight-img"
         />

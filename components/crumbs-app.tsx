@@ -53,7 +53,7 @@ import { WhatsNew } from './whats-new'
 import { FilterSheet, StatusRow } from './places-filter'
 import { Sheet } from './sheet'
 import { DnCard, DnRow } from './diner-ui'
-import { PfHead, PfStrip, PhotoCard, placePhoto } from './photo-first'
+import { PfHead, PfStrip, PhotoCard, placeEmoji, placePhoto } from './photo-first'
 import { openAtLabel, openAtMatches, type OpenAt } from '@/lib/open-at'
 import { ATTRS, FILTER_ATTRS, hasAllFacts } from '@/lib/good-to-know'
 import { ProfileButton, ProfileHub, type HubPage } from './profile-hub'
@@ -1497,6 +1497,7 @@ function CrumbsShell() {
                                       .join(' · ')}
                                     path={placePhoto(place)}
                                     seed={place.name}
+                                    emoji={placeEmoji(place)}
                                     saved={place.pinned}
                                     onClick={() => setSelected(place)}
                                   />

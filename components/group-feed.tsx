@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Bookmark, CalendarDays, CookingPot, House, Star, UserPlus, UtensilsCrossed } from 'lucide-react'
 import { DnCard } from './diner-ui'
-import { Photo, placePhoto } from './photo-first'
+import { Photo, placePhoto, placeEmoji } from './photo-first'
 import type { HomeMeal, Place } from '@/hooks/use-crumbs-data'
 import { useSocial, type Activity } from '@/hooks/use-social'
 import { milestones, onThisDay } from '@/lib/memories'
@@ -94,6 +94,7 @@ export function ActivityFeed({
             <Photo
               path={place ? placePhoto(place) : meal?.photo_path}
               seed={place?.name ?? meal?.name ?? item.id}
+              emoji={place ? placeEmoji(place) : undefined}
               alt=""
               className="feed-photo-img"
             />

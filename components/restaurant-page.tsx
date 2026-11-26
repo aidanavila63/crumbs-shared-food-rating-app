@@ -3,6 +3,7 @@
 // stranger on /r/<city>/<name> and to a member inside the app. Instagram-clean on top (name,
 // score, two buttons, five tiles), Google-style depth underneath (tabs). Totals only — nothing
 // here says who rated, which group, or what anyone wrote privately.
+import { foodEmoji } from '@/lib/food-emoji'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -73,6 +74,7 @@ export function RestaurantPage({
   heroPath,
   dishPhoto,
   inspection,
+  heroAdd,
   onSave,
   onLog,
   onReport,
@@ -90,8 +92,11 @@ export function RestaurantPage({
   heroPath?: string | null
   /** Round 107 (in the app): a dish's photo from your group, by name */
   dishPhoto?: (name: string) => string | null | undefined
-  /** U20 (Round 110, in the app): the latest health inspection line */
-  inspection?: React.ReactNode
+  /** U20 (Round 110, in the app): the latest health inspection line; Round 111: in Hours & info,
+   *  and near the top only when it wasn't a pass */
+  inspection?: (where: 'top' | 'info') => React.ReactNode
+  /** Round 111 (in the app): "Add a photo" on the big photo when the place has none */
+  heroAdd?: React.ReactNode
   /** "Save to try" and "Log a visit". On the public page these bring you into Crumbs. */
   onSave?: () => void
   onLog?: () => void
@@ -193,7 +198,14 @@ export function RestaurantPage({
         <>
           {/* Round 107: a tall photo with the name over it (photo-first, in the app) */}
           <div className="pf-hero">
-            <Photo path={heroPath ?? hero} seed={data.name} alt="" className="pf-hero-photo" />
+            <Photo
+              path={heroPath ?? hero}
+              seed={data.name}
+              emoji={foodEmoji(metaLine(data), data.name)}
+              alt=""
+              className="pf-hero-photo"
+            />
+            {!(heroPath ?? hero) && heroAdd}
             <div className="pf-hero-text">
               {metaLine(data) && <span className="pf-hero-eyebrow">{metaLine(data)}</span>}
               <h1 className="pf-hero-title">
@@ -373,7 +385,7 @@ export function RestaurantPage({
         {tile(<MoreHorizontal className="size-5" />, 'More', { onClick: () => setMore(true) })}
       </nav>
 
-      {ourGroup && inspection}
+      {ourGroup && inspection?.('top')}
       {ourGroup && ourTiles?.(openOurs)}
       {ourGroup && data.top_dishes.length > 0 && (
         <section className="flex flex-col gap-3">
@@ -404,7 +416,7 @@ export function RestaurantPage({
             { id: 'Overview', title: 'At a glance', sub: 'Known for, top dishes, how groups rated it', icon: <Sparkles size={20} /> },
             { id: 'Menu', title: 'Menu', sub: 'Dishes and prices', icon: <BookOpen size={20} /> },
             { id: 'Photos', title: 'Photos', sub: 'From groups and the owner', icon: <Camera size={20} /> },
-            { id: 'Info', title: 'Hours & info', sub: 'Hours, address, phone', icon: <Clock size={20} /> },
+            { id: 'Info', title: 'Hours & info', sub: inspection ? 'Hours, address, phone, health inspection' : 'Hours, address, phone', icon: <Clock size={20} /> },
           ].map((section) => {
             const open = opened.has(section.id)
             return (
@@ -433,7 +445,12 @@ export function RestaurantPage({
                     {section.id === 'Overview' && <Overview data={data} />}
                     {section.id === 'Menu' && <MenuTab data={data} />}
                     {section.id === 'Photos' && <PhotosTab data={data} />}
-                    {section.id === 'Info' && <InfoTab data={data} onReport={onReport} claim={claim} />}
+                    {section.id === 'Info' && (
+                      <div className="flex flex-col gap-4">
+                        {inspection?.('info')}
+                        <InfoTab data={data} onReport={onReport} claim={claim} />
+                      </div>
+                    )}
                   </div>
                 )}
               </section>
