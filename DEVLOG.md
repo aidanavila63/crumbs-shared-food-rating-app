@@ -1,9 +1,9 @@
 # Crumbs devlog
 
-## Current state (Nov 20 — read this first)
+## Current state (Nov 26 — read this first)
 - **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
-- **Rounds 101–103, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL).
-- **Next:** the rest of the Round 99 phone test (look studio, print).
+- **Rounds 101–105, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL).
+- **Next:** Aidan's phone and computer check of 101–105; the rest of the Round 99 phone test (look studio, print).
 
 ## Earlier state (Nov 17)
 - `main` is live on Vercel with **Rounds 1–83**. Aidan applied `crumbs-rounds77-83.patch` and pushed on Nov 17 (7893900..a216922), ran all seven SQL files (Admin → Database updates: 28 of 28, newest `20261122_round83`) and tested everything on his phone: all good. A long group name ends in "…" in the header, as designed; he may want look-and-feel changes later.
@@ -1124,3 +1124,17 @@ Aidan (Nov 25): "Next" — the look designer was the one owner screen still in R
 - The old step 4 note is a line at the bottom ("Each category's own look … Menu → Category settings"). `Choice` removed.
 **Checks:** unit tests; typecheck; eslint (no new warnings); demo build + headless Chrome at 390 and 1280 px (open the designer, switch to Ready-made, pick a style, open Fonts): no page errors, no sideways scroll.
 **Not verified:** on Aidan's phone/computer.
+
+## Round 105 - The diner side in the public restaurant page's look (Nov 26, Claude)
+Aidan (Nov 25–26): after the owner tools, the diner side gets the same treatment, mock-ups first (canvas https://claude.ai/artifact/3gg2LqfAuy5nCW5uUpnoJG): "Pretty great"; keep the round profile buttons ("breaks up the usual view"); and "a fit that matches the current restaurant public page a bit more — I love that design" — so the mint background, white rounded cards with serif titles and tinted tags stay, and the cleaner parts come in as rows inside those cards. No SQL.
+- **Building blocks** (`components/diner-ui.tsx`, `.dn-*` in `app/polish.css`): `DnCard` (white card, serif title, count or note beside it) and `DnRow` (plain line icon, title, a line under it, chevron).
+- **Places:** the Log and + buttons are one + that asks "What are you adding?" — Log a visit, Add a place, Cooked at home (when the group has home cooking). All · Been · Want to try · Pinned are plain words to tap; the Filter button (round, with a count) holds sort, area, facts and open-at, which still show as chips (`StatusRow` in `components/places-filter.tsx`; `FilterPill` no longer used). With nothing narrowing the list, places sit in a "Want to try" card and a "Been" card with counts (the Want to try tag is left off inside its own card); otherwise one card.
+- **A place** opens as a full page on a phone (no handle, slides in) and as a panel down the right side on a computer, where the list stays usable beside it and tapping another place swaps the panel (`page` on `Sheet`). Tabs are Overview · Our group · Menu · Photos · Info, and Overview starts with a **Your group** card: each member's stars and note, the average, "Everything from your group" (`GroupSummary` in `components/place-sheet.tsx`, `ourSummary` on `RestaurantPage`; blind ratings still apply because the places are already masked). The public page itself is unchanged.
+- **Log a visit:** your places are rows in one card; spend, how you ate, meal, wait, people and occasion sit in a "Details" card.
+- **Decide:** Tonight, then Surprise us, then two cards of rows — Pick together (Decide together with its open-votes count, Decide in 60 seconds, I'm craving…) and Go out (Food crawl, Discover nearby, Find a dish, which now opens its own page). `CravingButton` can be a row.
+- **Group:** the feed is a "This week" card and an "Earlier" card, with line icons instead of emoji.
+- **Profile:** the round buttons stay, with a hairline edge and softer shadow; "Restaurant owner · Builder" is one quiet line instead of two tags; the photo badge is a camera icon.
+- **On a computer** (1024 px+): the four tabs are a sidebar on the left with the wordmark; the list goes to one column while a place is open beside it.
+- What's new card updated (`2026-11-r105`).
+**Checks:** 269 unit tests; typecheck; eslint 0 errors (53 warnings, none new); demo build + headless Chrome at 390 px (Places, the + chooser, quick log, Been, a place, Decide, Find a dish, Group, Profile) and 1280 px (sidebar, a place beside the list, switching places, Decide): no page errors, nothing scrolls sideways.
+**Not verified:** on Aidan's iPhone and computer; Map and Lists weren't restyled this round (Map already fills the screen); with real group data (long feeds, many places).

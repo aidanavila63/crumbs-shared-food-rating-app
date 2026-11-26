@@ -5,11 +5,21 @@ import { toast } from 'sonner'
 import { notifyMates } from '@/lib/push'
 import { haptic } from '@/lib/motion'
 import { Overlay } from './overlay'
+import { DnRow } from './diner-ui'
 
 const QUICK = ['ramen', 'tacos', 'sushi', 'pizza', 'burgers', 'pho', 'curry', 'dessert', 'brunch', 'wings']
 
 /** "I'm craving ___" sends the rest of the group a quick nudge (needs notifications set up). */
-export function CravingButton({ groupId, className = '' }: { groupId: string; className?: string }) {
+export function CravingButton({
+  groupId,
+  className = '',
+  row = false,
+}: {
+  groupId: string
+  className?: string
+  /** Round 105: show it as a row in a card */
+  row?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const demo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
@@ -24,15 +34,27 @@ export function CravingButton({ groupId, className = '' }: { groupId: string; cl
   }
   return (
     <>
-      <button
-        className={`secondary ${className}`}
-        onClick={() => {
-          haptic('tap')
-          setOpen(true)
-        }}
-      >
-        <Soup size={16} aria-hidden="true" /> I’m craving…
-      </button>
+      {row ? (
+        <DnRow
+          icon={<Soup size={20} />}
+          title="I’m craving…"
+          sub="Send the group a nudge"
+          onClick={() => {
+            haptic('tap')
+            setOpen(true)
+          }}
+        />
+      ) : (
+        <button
+          className={`secondary ${className}`}
+          onClick={() => {
+            haptic('tap')
+            setOpen(true)
+          }}
+        >
+          <Soup size={16} aria-hidden="true" /> I’m craving…
+        </button>
+      )}
       {open && (
         <Overlay label="I'm craving" title="I’m craving…" onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-3">

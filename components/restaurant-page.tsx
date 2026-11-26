@@ -51,6 +51,7 @@ const COURSE: Record<string, string> = {
 export function RestaurantPage({
   data,
   ourGroup,
+  ourSummary,
   onSave,
   onLog,
   onReport,
@@ -60,6 +61,8 @@ export function RestaurantPage({
   data: PublicRestaurant
   /** the group's own page (rating, visits, dishes, notes), shown on the "Our group" tab */
   ourGroup?: React.ReactNode
+  /** Round 105: a short "Your group" card at the top of Overview; `open` goes to Our group */
+  ourSummary?: (open: () => void) => React.ReactNode
   /** "Save to try" and "Log a visit". On the public page these bring you into Crumbs. */
   onSave?: () => void
   onLog?: () => void
@@ -70,7 +73,11 @@ export function RestaurantPage({
   /** already on this group's list */
   saved?: boolean
 }) {
-  const tabs = useMemo<string[]>(() => (ourGroup ? [...TABS, 'Our group'] : [...TABS]), [ourGroup])
+  // Round 105: Our group comes right after Overview
+  const tabs = useMemo<string[]>(
+    () => (ourGroup ? ['Overview', 'Our group', 'Menu', 'Photos', 'Info'] : [...TABS]),
+    [ourGroup],
+  )
   const [tab, setTab] = useState<string>('Overview')
   const [more, setMore] = useState(false)
   const hero = data.tips.find((t) => t.kind === 'storefront' && t.photo_path)?.photo_path
@@ -233,6 +240,7 @@ export function RestaurantPage({
         label="Page sections"
       />
 
+      {tab === 'Overview' && ourSummary?.(() => setTab('Our group'))}
       {tab === 'Overview' && <Overview data={data} />}
       {tab === 'Menu' && <MenuTab data={data} />}
       {tab === 'Photos' && <PhotosTab data={data} />}

@@ -5,13 +5,14 @@ import { useState, useSyncExternalStore } from 'react'
 import { Sparkles, X } from 'lucide-react'
 
 export const WHATS_NEW = {
-  id: '2026-11-r103',
+  id: '2026-11-r105',
   lines: [
-    'Restaurant owners: a cleaner owner area — each tool has its own page (a sidebar on a computer)',
-    'Menus with their own days, hours and seasons: brunch on weekends, a summer menu that shows up by itself',
-    'A simpler dish editor: categories sort your menu, and it only shows what that category uses',
-    'Pick which holidays decorate your table menu, and step-by-step help to add your website badge',
-    'The table menu’s look designer is calmer too: one step open at a time, with the preview on top',
+    'One + button: log a visit, add a place or a home meal',
+    'Your places split into Want to try and Been, with quick All · Been · Want to try · Pinned',
+    'A place opens as a full page, with a “Your group” card at the top',
+    'Decide is simpler: rows instead of a grid of buttons',
+    'On a computer: a sidebar, and a place opens beside your list',
+    'Restaurant owners: a cleaner owner area, menus with their own days and seasons, a calmer look designer',
   ],
 }
 

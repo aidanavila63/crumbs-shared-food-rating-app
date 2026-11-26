@@ -1,7 +1,7 @@
 'use client'
 import { useShowScore } from './score-input'
 import { useEffect, useMemo, useState } from 'react'
-import { Dices, Footprints, Heart, Sparkles, Telescope, Timer } from 'lucide-react'
+import { ChevronRight, Dices, Footprints, Heart, Search, Sparkles, Telescope, Timer } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Place, PlaceVisit, Profile } from '@/hooks/use-crumbs-data'
 import { placeAverage } from './place-card'
@@ -30,6 +30,7 @@ import { QuickDecide } from './quick-decide'
 import { locate, openLocationSetup } from '@/lib/location'
 import { DishFinder } from './dish-finder'
 import { UnderlineTabs } from './underline-tabs'
+import { DnBadge, DnCard, DnRow } from './diner-ui'
 
 type Idea = { title: string; why: string }
 
@@ -247,6 +248,7 @@ export function DecideTab({
   const [allPicks, setAllPicks] = useState(false)
   const [allFavs, setAllFavs] = useState(false)
   const [section, setSection] = useState<'decide' | 'plan' | 'foryou'>('decide')
+  const [finding, setFinding] = useState(false)
   return (
     <section className="stagger flex flex-col gap-4">
       <div>
@@ -268,21 +270,43 @@ export function DecideTab({
       {section === 'decide' && (
       <>
 
+      {!loading && weather && <WeatherNudge places={places} home={home} onSelect={onSelect} />}
+
+      {!loading && <TonightCard places={places} members={members} onOpen={onSelect} home={home} />}
       <button className="primary" onClick={onSurprise}>
         <Dices size={20} /> Surprise us
       </button>
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          className="secondary !px-3 text-sm"
+      {/* Round 105: rows in cards instead of a grid of boxed buttons */}
+      <DnCard title="Pick together">
+        {decide?.enabled && (
+          <DnRow
+            icon={<Heart size={20} />}
+            title="Decide together"
+            sub="Swipe to match, vote on a list, pick by occasion"
+            right={
+              <span className="flex items-center gap-2">
+                {openVotes > 0 && <DnBadge n={openVotes} />}
+                <ChevronRight size={18} className="dn-row-chev" aria-hidden="true" />
+              </span>
+            }
+            onClick={() => {
+              haptic('select')
+              setSessionId(null)
+              setPage('together')
+            }}
+          />
+        )}
+        <DnRow
+          icon={<Timer size={20} />}
+          title="Decide in 60 seconds"
+          sub="Quick yes or no on a few places"
           onClick={() => {
             haptic('select')
             setQuick(true)
           }}
-        >
-          <Timer size={16} aria-hidden="true" /> Decide in 60s
-        </button>
-        <CravingButton groupId={groupId} className="!px-3 text-sm" />
-      </div>
+        />
+        <CravingButton groupId={groupId} row />
+      </DnCard>
       {quick && (
         <QuickDecide
           places={places}
@@ -308,53 +332,42 @@ export function DecideTab({
           }
         />
       )}
-
-      {!loading && weather && <WeatherNudge places={places} home={home} onSelect={onSelect} />}
-
-      {!loading && <TonightCard places={places} members={members} onOpen={onSelect} home={home} />}
-      {decide?.enabled && (
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            className="category-card category-together col-span-2"
-            onClick={() => {
-              haptic('select')
-              setSessionId(null)
-              setPage('together')
-            }}
-          >
-            <span className="category-emoji" aria-hidden="true">
-              <Heart size={26} />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-serif text-2xl font-bold">Decide together</span>
-              <span className="block text-sm opacity-85">
-                Swipe to match, vote on a list, pick by occasion
-              </span>
-            </span>
-            {openVotes > 0 && <span className="category-badge">{openVotes}</span>}
-          </button>
-          <button
-            className="category-card"
+      <DnCard title="Go out">
+        {decide?.enabled && (
+          <DnRow
+            icon={<Footprints size={20} />}
+            title="Food crawl"
+            sub="A few stops in one outing"
             onClick={() => {
               haptic('select')
               setPage('crawl')
             }}
-          >
-            <span className="category-emoji" aria-hidden="true">
-              <Footprints size={24} />
-            </span>
-            <span className="block font-bold">Food crawl</span>
-          </button>
-          <button className="category-card" onClick={openDiscover}>
-            <span className="category-emoji" aria-hidden="true">
-              <Telescope size={24} />
-            </span>
-            <span className="block font-bold">Discover nearby</span>
-          </button>
-        </div>
+          />
+        )}
+        {decide?.enabled && (
+          <DnRow
+            icon={<Telescope size={20} />}
+            title="Discover nearby"
+            sub="Places your groups haven’t tried"
+            onClick={openDiscover}
+          />
+        )}
+        {/* U1 (Round 82): find a dish across Crumbs */}
+        <DnRow
+          icon={<Search size={20} />}
+          title="Find a dish"
+          sub="See which places on Crumbs have it"
+          onClick={() => {
+            haptic('select')
+            setFinding(true)
+          }}
+        />
+      </DnCard>
+      {finding && (
+        <Overlay label="Find a dish" title="Find a dish" onClose={() => setFinding(false)}>
+          <DishFinder supabase={supabase} demo={demo} />
+        </Overlay>
       )}
-      {/* U1 (Round 82): find a dish across Crumbs */}
-      <DishFinder supabase={supabase} demo={demo} />
       </>
       )}
       {section === 'plan' && (

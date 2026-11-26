@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { listEmoji } from '@/lib/group-look'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
-import { BarChart3, Gift, Globe2, Link2, Settings, ShieldCheck, Store, Trophy } from 'lucide-react'
+import { BarChart3, Camera, Gift, Globe2, Link2, Settings, ShieldCheck, Store, Trophy } from 'lucide-react'
 import type { Group, HomeMeal, Place, Profile } from '@/hooks/use-crumbs-data'
 import { badges } from '@/lib/badges'
 import { haptic } from '@/lib/motion'
@@ -17,7 +17,6 @@ import { ContributionsCard } from './contributions-card'
 import { OwnerPanel } from './owner-panel'
 import { WrappedStory } from './wrapped'
 import { PublicProfileSettings } from './public-profile-settings'
-import { OwnerTag } from './restaurant-profile'
 import { PhotoCropper } from './photo-cropper'
 import { pathFromUrl, photoUrl, removePhoto, uploadPhoto } from '@/lib/photos'
 import { wrappedSeason } from '@/lib/wrapped'
@@ -198,7 +197,7 @@ export function ProfileHub({
                   <span>{initial(profile?.display_name)}</span>
                 )}
                 <span className="avatar-edit-badge" aria-hidden="true">
-                  {avatarBusy ? '…' : '📷'}
+                  {avatarBusy ? '…' : <Camera size={16} />}
                 </span>
               </button>
               <input
@@ -214,11 +213,24 @@ export function ProfileHub({
                 }}
               />
               <p className="font-serif text-3xl font-bold">{profile?.display_name ?? 'You'}</p>
-              {profile?.restaurant_owner && <OwnerTag />}
-              {(profile?.is_builder || profile?.is_admin) && (
-                <span className="tag" title="Trusted to build Crumbs’ data: your answers count straight away">
-                  🛠️ Builder
-                </span>
+              {/* Round 105: one quiet line instead of coloured tags */}
+              {(profile?.restaurant_owner || profile?.is_builder || profile?.is_admin) && (
+                <p className="hub-roles">
+                  {[
+                    profile?.restaurant_owner && (
+                      <span key="owner" className="hub-role-owner" title="Runs a restaurant on Crumbs">
+                        Restaurant owner
+                      </span>
+                    ),
+                    (profile?.is_builder || profile?.is_admin) && (
+                      <span key="builder" title="Trusted to build Crumbs’ data: your answers count straight away">
+                        Builder
+                      </span>
+                    ),
+                  ]
+                    .filter(Boolean)
+                    .flatMap((el, i) => (i ? [<span key={`dot${i}`}> · </span>, el] : [el]))}
+                </p>
               )}
               {onGroups ? (
                 <button

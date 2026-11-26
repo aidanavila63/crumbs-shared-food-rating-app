@@ -12,8 +12,10 @@ import {
   useState,
 } from 'react'
 import {
+  Bookmark,
   CheckCheck,
   ChevronDown,
+  CookingPot,
   Dices,
   Map as MapIcon,
   Plus,
@@ -48,7 +50,9 @@ import { Landing } from './landing'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
 import { WhatsNew } from './whats-new'
-import { FilterPill, FilterSheet } from './places-filter'
+import { FilterSheet, StatusRow } from './places-filter'
+import { Sheet } from './sheet'
+import { DnCard, DnRow } from './diner-ui'
 import { openAtLabel, openAtMatches, type OpenAt } from '@/lib/open-at'
 import { ATTRS, FILTER_ATTRS, hasAllFacts } from '@/lib/good-to-know'
 import { ProfileButton, ProfileHub, type HubPage } from './profile-hub'
@@ -430,6 +434,8 @@ function CrumbsShell() {
   const here = useUserLocation(sort === 'Nearest', { ask: true })
   const origin = here ?? home
   const [adding, setAdding] = useState(false)
+  // Round 105: the + asks what you're adding
+  const [choosing, setChoosing] = useState(false)
   // #163/#164 Home-screen shortcuts (?do=log, ?do=add) and things shared to Crumbs (?title=&text=&url=).
   const [shared, setShared] = useState<{ link: string | null; name: string | null } | null>(null)
   const launched = useRef(false)
@@ -1114,8 +1120,8 @@ function CrumbsShell() {
   return (
     <SocialContext.Provider value={social}>
     <ScaleContext.Provider value={data.v4 ? settingsOf(data.group).scale : '5'}>
-    <main className="min-h-screen bg-background pb-28">
-      <div className="mx-auto max-w-6xl px-4 sm:px-8">
+    <main className="app-main min-h-screen bg-background pb-28">
+      <div className="app-column mx-auto max-w-6xl px-4 sm:px-8">
         {/* D1 (Round 83): one compact line — badge, group name (switch / start / join), ⋯ menu, you. */}
         <header className="app-header">
           <button
@@ -1307,17 +1313,14 @@ function CrumbsShell() {
                         </button>
                       )}
                     </div>
-                    <button
-                      className="secondary !min-h-12 shrink-0 !px-3"
-                      aria-label="Quick log a visit"
-                      onClick={() => setQuickLog(true)}
-                    >
-                      <CheckCheck size={20} /> Log
-                    </button>
+                    {/* Round 105: one + for logging a visit, adding a place or a home meal */}
                     <button
                       className="primary size-12 shrink-0"
-                      aria-label="Add a place"
-                      onClick={() => setAdding(true)}
+                      aria-label="Add or log"
+                      onClick={() => {
+                        haptic('tap')
+                        setChoosing(true)
+                      }}
                     >
                       <Plus />
                     </button>
@@ -1389,10 +1392,12 @@ function CrumbsShell() {
                       )}
                     </div>
                   )}
-                  {/* D3 (Round 83, #309): one Filter pill; what's on shows as chips */}
-                  <FilterPill
+                  {/* Round 105: status words to tap; the Filter button holds the rest */}
+                  <StatusRow
+                    statuses={STATUSES}
+                    status={filter as (typeof STATUSES)[number]}
+                    onStatus={setFilter}
                     active={
-                      (filter !== 'All' ? 1 : 0) +
                       (sort !== 'Newest' ? 1 : 0) +
                       (areaChoice ? 1 : 0) +
                       factKeys.length +
@@ -1400,9 +1405,6 @@ function CrumbsShell() {
                     }
                     onOpen={() => setFiltering(true)}
                     chips={[
-                      ...(filter !== 'All'
-                        ? [{ key: 'status', label: filter, onClear: () => setFilter('All') }]
-                        : []),
                       ...(sort !== 'Newest'
                         ? [{ key: 'sort', label: sort, onClear: () => setSort('Newest') }]
                         : []),
@@ -1468,18 +1470,32 @@ function CrumbsShell() {
                       <div className="skeleton h-28" />
                     </div>
                   ) : filtered.length ? (
-                    <div className="place-list place-rows surface">
-                      {shownPlaces.map((place) => (
-                        <PlaceCard
-                          key={place.id}
-                          place={place}
-                          names={names}
-                          members={data.members}
-                          home={home}
-                          hidden={!!hiddenIds?.has(place.id)}
-                          onSelect={setSelected}
-                        />
-                      ))}
+                    <>
+                      {placeSections(shownPlaces, filtered, filter === 'All' && sort === 'Newest' && !deferredQuery.trim()).map(
+                        (part) => (
+                          <DnCard
+                            key={part.key}
+                            title={part.title}
+                            aside={part.title ? part.count : undefined}
+                            className="place-section"
+                          >
+                            <div className="place-list place-rows">
+                              {part.places.map((place) => (
+                                <PlaceCard
+                                  key={place.id}
+                                  place={place}
+                                  names={names}
+                                  members={data.members}
+                                  home={home}
+                                  hidden={!!hiddenIds?.has(place.id)}
+                                  onSelect={setSelected}
+                                  quiet={!!part.title}
+                                />
+                              ))}
+                            </div>
+                          </DnCard>
+                        ),
+                      )}
                       {morePlaces > 0 && (
                         <div ref={moreSentinel}>
                           <button className="secondary w-full" onClick={showAllPlaces}>
@@ -1487,7 +1503,7 @@ function CrumbsShell() {
                           </button>
                         </div>
                       )}
-                    </div>
+                    </>
                   ) : data.places.length > 0 && filtersOn ? (
                     <div className="empty pop-in">
                       <p className="text-4xl" aria-hidden="true">🔍</p>
@@ -1653,6 +1669,10 @@ function CrumbsShell() {
         </div>
       </div>
       <nav className={`tab-bar ${typing ? 'tab-bar-hidden' : ''}`} aria-label="Main">
+        {/* Round 105: the sidebar on a computer starts with the wordmark */}
+        <span className="tab-brand" aria-hidden="true">
+          <Wordmark height={24} />
+        </span>
         <span
           className="tab-indicator"
           aria-hidden="true"
@@ -1734,6 +1754,43 @@ function CrumbsShell() {
             setSelected(place)
           }}
         />
+      )}
+      {choosing && (
+        <Sheet label="Add or log" onClose={() => setChoosing(false)}>
+          <h2 className="mb-3 font-serif text-2xl font-bold">What are you adding?</h2>
+          <DnCard>
+            <DnRow
+              icon={<CheckCheck size={20} />}
+              title="Log a visit"
+              sub="Rate a place you just ate at"
+              onClick={() => {
+                setChoosing(false)
+                setQuickLog(true)
+              }}
+            />
+            <DnRow
+              icon={<Bookmark size={20} />}
+              title="Add a place"
+              sub="Save somewhere to try"
+              onClick={() => {
+                setChoosing(false)
+                setAdding(true)
+              }}
+            />
+            {views.includes('home') && (
+              <DnRow
+                icon={<CookingPot size={20} />}
+                title="Cooked at home"
+                sub="Add a home-cooked meal"
+                onClick={() => {
+                  setChoosing(false)
+                  setSubDirection('right')
+                  setPlacesView('home')
+                }}
+              />
+            )}
+          </DnCard>
+        </Sheet>
       )}
       {quickLog && (
         <QuickLogSheet
@@ -1850,3 +1907,15 @@ function CrumbsShell() {
 /** All · Been · Want to try · Pinned (the bar itself lives in status-filter.tsx). */
 const STATUSES = ['All', 'Been', 'Want to try', 'Pinned'] as const
 const SORTS = ['Newest', 'Top rated', 'Nearest', 'A–Z'] as const
+
+/** Round 105: with nothing narrowing the list, places split into "Want to try" and "Been" cards;
+ *  otherwise one card. `shown` is what's drawn so far, `all` gives the counts. */
+function placeSections(shown: Place[], all: Place[], split: boolean) {
+  if (!split) return [{ key: 'all', title: '', count: all.length, places: shown }]
+  const want = (p: Place) => p.status === 'Want to try'
+  const parts = [
+    { key: 'want', title: 'Want to try', count: all.filter(want).length, places: shown.filter(want) },
+    { key: 'been', title: 'Been', count: all.filter((p) => !want(p)).length, places: shown.filter((p) => !want(p)) },
+  ]
+  return parts.filter((part) => part.places.length > 0)
+}

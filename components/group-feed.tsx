@@ -1,5 +1,7 @@
 'use client'
 import { useState } from 'react'
+import { Bookmark, CalendarDays, CookingPot, House, Star, UserPlus, UtensilsCrossed } from 'lucide-react'
+import { DnCard } from './diner-ui'
 import type { HomeMeal, Place } from '@/hooks/use-crumbs-data'
 import { useSocial, type Activity } from '@/hooks/use-social'
 import { milestones, onThisDay } from '@/lib/memories'
@@ -7,15 +9,17 @@ import { KINDS, OCCASIONS } from './visits-panel'
 import { ReactionBar, timeAgo } from './social'
 import { Overlay } from './overlay'
 
-const ICON: Record<string, string> = {
-  place_added: '📍',
-  rated: '⭐',
-  visited: '🍽️',
-  meal_added: '🏠',
-  cooked: '🍳',
-  joined: '👋',
-  planned: '📅',
+// Round 105: plain line icons, like the rest of the clean look
+const ICON: Record<string, React.ReactNode> = {
+  place_added: <Bookmark size={19} />,
+  rated: <Star size={19} />,
+  visited: <UtensilsCrossed size={19} />,
+  meal_added: <House size={19} />,
+  cooked: <CookingPot size={19} />,
+  joined: <UserPlus size={19} />,
+  planned: <CalendarDays size={19} />,
 }
+const WEEK = 7 * 24 * 60 * 60 * 1000
 
 /**
  * #45 Group feed: what everyone's been up to, with reactions and comments (#11).
@@ -37,6 +41,8 @@ export function ActivityFeed({
   const social = useSocial()
   // The card shows the latest 6; "See all" opens the 30 most recent on their own page.
   const [all, setAll] = useState(false)
+  // when the feed was opened, for splitting this week from earlier
+  const [now] = useState(() => Date.now())
   if (!social?.enabled) return null
   const items = social.activity.slice(0, 6)
   const recent = social.activity.slice(0, 30)
@@ -103,15 +109,28 @@ export function ActivityFeed({
     )
   }
 
+  // Round 105: this week's things in one card, older ones in another
+  const thisWeek = items.filter((item) => now - new Date(item.created_at).getTime() < WEEK)
+  const earlier = items.filter((item) => now - new Date(item.created_at).getTime() >= WEEK)
   return (
-    <div className="surface flex flex-col gap-3">
-      <h3 className="font-serif text-2xl font-bold">What’s new</h3>
+    <>
       {items.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          Nothing yet. Adds, ratings, visits and home cooking show up here.
-        </p>
+        <DnCard title="What’s new">
+          <p className="pb-4 text-sm text-muted-foreground">
+            Nothing yet. Adds, ratings, visits and home cooking show up here.
+          </p>
+        </DnCard>
       )}
-      {items.map(row)}
+      {thisWeek.length > 0 && (
+        <DnCard title="This week" className="feed-card">
+          {thisWeek.map(row)}
+        </DnCard>
+      )}
+      {earlier.length > 0 && (
+        <DnCard title={thisWeek.length ? 'Earlier' : 'What’s new'} className="feed-card">
+          {earlier.map(row)}
+        </DnCard>
+      )}
       {social.activity.length > items.length && (
         <button className="secondary" onClick={() => setAll(true)}>
           See all activity
@@ -119,13 +138,13 @@ export function ActivityFeed({
       )}
       {all && (
         <Overlay label="Activity" title="Activity" onClose={() => setAll(false)}>
-          <div className="surface flex flex-col gap-3">
+          <DnCard className="feed-card">
             {recent.map(row)}
-            <p className="text-xs text-muted-foreground">The 30 most recent things in the group.</p>
-          </div>
+            <p className="pb-4 text-xs text-muted-foreground">The 30 most recent things in the group.</p>
+          </DnCard>
         </Overlay>
       )}
-    </div>
+    </>
   )
 }
 /** #69 On this day + #70 milestones. Hidden when there's nothing to show. */

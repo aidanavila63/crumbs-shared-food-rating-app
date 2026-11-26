@@ -18,6 +18,7 @@ export const PlaceCard = memo(function PlaceCard({
   members = [],
   home = null,
   hidden = false,
+  quiet = false,
   onSelect,
 }: {
   place: Place
@@ -25,6 +26,8 @@ export const PlaceCard = memo(function PlaceCard({
   members?: Profile[]
   home?: { lat: number; lng: number } | null
   hidden?: boolean
+  /** Round 105: inside a "Want to try" card the tag is said already */
+  quiet?: boolean
   onSelect: (place: Place) => void
 }) {
   const show = useShowScore()
@@ -63,7 +66,7 @@ export const PlaceCard = memo(function PlaceCard({
               aria-label="Pinned"
             />
           )}
-          {place.status === 'Want to try' && (
+          {place.status === 'Want to try' && !quiet && (
             <span className="tag-outline shrink-0">Want to try</span>
           )}
         </span>

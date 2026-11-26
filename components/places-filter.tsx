@@ -9,6 +9,78 @@ export type AreaOption = { key: string; name: string; shared?: boolean }
 export type { OpenAt } from '@/lib/open-at'
 import type { OpenAt } from '@/lib/open-at'
 
+/** Round 105: the status words (All · Been · Want to try · Pinned) as plain text you tap, a
+ *  Filter button for the rest, and chips for anything else that's on. */
+export function StatusRow<S extends string>({
+  statuses,
+  status,
+  onStatus,
+  active,
+  onOpen,
+  chips,
+}: {
+  statuses: readonly S[]
+  status: S
+  onStatus: (s: S) => void
+  active: number
+  onOpen: () => void
+  chips: { key: string; label: string; onClear: () => void }[]
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="status-row">
+        <div className="status-words" role="group" aria-label="Show">
+          {statuses.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={s === status}
+              className={s === status ? 'status-word status-word-on' : 'status-word'}
+              onClick={() => {
+                haptic('select')
+                onStatus(s)
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={`status-filter ${active ? 'status-filter-on' : ''}`}
+          aria-label={active ? `More filters, ${active} on` : 'More filters'}
+          onClick={() => {
+            haptic('tap')
+            onOpen()
+          }}
+        >
+          <SlidersHorizontal size={19} aria-hidden="true" />
+          {active > 0 && <span className="status-filter-dot">{active}</span>}
+        </button>
+      </div>
+      {chips.length > 0 && (
+        <div className="filter-row">
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              className="filter-chip"
+              aria-label={`Clear ${chip.label}`}
+              onClick={() => {
+                haptic('select')
+                chip.onClear()
+              }}
+            >
+              {chip.label}
+              <X size={13} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function FilterPill({
   active,
   onOpen,

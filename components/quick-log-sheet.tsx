@@ -11,6 +11,7 @@ import { distanceKm } from '@/lib/stats'
 import { useUserLocation } from '@/lib/use-user-location'
 import { haptic } from '@/lib/motion'
 import { Sheet } from './sheet'
+import { DnCard, DnRow } from './diner-ui'
 import { ReadPhotoButton } from './photo-reader'
 import { receiptItems, receiptTotal, type MenuLine } from '@/lib/ocr-parse'
 import { linkRestaurant, shareDishes } from '@/lib/restaurants'
@@ -355,25 +356,26 @@ export function QuickLogSheet({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          {options.map(({ place, km }) => (
-            <button
-              key={place.id}
-              className="surface-soft flex items-center justify-between gap-3 text-left"
-              onClick={() => pick(place)}
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{place.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {[place.status, place.cuisine].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              {km !== null && (
-                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin size={12} /> {away(km)}
-                </span>
-              )}
-            </button>
-          ))}
+          {/* Round 105: your places as rows in one card */}
+          {options.length > 0 && (
+            <DnCard>
+              {options.map(({ place, km }) => (
+                <DnRow
+                  key={place.id}
+                  title={place.name}
+                  sub={[place.status, place.cuisine].filter(Boolean).join(' · ') || undefined}
+                  right={
+                    km !== null ? (
+                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                        <MapPin size={12} /> {away(km)}
+                      </span>
+                    ) : undefined
+                  }
+                  onClick={() => pick(place)}
+                />
+              ))}
+            </DnCard>
+          )}
           {!options.length && (
             <p className="text-sm text-muted-foreground">No places match that.</p>
           )}
@@ -398,6 +400,8 @@ export function QuickLogSheet({
             </div>
             <p className="text-xs text-muted-foreground">Optional — you can rate later.</p>
           </div>
+          <DnCard title="Details">
+          <div className="flex flex-col gap-4 pb-4">
           <div className="flex flex-col gap-1 text-sm font-semibold">
             <label htmlFor="quick-spend">Spent (optional)</label>
             <div className="flex gap-2">
@@ -515,6 +519,8 @@ export function QuickLogSheet({
               </div>
             </div>
           )}
+          </div>
+          </DnCard>
           <button className="primary" disabled={busy} onClick={log}>
             {busy ? 'Logging…' : 'Log it — today'}
           </button>

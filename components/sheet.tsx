@@ -11,10 +11,14 @@ import { isTopLayer, pushLayer } from '@/lib/layers'
 export function Sheet({
   label,
   onClose,
+  page = false,
   children,
 }: {
   label: string
   onClose: () => void
+  /** Round 105: a full page on a phone, a panel down the right side on a computer (the list
+   *  beside it stays usable). */
+  page?: boolean
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLElement>(null)
@@ -46,11 +50,17 @@ export function Sheet({
   }, [close])
   return (
     <div
-      className={`sheet-backdrop ${closing ? 'sheet-closing' : ''}`}
+      className={`sheet-backdrop ${page ? 'sheet-page-backdrop' : ''} ${closing ? 'sheet-closing' : ''}`}
       onPointerDown={(event) => event.target === event.currentTarget && close()}
     >
-      <section ref={ref} className="sheet" role="dialog" aria-modal="true" aria-label={label}>
-        <div className="sheet-handle" aria-hidden="true" />
+      <section
+        ref={ref}
+        className={`sheet ${page ? 'sheet-page' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+      >
+        {!page && <div className="sheet-handle" aria-hidden="true" />}
         {children}
       </section>
       {/* Always there, wherever you've scrolled to (outside the sheet so it never scrolls away). */}
