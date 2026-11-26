@@ -40,14 +40,16 @@ export function Photo({
   seed,
   alt,
   className = '',
+  style,
 }: {
   path: string | null | undefined
   seed: string
   alt: string
   className?: string
+  style?: React.CSSProperties
 }) {
   return (
-    <span className={`pf-photo ${className}`} style={{ background: swatch(seed) }}>
+    <span className={`pf-photo ${className}`} style={{ background: swatch(seed), ...style }}>
       {path && <ThumbImg path={path} alt={alt} className="pf-photo-img" />}
     </span>
   )

@@ -252,8 +252,8 @@ export function DecideTab({
   return (
     <section className="stagger flex flex-col gap-4">
       <div>
-        <p className="text-sm text-muted-foreground">What are we eating?</p>
-        <h2 className="font-serif text-3xl font-bold">Decide &amp; Plan</h2>
+        {/* Round 108: the same big serif title as Places */}
+        <h1 className="app-title">Decide</h1>
         {nearSlot && <div className="mt-2">{nearSlot}</div>}
       </div>
       {/* D4 (Round 83): Decide · Plan · For you */}

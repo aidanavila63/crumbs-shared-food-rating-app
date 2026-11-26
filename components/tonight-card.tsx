@@ -6,6 +6,7 @@ import { openStatus, tonightPick } from '@/lib/place-info'
 import { distanceKm } from '@/lib/stats'
 import { haptic } from '@/lib/motion'
 import { placeAverage } from './place-card'
+import { Photo, placePhoto } from './photo-first'
 
 // #32 Tonight filter: budget, distance, open now, craving. Remembered on this phone.
 type TonightFilter = { budget: number; km: number; openNow: boolean; cuisine: string | null }
@@ -85,35 +86,68 @@ export function TonightCard({
     [pool, members, skip],
   )
   if (hidden || (!pick && !active)) return null
+  const hide = () => {
+    try {
+      localStorage.setItem('crumbs-tonight-hide', today)
+    } catch {}
+    setHidden(true)
+  }
+  // Round 108: a big photo card with the pick's name and the buttons on the picture
   return (
-    <div className="surface flex flex-col gap-2 border-primary/30">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-bold uppercase tracking-wide text-primary">Tonight?</p>
-        <span className="flex items-center gap-3">
+    <div className="tonight">
+      <div className="tonight-photo">
+        <Photo
+          path={pick ? placePhoto(pick.place) : null}
+          seed={pick?.place.name ?? 'tonight'}
+          alt=""
+          className="tonight-img"
+        />
+        <div className="tonight-top">
+          <span className="tonight-label">Tonight?</span>
           <button
-            className={`chip chip-sm !min-h-8 !px-2 ${active || filtering ? 'chip-active' : ''}`}
+            className={`tonight-chip ${active || filtering ? 'tonight-chip-on' : ''}`}
             aria-expanded={filtering}
             aria-label="Tonight filters"
             onClick={() => setFiltering(!filtering)}
           >
             <SlidersHorizontal size={14} />
-            {active ? <span className="ml-1">{active}</span> : null}
+            {active ? <span>{active}</span> : null}
           </button>
-          <button
-            className="text-xs text-muted-foreground underline"
-            onClick={() => {
-              try {
-                localStorage.setItem('crumbs-tonight-hide', today)
-              } catch {}
-              setHidden(true)
-            }}
-          >
+          <button className="tonight-chip ml-auto" onClick={hide}>
             Hide for today
           </button>
-        </span>
+        </div>
+        <div className="tonight-text">
+          {pick ? (
+            <>
+              <p className="tonight-name">{pick.place.name}</p>
+              <p className="tonight-sub">
+                {[
+                  pick.reason,
+                  pick.place.cuisine,
+                  pick.place.price_level ? '$'.repeat(pick.place.price_level) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <div className="flex gap-2">
+                <button className="primary flex-1" onClick={() => onOpen(pick.place)}>
+                  Open it
+                </button>
+                {pick.count > 1 && (
+                  <button className="tonight-another flex-1" onClick={() => setSkip(skip + 1)}>
+                    Another
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="tonight-sub">Nothing on your list fits those filters.</p>
+          )}
+        </div>
       </div>
       {filtering && (
-        <div className="rise-panel flex flex-col gap-2">
+        <div className="tonight-filters rise-panel flex flex-col gap-2">
           <div className="chip-row" role="group" aria-label="Budget">
             {[0, 1, 2, 3].map((b) => (
               <button
@@ -168,33 +202,6 @@ export function TonightCard({
             </button>
           )}
         </div>
-      )}
-      {!pick && (
-        <p className="text-sm text-muted-foreground">Nothing on your list fits those filters.</p>
-      )}
-      {pick && (
-        <>
-          <p className="font-serif text-2xl font-bold">{pick.place.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {[
-              pick.reason,
-              pick.place.cuisine,
-              pick.place.price_level ? '$'.repeat(pick.place.price_level) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          <div className="flex gap-2">
-            <button className="primary flex-1" onClick={() => onOpen(pick.place)}>
-              Open it
-            </button>
-            {pick.count > 1 && (
-              <button className="secondary" onClick={() => setSkip(skip + 1)}>
-                Another
-              </button>
-            )}
-          </div>
-        </>
       )}
     </div>
   )

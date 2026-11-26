@@ -77,6 +77,8 @@ export function GroupTab({
       {canManage && v4 && (
         <JoinRequestsCard group={group} supabase={supabase} demo={demo} onReload={onReload} />
       )}
+      {/* Round 108: the same big serif title as Places */}
+      <h1 className="app-title">{group.is_personal ? 'Just you' : 'Group'}</h1>
       {/* D5 (Round 83): Activity · Members · Memories. Leave group is in the ⋯ menu at the top. */}
       <UnderlineTabs
         seg
@@ -123,7 +125,7 @@ export function GroupTab({
               </p>
             </div>
           ) : (
-            <div className="surface flex flex-col">
+            <div className="pf-group flex flex-col">
               {members.map((member) => {
                 const count = places.filter((place) =>
                   place.place_ratings.some((rating) => rating.user_id === member.id),
@@ -145,7 +147,14 @@ export function GroupTab({
                       aria-expanded={openMember === member.id}
                       onClick={() => setOpenMember(openMember === member.id ? null : member.id)}
                     >
-                      <span className="min-w-0 truncate">
+                      {/* Round 108: an initial like the rest of the app */}
+                      <span
+                        className={member.id === userId ? 'member-dot member-dot-me' : 'member-dot'}
+                        aria-hidden="true"
+                      >
+                        {(member.display_name || '?').slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
                         <strong>{member.display_name}</strong>
                         {member.id === userId ? ' (you)' : ''}
                         {tag && <span className="tag ml-2">{tag}</span>}

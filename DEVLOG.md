@@ -2,7 +2,7 @@
 
 ## Current state (Nov 26 — read this first)
 - **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
-- **Rounds 101–105, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL); 106 the owner tools' ideas on the diner side (no SQL); 107 the photo-first look (no SQL).
+- **Rounds 101–105, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL); 106 the owner tools' ideas on the diner side (no SQL); 107 the photo-first look (no SQL); 108 the rest of the app photo-first (no SQL).
 - **Next:** Aidan's phone and computer check of 101–105; the rest of the Round 99 phone test (look studio, print).
 
 ## Earlier state (Nov 17)
@@ -1160,3 +1160,16 @@ Aidan (Nov 26): after 106, "still try and make it more modern". Mock-ups on the 
 - What's new card updated (`2026-11-r107`).
 **Checks:** 269 unit tests; typecheck; eslint 0 errors (53 warnings, none new); demo build + headless Chrome at 390 and 1280 px (Places, Lists, Home, Add a meal, Everyone's, a place with and without ratings, its Menu, Decide): no page errors, nothing scrolls sideways.
 **Not verified:** on Aidan's iPhone and computer; real photos (the demo has none, so everything shows colour blocks); Decide, Group, Map and Log a visit still have 106's look (next).
+
+## Round 108 - The rest of the app photo-first (Nov 26, Claude)
+Aidan (Nov 26): holding the push until the redesign is complete; saw the mock-ups (canvas page "Round 108: the rest") — "looking pretty good". No SQL.
+- **Decide:** big serif "Decide" title (instead of "What are we eating? / Decide & Plan"); **Tonight?** is a big photo card — the pick's photo (or colour block), "Tonight?" label, filter and "Hide for today" chips on the picture, the name and reason over it, Open it (plum) and Another on it; the filters open below the picture (`components/tonight-card.tsx`, `.tonight*`).
+- **Decide together:** each session shows its places as stacked photos (`.pf-stack`); the card you swipe has the place's photo across the top (`.swipe-photo`; the swipe stack is taller, 440 px); the head-to-head cards have it too.
+- **Group:** big serif "Group" title ("Just you" in My Crumbs); the feed shows the place's (or meal's) round photo with the person's initial on its corner (activity with neither keeps its icon); members get an initial in a circle, in a white group; **On this day** is a photo card; the Together so far tiles are white.
+- **Log a visit:** your places have round photos; once one is picked, its photo runs across the top of the sheet; the title says "Log a visit" (was "Quick log").
+- **Map:** the tapped place's card has its photo beside the name and "x /5".
+- **Recipes (Everyone's, Saved):** white cards with the recipe's photo (or a colour block), serif name, "x /5" (`.recipe-card`).
+- `Photo` takes a `style` (for the stacked photos).
+- What's new card updated (`2026-11-r108`).
+**Checks:** 269 unit tests; typecheck; eslint 0 errors (53 warnings, none new); demo build + headless Chrome at 390 px (Decide, Decide together, swiping, Group Activity / Members / Memories, Map with a place tapped, Log a visit pick + details, Everyone's) and 1280 px (Decide, Group), and the Round 107 walkthrough again: no page errors, nothing scrolls sideways.
+**Not verified:** on Aidan's iPhone and computer; with real photos; On this day with real memories (the demo has none).

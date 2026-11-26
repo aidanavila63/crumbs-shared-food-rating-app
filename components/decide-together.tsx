@@ -1,4 +1,5 @@
 'use client'
+import { Photo, placePhoto } from './photo-first'
 // Decide together page: #30 swipe to match, #40 vote on a list, #34 occasion picker.
 // Everyone in the group votes yes/no on the same short list; places everyone said yes to match.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -85,7 +86,23 @@ export function DecideTogether({
         return (
           <div key={session.id} className="surface flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+              {/* Round 108: the session's places as stacked photos */}
+              <span className="pf-stack" aria-hidden="true">
+                {session.place_ids.slice(0, 4).map((id, i) => {
+                  const place = places.find((p) => p.id === id)
+                  return (
+                    <Photo
+                      key={id}
+                      path={place ? placePhoto(place) : null}
+                      seed={place?.name ?? id}
+                      alt=""
+                      className="pf-stack-photo"
+                      style={{ left: i * 22 }}
+                    />
+                  )
+                })}
+              </span>
+              <div className="min-w-0 flex-1">
                 <h3 className="truncate font-serif text-2xl font-bold">
                   {session.title || 'Decide together'}
                 </h3>
@@ -330,6 +347,8 @@ function PlaceFace({ place }: { place: Place }) {
   const avg = average5(place.place_ratings)
   return (
     <>
+      {/* Round 108: the place's photo on the card you swipe */}
+      <Photo path={placePhoto(place)} seed={place.name} alt="" className="swipe-photo" />
       <p className="text-sm font-semibold text-muted-foreground">
         {[place.cuisine, place.price_level ? '$'.repeat(place.price_level) : null, place.status]
           .filter(Boolean)

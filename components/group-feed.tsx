@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Bookmark, CalendarDays, CookingPot, House, Star, UserPlus, UtensilsCrossed } from 'lucide-react'
 import { DnCard } from './diner-ui'
+import { Photo, placePhoto } from './photo-first'
 import type { HomeMeal, Place } from '@/hooks/use-crumbs-data'
 import { useSocial, type Activity } from '@/hooks/use-social'
 import { milestones, onThisDay } from '@/lib/memories'
@@ -83,11 +84,28 @@ export function ActivityFeed({
 
   const row = (item: Activity) => {
     const place = places.find((p) => p.id === item.place_id)
+    const meal = meals.find((m) => m.id === item.meal_id)
+    const who = item.actor === userId ? 'You' : (names[item.actor ?? ''] ?? 'Someone')
     return (
       <div key={item.id} className="feed-item flex gap-3">
-        <span className="feed-icon" aria-hidden="true">
-          {ICON[item.kind] ?? '•'}
-        </span>
+        {/* Round 108: the place's (or meal's) photo with who did it on the corner */}
+        {place || meal ? (
+          <span className="feed-photo" aria-hidden="true">
+            <Photo
+              path={place ? placePhoto(place) : meal?.photo_path}
+              seed={place?.name ?? meal?.name ?? item.id}
+              alt=""
+              className="feed-photo-img"
+            />
+            <span className={item.actor === userId ? 'feed-who feed-who-me' : 'feed-who'}>
+              {who.slice(0, 1).toUpperCase()}
+            </span>
+          </span>
+        ) : (
+          <span className="feed-icon" aria-hidden="true">
+            {ICON[item.kind] ?? '•'}
+          </span>
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           {place ? (
             <button
@@ -166,19 +184,26 @@ export function MemoriesCard({
       {today.map((memory) => {
         const place = places.find((p) => p.id === memory.placeId)
         return (
+          // Round 108: On this day as a photo card
           <button
             key={memory.key}
-            className="surface-soft text-left"
+            className="memory-photo text-left"
             disabled={!place}
             onClick={() => place && onSelect(place)}
           >
-            <span className="tag mb-1">
+            <Photo
+              path={place ? placePhoto(place) : meals.find((m) => m.id === memory.mealId)?.photo_path}
+              seed={place?.name ?? memory.key}
+              alt=""
+              className="memory-photo-img"
+            />
+            <span className="memory-photo-tag">
               {memory.yearsAgo === 1 ? 'A year ago' : `${memory.yearsAgo} years ago`}
               {memory.on.slice(5) !== new Date().toISOString().slice(5, 10)
                 ? ' this week'
                 : ' today'}
             </span>
-            <p className="font-semibold">{memory.text}</p>
+            <span className="memory-photo-text">{memory.text}</span>
           </button>
         )
       })}

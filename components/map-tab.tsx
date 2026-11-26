@@ -1,4 +1,5 @@
 'use client'
+import { OutOf, Photo, placePhoto } from './photo-first'
 import { useShowScore } from './score-input'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LocateFixed, MapPin, SlidersHorizontal, Telescope, X } from 'lucide-react'
@@ -680,9 +681,11 @@ export function MapTab({
             key={preview.id}
             className="surface preview-pop absolute bottom-4 left-3 right-16 z-10 flex flex-col gap-2"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-serif text-xl font-bold">{preview.name}</p>
+            <div className="flex items-start gap-3">
+              {/* Round 108: the place's photo beside its name */}
+              <Photo path={placePhoto(preview)} seed={preview.name} alt="" className="map-preview-photo" />
+              <div className="min-w-0 flex-1">
+                <p className="font-serif text-xl">{preview.name}</p>
                 <p className="text-xs text-muted-foreground">
                   {[
                     preview.status,
@@ -699,9 +702,7 @@ export function MapTab({
                   </p>
                 )}
               </div>
-              <strong className="font-serif text-2xl text-primary">
-                {show(placeAverage(preview))}
-              </strong>
+              {placeAverage(preview) > 0 && <OutOf value={show(placeAverage(preview))} />}
             </div>
             <div className="flex gap-2">
               <button

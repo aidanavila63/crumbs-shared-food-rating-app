@@ -1,9 +1,9 @@
 'use client'
+import { Photo } from './photo-first'
 // #123 Recipes people chose to share with everyone on Crumbs (Home cooking → a meal → "Share this
 // recipe"). Anyone can rate one and leave a tip to make it better; only first names are shown.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { photoUrl } from '@/lib/photos'
 import { haptic } from '@/lib/motion'
 import { RatingStars } from './rating-stars'
 import { Bookmark, Copy } from 'lucide-react'
@@ -245,7 +245,6 @@ function RecipeCard({
   const mine = recipe.tips.find((t) => t.mine)
   const [score, setScore] = useState(mine?.score ?? 0)
   const [tip, setTip] = useState(mine?.tip ?? '')
-  const photo = photoUrl(recipe.photo_path)
   const steps = stepsOf(recipe.recipe)
 
   async function toggleSave() {
@@ -285,15 +284,13 @@ function RecipeCard({
   }
 
   return (
-    <div className="surface-soft flex flex-col gap-2">
+    // Round 108: a white card with the recipe's photo (or a colour block) like the rest of Home
+    <div className="recipe-card flex flex-col gap-2">
       <button className="flex items-center gap-3 text-left" onClick={onToggle}>
-        {photo && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img loading="lazy" decoding="async" src={photo} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-        )}
+        <Photo path={recipe.photo_path} seed={recipe.name} alt="" className="recipe-thumb" />
         <span className="min-w-0 flex-1">
           {tag && <span className="tag mb-1 inline-block !text-[0.7rem]">{tag}</span>}
-          <span className="block font-semibold">{recipe.name}</span>
+          <span className="block font-serif text-[1.05rem] leading-tight">{recipe.name}</span>
           <span className="block text-xs text-muted-foreground">
             {[recipe.kind, recipe.cuisine].filter(Boolean).length
               ? `${[recipe.kind, recipe.cuisine].filter(Boolean).join(' · ')} · `
@@ -309,8 +306,15 @@ function RecipeCard({
           )}
         </span>
         <span className="shrink-0 text-right">
-          <span className="block font-serif text-xl text-primary">
-            {recipe.score ? recipe.score.toFixed(1) : '—'}
+          <span className="block">
+            {recipe.score ? (
+              <span className="pf-outof">
+                {recipe.score.toFixed(1)}
+                <small> /5</small>
+              </span>
+            ) : (
+              '—'
+            )}
           </span>
           <span className="block text-xs text-muted-foreground">
             {recipe.reviews} rating{recipe.reviews === 1 ? '' : 's'}
