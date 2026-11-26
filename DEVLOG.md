@@ -2,7 +2,7 @@
 
 ## Current state (Nov 20 — read this first)
 - **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
-- **Round 101 (no SQL), built, not pushed:** fixes from Aidan's Round 99 phone test.
+- **Rounds 101–102 (no SQL), built, not pushed:** fixes from Aidan's Round 99 phone test; the menu designer on a computer.
 - **Next:** the rest of the Round 99 phone test (look studio, print).
 
 ## Earlier state (Nov 17)
@@ -1095,3 +1095,11 @@ Aidan's phone test of Round 99 (screenshots): there was no way back from the tab
 - **Fits the phone:** diet, badge, course and served-at chips wrap onto more lines; spice wraps; the two seasonal dates are stacked full width; shorter placeholders ("New category", "Menu name (blank = main menu)"); long values in Details wrap anywhere; the owner page and Menu card can't be pushed sideways.
 **Checks:** 267 unit tests (new: the preview link round-trips a look and ignores junk); typecheck; eslint (no new warnings); demo build + headless Chrome at 390 px: dish editor with both sections open fits the card, preview link opens the menu with the unsaved look and the note, Back returns to the app, no page errors.
 **Not verified:** on Aidan's iPhone (iOS date boxes, the home-screen app's Back).
+
+## Round 102 - The menu designer on a computer (Nov 25, Claude)
+Aidan (Nov 25, screenshot of owner tools on his computer): the look studio was squeezed into one of the two owner columns — style names stacked letter by letter, the preview covering the steps — "we should make a computer page as well". No SQL.
+- **On a computer** (window 1024 px or wider) the Table QR card shows a small picture of the saved look and **Open the menu designer**: the studio fills the screen (steps on the left, a big preview on the right that stays in view), with Print and Done at the top. Done (or Esc) asks before throwing away an unsaved look; Esc no longer reaches the owner tools underneath. On a phone or a narrow window it stays in the card as before.
+- **The studio sizes itself by the room it has** (container queries instead of screen-size breakpoints), so it can't be squeezed like that again wherever it sits; the category ⚙ settings too.
+- **Phone / Paper preview:** the preview can show the printed menu as a letter page as well as the phone. Both the page and the card's little picture are drawn at their real size and shrunk to fit (`Scaled` in `components/menu-studio.tsx`), because CSS zoom with percentage widths laid out differently and pushed the menu sideways.
+**Checks:** 267 unit tests; typecheck; eslint (no new warnings); demo build + headless Chrome at 1280 px (card picture, designer opens, Paper preview fits, Esc closes only the designer) and 390 px (studio still in the card); no page errors.
+**Not verified:** on Aidan's computer and browser; very wide or very short windows.

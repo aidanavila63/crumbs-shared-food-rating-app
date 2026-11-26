@@ -2,7 +2,7 @@
 // preview of their real menu), and the per-category settings used in the menu editor.
 // Only the look is chosen here; the menu itself comes from what the owner keeps in Crumbs.
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Settings2 } from 'lucide-react'
 import { FRAMES } from '@/lib/menu-art'
 import {
@@ -41,6 +41,26 @@ function Swatch4({ colours }: { colours: string[] }) {
   )
 }
 
+/** Round 102: draws its child at a fixed size (a phone, a letter page) and shrinks it to fit the
+ * room it's given. (CSS zoom with percentage widths lays out differently between browsers.) */
+export function Scaled({ width, height, children }: { width: number; height: number; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => setRoom(entry.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const scale = room ? Math.min(1, room / width) : 0
+  return (
+    <div ref={ref} style={{ width: '100%', height: height * scale, overflow: 'hidden' }}>
+      <div style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left', visibility: scale ? 'visible' : 'hidden' }}>{children}</div>
+    </div>
+  )
+}
+
 export function MenuLookStudio({
   initial,
   data,
@@ -49,6 +69,7 @@ export function MenuLookStudio({
   onSave,
   previewLink,
   logoSlot,
+  onDirtyChange,
 }: {
   initial: MenuDesign
   /** the owner's real menu, for the preview */
@@ -60,6 +81,8 @@ export function MenuLookStudio({
   previewLink?: string
   /** the logo upload button (it lives on the restaurant page settings) */
   logoSlot?: React.ReactNode
+  /** told when there are unsaved changes (the computer designer asks before closing) */
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const [d, setD] = useState<MenuDesign>(initial)
   const [group, setGroup] = useState<'cuisine' | 'shop'>(styleById(initial.style)?.group ?? 'cuisine')
@@ -70,10 +93,16 @@ export function MenuLookStudio({
   const style = styleById(d.style) ?? STYLES[0]
   const season = seasonFor(today, d)
   const dirty = JSON.stringify(d) !== JSON.stringify(initial)
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+  // Round 102: see it as the phone menu or as the printed page
+  const [paper, setPaper] = useState(false)
   const t = look.theme
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+    // Round 102: lays itself out by the room it has (container queries), not the screen size, so it
+    // works in the narrow owner column and in the full-screen designer on a computer
+    <div className="@container">
+    <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_400px] @3xl:items-start @6xl:grid-cols-[minmax(0,1fr)_480px]">
       <div className="flex flex-col gap-4">
         {/* 1. Look */}
         <section className="flex flex-col gap-3" aria-labelledby="look-1">
@@ -96,7 +125,7 @@ export function MenuLookStudio({
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-1.5 @md:grid-cols-3">
                 {STYLES.filter((s) => s.group === group).map((s) => (
                   <Choice key={s.id} on={d.style === s.id} onClick={() => set({ style: s.id, way: 0, layout: null, font: 'style' })}>
                     <Swatch4 colours={[s.ways[0].P, s.ways[0].O, s.ways[0].S, s.ways[0].A]} />
@@ -128,7 +157,7 @@ export function MenuLookStudio({
               {bgTab === 'frames' ? (
                 <>
                   <p className="text-sm text-muted-foreground">A whole design for the page: frame, corners, a crest over your name and dividers. It stretches to fit your menu.</p>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-3 gap-2 @md:grid-cols-4">
                     <button type="button" aria-pressed={!d.frame} onClick={() => set({ frame: null })} className="flex flex-col items-center gap-1 text-xs font-semibold">
                       <span aria-hidden="true" className="flex h-20 w-full items-center justify-center rounded-lg text-muted-foreground" style={{ background: bgCss(d.bg, ...d.colours), boxShadow: !d.frame ? '0 0 0 3px var(--primary)' : 'inset 0 0 0 1px rgba(0,0,0,0.1)' }}>None</span>
                       No frame
@@ -159,7 +188,7 @@ export function MenuLookStudio({
                   )}
                 </>
               ) : (
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                <div className="grid grid-cols-4 gap-2 @md:grid-cols-6">
                   {BACKGROUNDS.map(([id, label]) => (
                     <button key={id} type="button" aria-pressed={d.bg === id} onClick={() => set({ bg: id })} className="flex flex-col items-center gap-1 text-xs font-semibold">
                       <span aria-hidden="true" className="h-11 w-full rounded-lg" style={{ background: bgCss(id, ...d.colours), boxShadow: d.bg === id ? '0 0 0 3px var(--primary), inset 0 0 0 1px rgba(0,0,0,0.1)' : 'inset 0 0 0 1px rgba(0,0,0,0.1)' }} />
@@ -197,7 +226,7 @@ export function MenuLookStudio({
         {/* 2. Fonts */}
         <section className="flex flex-col gap-2" aria-labelledby="look-2">
           <h4 id="look-2" className="font-bold">2. Fonts</h4>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1.5 @md:grid-cols-4">
             {d.mode === 'style' && (
               <Choice on={d.font === 'style'} onClick={() => set({ font: 'style' })} className="flex-col items-start gap-0">
                 <span style={{ fontFamily: menuFont(style.font.hf), fontSize: 17, lineHeight: 1.15 }}>{style.label}</span>
@@ -222,7 +251,7 @@ export function MenuLookStudio({
         {/* 3. Layout */}
         <section className="flex flex-col gap-2" aria-labelledby="look-3">
           <h4 id="look-3" className="font-bold">3. Layout</h4>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-1.5 @md:grid-cols-3 @2xl:grid-cols-5">
             {LAYOUTS.map(([id, label, note]) => (
               <Choice key={id} on={look.layout === id} onClick={() => set({ layout: id })} className="flex-col items-start gap-0">
                 <span>{label}</span>
@@ -245,7 +274,7 @@ export function MenuLookStudio({
         <section className="flex flex-col gap-2" aria-labelledby="look-5">
           <h4 id="look-5" className="font-bold">5. Logo</h4>
           {logoSlot}
-          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5" role="radiogroup" aria-label="Where your logo goes">
+          <div className="grid grid-cols-3 gap-1.5 @md:grid-cols-5" role="radiogroup" aria-label="Where your logo goes">
             {LOGO_POS.map(([k, label]) => (
               <Choice key={k} on={d.logo === k} onClick={() => set({ logo: k })} className="justify-center text-center">{label}</Choice>
             ))}
@@ -302,9 +331,13 @@ export function MenuLookStudio({
       </div>
 
       {/* preview */}
-      <div className="flex flex-col gap-2 lg:sticky lg:top-4">
+      <div className="flex flex-col gap-2 @3xl:sticky @3xl:top-4">
         <div className="flex items-center justify-between gap-2 text-sm">
-          <span className="font-bold">Preview</span>
+          <div className="segmented" role="radiogroup" aria-label="Preview as" style={{ minWidth: 190 }}>
+            <span className="segmented-thumb" aria-hidden="true" style={{ transform: paper ? 'translateX(100%)' : 'none' }} />
+            <button type="button" role="radio" aria-checked={!paper} className={!paper ? 'segmented-active' : ''} onClick={() => setPaper(false)}>Phone</button>
+            <button type="button" role="radio" aria-checked={paper} className={paper ? 'segmented-active' : ''} onClick={() => setPaper(true)}>Paper</button>
+          </div>
           {d.night && (
             <label className="flex items-center gap-2 text-xs font-semibold">
               Night
@@ -312,9 +345,18 @@ export function MenuLookStudio({
             </label>
           )}
         </div>
-        <div className="overflow-hidden rounded-[28px] border-[10px] border-[#1C1C1E] shadow-lg">
-          <MenuView data={data} design={d} look={look} season={season} height="640px" />
-        </div>
+        {paper ? (
+          // the printed menu: a letter page (8.5 × 11 in), drawn to fit
+          <div className="overflow-hidden rounded-md bg-white shadow-lg ring-1 ring-black/10">
+            <Scaled width={816} height={1056}>
+              <MenuView data={data} design={d} look={look} season={season} wide height="1056px" />
+            </Scaled>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-[28px] border-[10px] border-[#1C1C1E] shadow-lg">
+            <MenuView data={data} design={d} look={look} season={season} height="640px" />
+          </div>
+        )}
         <ul className="flex flex-col gap-1 text-xs">
           {[
             ['Dish names', t.crText, false],
@@ -328,6 +370,7 @@ export function MenuLookStudio({
           ))}
         </ul>
       </div>
+    </div>
     </div>
   )
 }
@@ -347,8 +390,8 @@ export function CategorySettings({
   const set = (patch: Partial<SectionDisplay>) => onChange({ ...v, ...patch })
   const [sizesText, setSizesText] = useState(v.sizes.join(', '))
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="radiogroup" aria-label="How this category is shown">
+    <div className="@container flex flex-col gap-2.5">
+      <div className="grid grid-cols-2 gap-1.5 @md:grid-cols-3" role="radiogroup" aria-label="How this category is shown">
         {EFFECTS.map(([id, label, note]) => (
           <Choice key={id} on={v.effect === id} onClick={() => set({ effect: id as EffectId })} className="flex-col items-start gap-0">
             <span>{label}</span>

@@ -3,7 +3,8 @@
 // "we moved / new name / closed" (O7) and changing all prices at once (O5).
 // The database side is supabase/migrations/20261126_round89.sql; the small rules are in
 // lib/owner-tools.ts.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { Download, Printer, QrCode } from 'lucide-react'
 import { toast } from 'sonner'
 import { haptic } from '@/lib/motion'
@@ -29,7 +30,8 @@ import { buildTableMenu } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { photoUrl } from '@/lib/photos'
 import { refreshPublicPages } from '@/lib/refresh-public'
-import { MenuLookStudio } from './menu-studio'
+import { MenuLookStudio, Scaled } from './menu-studio'
+import { MenuView } from './menu-view'
 import { PhotoButton } from './photo-button'
 import { dishKey } from '@/lib/restaurants'
 
@@ -90,6 +92,19 @@ export function OwnerTaps({ tools }: { tools: OwnerTools | null }) {
   )
 }
 
+/** Round 102: is the window at least this wide (a computer)? Follows resizing. */
+function useWide(query: string): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(query)
+      m.addEventListener('change', cb)
+      return () => m.removeEventListener('change', cb)
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  )
+}
+
 /** O1: a poster for the tables — scanning it opens just your menu. O15 v2 (Round 99): its look. */
 export function OwnerTableQr({
   name,
@@ -114,6 +129,32 @@ export function OwnerTableQr({
   const [saving, setSaving] = useState(false)
   const [design, setDesign] = useState<MenuDesign>(() => normalizeDesign(restaurant?.menu_design, restaurant?.menu_theme))
   const [logo, setLogo] = useState<string | null>(restaurant?.logo_path ?? null)
+  // Round 102: on a computer the studio opens full screen
+  const computer = useWide('(min-width: 1024px)')
+  const [open, setOpen] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const close = () => {
+    if (dirty && !window.confirm('Close without saving your new look?')) return
+    setOpen(false)
+    setDirty(false)
+  }
+  useEffect(() => {
+    if (!open) return
+    // Esc closes the designer only, not the owner tools under it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      close()
+    }
+    window.addEventListener('keydown', onKey, true)
+    const before = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      document.body.style.overflow = before
+    }
+  })
   const today = torontoToday()
   // the preview is drawn from your real menu, the same way diners see it
   const preview = useMemo(
@@ -195,20 +236,55 @@ export function OwnerTableQr({
         A QR for your tables. Scanning it opens just your menu — no app, no sign-in. Everything on it comes from the
         menu you keep above (categories, prices, sold out today); here you only pick how it looks.
       </p>
-      {restaurant && (
-        <MenuLookStudio
-          key={restaurant.id}
-          initial={design}
-          data={preview}
-          today={today}
-          saving={saving}
-          onSave={saveDesign}
-          previewLink={link}
-          logoSlot={
-            <PhotoButton path={logo} folder={restaurant.id} supabase={supabase} demo={!!demo} label="Your logo" aspect={1} onChange={saveLogo} />
-          }
-        />
-      )}
+      {restaurant && (() => {
+        const studio = (
+          <MenuLookStudio
+            key={restaurant.id}
+            initial={design}
+            data={preview}
+            today={today}
+            saving={saving}
+            onSave={saveDesign}
+            previewLink={link}
+            onDirtyChange={setDirty}
+            logoSlot={
+              <PhotoButton path={logo} folder={restaurant.id} supabase={supabase} demo={!!demo} label="Your logo" aspect={1} onChange={saveLogo} />
+            }
+          />
+        )
+        // a phone (or a narrow window): the studio right here
+        if (!computer) return studio
+        // Round 102: a computer gets the whole screen for it
+        return (
+          <>
+            <div className="flex items-center gap-4">
+              <div className="w-[150px] shrink-0 overflow-hidden rounded-[18px] border-[6px] border-[#1C1C1E] shadow-md" aria-hidden="true">
+                <Scaled width={375} height={760}>
+                  <MenuView data={preview} design={design} height="760px" />
+                </Scaled>
+              </div>
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-sm text-muted-foreground">Pick styles, colours, fonts and layouts with a big preview of your menu, on the phone and on paper.</p>
+                <button type="button" className="primary" onClick={() => setOpen(true)}>Open the menu designer</button>
+              </div>
+            </div>
+            {open && createPortal(
+              <div className="fixed inset-0 z-[80] flex flex-col bg-[var(--background)]" role="dialog" aria-modal="true" aria-label={`Menu designer for ${name}`}>
+                <header className="flex items-center gap-3 border-b border-border px-5 py-3">
+                  <QrCode size={20} aria-hidden="true" />
+                  <h2 className="min-w-0 flex-1 truncate font-serif text-xl font-bold">Menu designer · {name}</h2>
+                  <a className="text-sm font-semibold text-primary underline" href={`${link}/print`} target="_blank" rel="noopener noreferrer">Print</a>
+                  <button type="button" className="secondary !min-h-10" onClick={close}>Done</button>
+                </header>
+                <div className="flex-1 overflow-y-auto">
+                  <div className="mx-auto w-full max-w-[1400px] px-5 py-5">{studio}</div>
+                </div>
+              </div>,
+              document.body,
+            )}
+          </>
+        )
+      })()}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {!restaurant && (
           <a className="text-sm font-semibold text-primary underline" href={link} target="_blank" rel="noopener noreferrer">
