@@ -221,6 +221,8 @@ export type MenuDesign = {
   seasonal: boolean
   /** string lights from May 15 to Sep 15 */
   patio: boolean
+  /** Round 103: holidays the owner turned off (the rest show around their dates) */
+  skip: Season[]
   /** 'HH:MM': switch to a dark colourway from then until 5 am (bars, lounges) */
   night: string | null
   /** show the restaurant's own posts as a "Today" board on top */
@@ -231,7 +233,7 @@ export type MenuDesign = {
 
 export const DEFAULT_DESIGN: MenuDesign = {
   v: 2, mode: 'custom', style: 'trattoria', way: 0, bg: 'paper', frame: null, colours: ['#7B2D5B', '#FBF4E8', '#E9A23B'],
-  font: 'style', layout: null, logo: 'top', plate: false, seasonal: true, patio: false, night: null, specials: true, loved: true,
+  font: 'style', layout: null, logo: 'top', plate: false, seasonal: true, patio: false, skip: [], night: null, specials: true, loved: true,
 }
 
 export const normHex = (h: unknown): string | null => {
@@ -260,6 +262,7 @@ export function normalizeDesign(raw: unknown, legacyTheme?: string | null): Menu
   d.plate = r.plate === true
   d.seasonal = r.seasonal !== false
   d.patio = r.patio === true
+  d.skip = Array.isArray(r.skip) ? HOLIDAYS.filter((h) => (r.skip as unknown[]).includes(h)) : []
   d.night = typeof r.night === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.night) ? r.night : null
   d.specials = r.specials !== false
   d.loved = r.loved !== false
@@ -470,14 +473,21 @@ const DIWALI: Record<number, string> = { 2026: '2026-11-08', 2027: '2027-10-29',
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 86400000)
 
 /** Which decoration (if any) shows on `day` (YYYY-MM-DD, Toronto). */
-export function seasonFor(day: string, d: Pick<MenuDesign, 'seasonal' | 'patio'>): Season | null {
+/** Round 103: the holidays an owner can pick from (patio lights have their own switch). */
+export const HOLIDAYS: Season[] = ['christmas', 'halloween', 'valentines', 'lunar', 'diwali']
+export const HOLIDAY_WHEN: Record<Season, string> = {
+  christmas: 'Dec 1 – 26', halloween: 'Oct 15 – 31', valentines: 'Feb 7 – 14', lunar: 'The week before to 10 days after',
+  diwali: 'The few days around it', patio: 'May 15 – Sep 15',
+}
+export function seasonFor(day: string, d: Pick<MenuDesign, 'seasonal' | 'patio'> & { skip?: Season[] }): Season | null {
   const y = Number(day.slice(0, 4)), md = day.slice(5)
+  const on = (s: Season) => !d.skip?.includes(s)
   if (d.seasonal) {
-    if (md >= '12-01' && md <= '12-26') return 'christmas'
-    if (md >= '10-15' && md <= '10-31') return 'halloween'
-    if (md >= '02-07' && md <= '02-14') return 'valentines'
-    if (LUNAR[y]) { const n = dayDiff(day, LUNAR[y]); if (n >= -7 && n <= 10) return 'lunar' }
-    if (DIWALI[y]) { const n = dayDiff(day, DIWALI[y]); if (n >= -5 && n <= 2) return 'diwali' }
+    if (on('christmas') && md >= '12-01' && md <= '12-26') return 'christmas'
+    if (on('halloween') && md >= '10-15' && md <= '10-31') return 'halloween'
+    if (on('valentines') && md >= '02-07' && md <= '02-14') return 'valentines'
+    if (on('lunar') && LUNAR[y]) { const n = dayDiff(day, LUNAR[y]); if (n >= -7 && n <= 10) return 'lunar' }
+    if (on('diwali') && DIWALI[y]) { const n = dayDiff(day, DIWALI[y]); if (n >= -5 && n <= 2) return 'diwali' }
   }
   if (d.patio && md >= '05-15' && md <= '09-15') return 'patio'
   return null

@@ -256,6 +256,8 @@ export type MenuDish = {
   spice?: number | null
   pairs_with?: string | null
   photo_path?: string | null
+  /** Round 103: the menus the owner put it on (none = its category's menu) */
+  menu_ids?: string[] | null
 }
 
 /** Round 99 (O15 v2): a category the owner made for their menu, in their order. */
@@ -265,9 +267,44 @@ export type MenuSection = {
   name: string
   name_local: string | null
   menu_name: string | null
+  /** Round 103: which menu it's on (none = the main menu) */
+  menu_id?: string | null
   position: number
   display: unknown
 }
+
+/** Round 103: the owner's menus besides the main one, as stored. */
+export type OwnerMenuRow = {
+  id: string
+  restaurant_id: string
+  name: string
+  position: number
+  days: number[] | null
+  start_time: string | null
+  end_time: string | null
+  season: 'always' | 'yearly' | 'once'
+  from_date: string | null
+  to_date: string | null
+}
+
+export async function loadMenus(supabase: any, restaurantId: string): Promise<OwnerMenuRow[]> {
+  const { data, error } = await supabase.from('restaurant_menus').select('*').eq('restaurant_id', restaurantId).order('position')
+  // before Round 103's SQL runs there's no such table
+  if (error) return []
+  return (data ?? []) as OwnerMenuRow[]
+}
+
+/** The stored row in the shape the table menu uses (times as 'HH:MM'). */
+export const menuDef = (m: OwnerMenuRow) => ({
+  id: m.id,
+  name: m.name,
+  days: m.days,
+  start: m.start_time ? m.start_time.slice(0, 5) : null,
+  end: m.end_time ? m.end_time.slice(0, 5) : null,
+  season: m.season,
+  from: m.from_date,
+  to: m.to_date,
+})
 
 export async function loadMenuSections(supabase: any, restaurantId: string): Promise<MenuSection[]> {
   const { data, error } = await supabase

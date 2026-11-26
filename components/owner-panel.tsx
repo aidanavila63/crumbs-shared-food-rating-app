@@ -4,7 +4,10 @@ import { refreshPublicPages } from '@/lib/refresh-public'
 // suggest (grouped, never who), every detail, and the menu — add, fix prices, remove dishes.
 // Price level isn't set by hand: it follows the menu's prices.
 import { useEffect, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import {
+  BadgeCheck, BookOpen, CalendarCheck, CalendarClock, CalendarDays, ChartColumn, ChevronRight, Clock, Info, Megaphone,
+  Printer, QrCode, Receipt, Signpost, Sparkles, Star, Tag, Users,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   contributeFact,
@@ -13,6 +16,7 @@ import {
   loadInsights,
   loadMenu,
   loadMenuSections,
+  loadMenus,
   loadRestaurant,
   myRestaurants,
   ownerEditDish,
@@ -22,6 +26,7 @@ import {
   type Insights,
   type MenuDish,
   type MenuSection,
+  type OwnerMenuRow,
   type OwnedRestaurant,
   type Restaurant,
   type Suggestion,
@@ -35,7 +40,9 @@ import { FactEditor, STATUS, VerifiedBadge } from './restaurant-profile'
 import { OwnerBooking, OwnerInsights, OwnerPosts, OwnerPoster, OwnerSpecialHours } from './owner-extras'
 import { OwnerMenuPdf } from './menu-pdf'
 import { OwnerTeam } from './owner-team'
-import { OwnerMenu } from './owner-menu-editor'
+import { OwnerMenu, OwnerMenus } from './owner-menu-editor'
+import { OsGroup, OsPageHead, OsRow, useWide } from './owner-ui'
+import { normalizeDesign, styleById } from '@/lib/menu-design'
 import { OwnerHeadsUps } from './plan-headsup'
 import {
   OwnerBigChange,
@@ -141,6 +148,10 @@ const demoMenu = (): MenuDish[] =>
     section_id: i < 2 ? 'demo-cat-mains' : null,
     position: i,
   })) as MenuDish[]
+const demoMenus = (): OwnerMenuRow[] => [
+  { id: 'demo-menu-brunch', restaurant_id: 'demo-owned', name: 'Weekend brunch', position: 1, days: [0, 6], start_time: '10:00', end_time: '14:00', season: 'always', from_date: null, to_date: null },
+  { id: 'demo-menu-patio', restaurant_id: 'demo-owned', name: 'Summer patio', position: 2, days: null, start_time: null, end_time: null, season: 'yearly', from_date: '2026-06-01', to_date: '2026-09-15' },
+]
 const demoSections = (): MenuSection[] => [
   { id: 'demo-cat-mains', restaurant_id: 'demo-owned', name: 'Smokehouse', name_local: null, menu_name: null, position: 0, display: { effect: 'list' } },
 ]
@@ -217,7 +228,6 @@ export function OwnerPanel({ supabase, demo }: { supabase: any; demo: boolean })
       {open && (
         <Overlay
           label={`Manage ${open.name}`}
-          title={open.name}
           onClose={() => {
             setOpen(null)
             setRound((n) => n + 1)
@@ -234,6 +244,16 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   const [r, setR] = useState<Restaurant | null>(demo ? demoRestaurant() : null)
   const [menu, setMenu] = useState<MenuDish[]>(demo ? demoMenu() : [])
   const [sections, setSections] = useState<MenuSection[]>(demo ? demoSections() : [])
+  const [menus, setMenus] = useState<OwnerMenuRow[]>(demo ? demoMenus() : [])
+  // Round 103: which owner page is open (null = the list); a computer shows the list as a sidebar
+  const [page, setPage] = useState<string | null>(null)
+  const wide = useWide()
+  const go = (next: string | null) => {
+    setPage(next)
+    setEditing(null)
+    // start each page at its top
+    requestAnimationFrame(() => document.querySelector('.overlay-scroll:has(.os-shell)')?.scrollTo({ top: 0 }))
+  }
   const [suggestions, setSuggestions] = useState<Suggestion[]>(
     demo
       ? [
@@ -269,16 +289,18 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
 
   async function reload() {
     if (demo) return
-    const [fresh, m, s, cats] = await Promise.all([
+    const [fresh, m, s, cats, ms] = await Promise.all([
       loadRestaurant(supabase, id),
       loadMenu(supabase, id),
       ownerSuggestions(supabase, id).catch(() => []),
       loadMenuSections(supabase, id),
+      loadMenus(supabase, id),
     ])
     setR(fresh)
     setMenu(m.menu)
     setSuggestions(s)
     setSections(cats)
+    setMenus(ms)
   }
   useEffect(() => {
     if (demo) return
@@ -351,154 +373,216 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
 
   if (!r) return <div className="skeleton h-40" />
   const utc = (r.opening_hours as Hours | null)?.utc ?? localUtcOffset()
-  return (
-    // O12 (Round 95): two columns on a computer (.owner-wide in polish.css)
-    <div className="owner-wide stagger flex min-w-0 flex-col gap-4 overflow-x-clip">
-      <div className="surface flex flex-col gap-1">
-        <VerifiedBadge />
-        <p className="text-sm text-muted-foreground">
-          Saved by {r.places_count} group{r.places_count === 1 ? '' : 's'} on Crumbs
-          {insights?.visits
-            ? ` · ${insights.visits} visit${insights.visits === 1 ? '' : 's'} logged`
-            : ''}
-          {insights?.per_head ? ` · about $${insights.per_head} a person` : ''}
-          {insights?.takeout_share !== null && insights?.takeout_share !== undefined
-            ? ` · ${insights.takeout_share}% takeout`
-            : ''}
-        </p>
-      </div>
+  const look = normalizeDesign(r.menu_design, r.menu_theme)
 
-      <OwnerInsights restaurantId={r.id} supabase={supabase} demo={demo} />
-      <OwnerTaps tools={tools} />
-      <OwnerHeadsUps restaurantId={r.id} supabase={supabase} demo={demo} />
-      <OwnerPosts restaurantId={r.id} supabase={supabase} demo={demo} />
-      {suggestions.length > 0 && (
-        <section className="surface flex flex-col gap-2">
-          <h3 className="font-serif text-xl font-bold">Members suggest</h3>
+  const suggestionsPage = (
+    <section className="flex flex-col gap-3">
+      <p className="os-note">
+        What people who saved your restaurant say is different. Use it, or keep yours. If you’re away for 30+ days,
+        something 3+ people agree on for 2 weeks updates by itself.
+      </p>
+      {suggestions.length === 0 && <p className="text-sm text-muted-foreground">Nothing to check right now.</p>}
+      {suggestions.map((s, i) => (
+        <div key={i} className="surface-soft flex flex-col gap-1 text-sm">
+          {s.field === 'dish_price' ? (
+            <p>
+              <strong>{s.dish}:</strong> ${Number(s.value).toFixed(Number(s.value) % 1 ? 2 : 0)}
+              {s.current !== null && s.current !== undefined && <span className="text-muted-foreground"> (yours: ${Number(s.current)})</span>}
+            </p>
+          ) : (
+            <p>
+              <strong>{LABEL[s.field] ?? s.field}:</strong> {showValue(s.field, s.value)}
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
-            What people who saved your restaurant say is different. Use it, or keep yours. If you’re
-            away for 30+ days, something 3+ people agree on for 2 weeks updates by itself.
+            {s.people} {s.people === 1 ? 'person' : 'people'}
+            {s.photo ? ' · from a photo' : ''}
           </p>
-          {suggestions.map((s, i) => (
-            <div key={i} className="surface-soft flex flex-col gap-1 text-sm">
-              {s.field === 'dish_price' ? (
-                <p>
-                  <strong>{s.dish}:</strong> ${Number(s.value).toFixed(Number(s.value) % 1 ? 2 : 0)}
-                  {s.current !== null && s.current !== undefined && (
-                    <span className="text-muted-foreground"> (yours: ${Number(s.current)})</span>
-                  )}
-                </p>
-              ) : (
-                <p>
-                  <strong>{LABEL[s.field] ?? s.field}:</strong> {showValue(s.field, s.value)}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {s.people} {s.people === 1 ? 'person' : 'people'}
-                {s.photo ? ' · from a photo' : ''}
-              </p>
-              <div className="flex gap-2">
-                <button className="secondary !min-h-9 flex-1 text-sm" onClick={() => keep(s)}>
-                  Keep mine
-                </button>
-                <button className="primary !min-h-9 flex-1 text-sm" onClick={() => use(s)}>
-                  Use this
-                </button>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <section className="surface flex flex-col">
-        <h3 className="font-serif text-xl font-bold">Details</h3>
-        {FIELDS.map((f) => {
-          const text = showValue(f, valueOf(r, f))
-          return (
-            <div key={f} className="profile-row flex flex-col gap-1 py-2">
-              <div className="flex items-start gap-2">
-                <span className="w-16 shrink-0 text-sm font-semibold">{LABEL[f]}</span>
-                <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
-                  {text ?? <span className="text-muted-foreground">Not set</span>}
-                </span>
-                {editing !== f && (
-                  <button
-                    className="text-xs font-semibold text-primary underline"
-                    onClick={() => setEditing(f)}
-                  >
-                    {text ? 'Edit' : 'Add'}
-                  </button>
-                )}
-              </div>
-              {editing === f && (
-                <FactEditor
-                  field={f}
-                  initial={valueOf(r, f)}
-                  utc={utc}
-                  hideHow
-                  saveLabel="Save"
-                  onCancel={() => setEditing(null)}
-                  onSave={(val) => setFact(f, val)}
-                />
-              )}
-            </div>
-          )
-        })}
-        <div className="profile-row flex items-start gap-2 py-2">
-          <span className="w-16 shrink-0 text-sm font-semibold">Price</span>
-          <span className="min-w-0 flex-1 text-sm">
-            {r.price_level ? '$'.repeat(r.price_level) : 'Not set'}
-            <span className="block text-xs text-muted-foreground">
-              Set from your menu prices (add prices below).
-            </span>
-          </span>
+          <div className="flex gap-2">
+            <button className="secondary !min-h-9 flex-1 text-sm" onClick={() => keep(s)}>Keep mine</button>
+            <button className="primary !min-h-9 flex-1 text-sm" onClick={() => use(s)}>Use this</button>
+          </div>
         </div>
-      </section>
-      <OwnerNames restaurant={r} supabase={supabase} demo={demo} onSaved={reload} />
-      <OwnerTags
-        key={(r.owner_tags ?? []).join('|')}
-        restaurant={r}
-        supabase={supabase}
-        demo={demo}
-        onSaved={reload}
-      />
+      ))}
+    </section>
+  )
+  const factRows = (fields: FactField[]) =>
+    fields.map((f) => {
+      const text = showValue(f, valueOf(r, f))
+      return (
+        <div key={f} className="flex flex-col">
+          <OsRow title={LABEL[f]} sub={text ?? 'Not set'} right={editing === f ? null : <span className="os-value">{text ? 'Edit' : 'Add'}</span>} onClick={editing === f ? undefined : () => setEditing(f)} />
+          {editing === f && (
+            <div className="py-3">
+              <FactEditor field={f} initial={valueOf(r, f)} utc={utc} hideHow saveLabel="Save" onCancel={() => setEditing(null)} onSave={(val) => setFact(f, val)} />
+            </div>
+          )}
+        </div>
+      )
+    })
 
-      <OwnerSpecialHours
-        restaurantId={r.id}
-        hours={r.opening_hours as Hours | null}
-        utc={utc}
-        supabase={supabase}
-        demo={demo}
-        onChanged={reload}
-      />
-      <OwnerMenu
-        restaurantId={id}
-        menu={menu}
-        sections={sections}
-        supabase={supabase}
-        demo={demo}
-        onMenu={setMenu}
-        onSections={setSections}
-        onChanged={reload}
-      />
-      <OwnerPriceChange
-        restaurantId={id}
-        menu={menu}
-        supabase={supabase}
-        demo={demo}
-        onMenu={setMenu}
-        onChanged={reload}
-      />
-      <OwnerPastePrices restaurantId={id} menu={menu} supabase={supabase} demo={demo} onChanged={reload} />
-      <OwnerMenuPdf restaurantId={r.id} supabase={supabase} demo={demo} />
-      <OwnerTableQr name={r.name} tools={tools} restaurant={r} menu={menu} sections={sections} supabase={supabase} demo={demo} onSaved={reload} />
-      <OwnerSiteBadge name={r.name} tools={tools} />
-      <OwnerBooking restaurantId={r.id} supabase={supabase} demo={demo} />
-      <OwnerPoster restaurantId={r.id} name={r.name} />
-      <OwnerBigChange restaurant={r} supabase={supabase} demo={demo} onSaved={reload} />
-      <OwnerTeam restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} onLeft={() => window.location.reload()} />
+  // Round 103: every owner tool has its own page, opened from a settings-style list (a sidebar on a computer)
+  const pages: OwnerPageDef[] = [
+    { id: 'menu', group: 'Your menu', title: 'Menu', icon: <BookOpen size={19} />, sub: `${menu.length} dish${menu.length === 1 ? '' : 'es'} · ${sections.length} categor${sections.length === 1 ? 'y' : 'ies'}`, wide: true,
+      body: () => <OwnerMenu restaurantId={id} menu={menu} sections={sections} menus={menus} supabase={supabase} demo={demo} onMenu={setMenu} onSections={setSections} onChanged={reload} openPage={setPage} /> },
+    { id: 'menus', group: 'Your menu', title: 'Menus & times', icon: <Clock size={19} />, sub: menus.length ? ['Main', ...menus.map((m) => m.name)].join(' · ') : 'Just your main menu',
+      body: () => <OwnerMenus restaurantId={id} menus={menus} supabase={supabase} demo={demo} onMenus={setMenus} onChanged={reload} /> },
+    { id: 'table', group: 'Your menu', title: 'Table menu & QR', icon: <QrCode size={19} />, sub: look.mode === 'style' ? `${styleById(look.style)?.label ?? 'A ready-made'} look` : 'Your own colours',
+      body: () => <OwnerTableQr name={r.name} tools={tools} restaurant={r} menu={menu} sections={sections} menus={menus} supabase={supabase} demo={demo} onSaved={reload} /> },
+    { id: 'prices', group: 'Your menu', title: 'Prices & menu PDF', icon: <Receipt size={19} />, sub: 'Change all prices, paste a list, upload a PDF', many: true,
+      body: () => (
+        <>
+          <OwnerPriceChange restaurantId={id} menu={menu} supabase={supabase} demo={demo} onMenu={setMenu} onChanged={reload} />
+          <OwnerPastePrices restaurantId={id} menu={menu} supabase={supabase} demo={demo} onChanged={reload} />
+          <OwnerMenuPdf restaurantId={r.id} supabase={supabase} demo={demo} />
+        </>
+      ) },
+    { id: 'details', group: 'Your page', title: 'Details', icon: <Info size={19} />, sub: r.formatted_address ?? 'Address, phone, website, cuisine',
+      body: () => (
+        <OsGroup note="Price level is set from your menu prices.">
+          {factRows(FIELDS.filter((f) => f !== 'hours'))}
+          <OsRow title="Price" sub={r.price_level ? '$'.repeat(r.price_level) : 'Not set'} right={null} />
+        </OsGroup>
+      ) },
+    { id: 'hours', group: 'Your page', title: 'Hours', icon: <CalendarDays size={19} />, sub: 'Regular and special hours', many: true,
+      body: () => (
+        <>
+          <OsGroup label="Regular hours">{factRows(['hours'])}</OsGroup>
+          <OwnerSpecialHours restaurantId={r.id} hours={r.opening_hours as Hours | null} utc={utc} supabase={supabase} demo={demo} onChanged={reload} />
+        </>
+      ) },
+    { id: 'specials', group: 'Your page', title: 'Specials & news', icon: <Megaphone size={19} />, sub: 'On your page and table menu',
+      body: () => <OwnerPosts restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    { id: 'names', group: 'Your page', title: 'Names & tags', icon: <Tag size={19} />, sub: 'Other names and “Owner says”', many: true,
+      body: () => (
+        <>
+          <OwnerNames restaurant={r} supabase={supabase} demo={demo} onSaved={reload} />
+          <OwnerTags key={(r.owner_tags ?? []).join('|')} restaurant={r} supabase={supabase} demo={demo} onSaved={reload} />
+        </>
+      ) },
+    { id: 'booking', group: 'Your page', title: 'Book a table', icon: <CalendarCheck size={19} />, sub: 'Let groups ask for a table',
+      body: () => <OwnerBooking restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    { id: 'change', group: 'Your page', title: 'Moving or closing', icon: <Signpost size={19} />, sub: 'A new address, name or closing',
+      body: () => <OwnerBigChange restaurant={r} supabase={supabase} demo={demo} onSaved={reload} /> },
+    { id: 'doing', group: 'Grow', title: 'How you’re doing', icon: <ChartColumn size={19} />, sub: `Saved by ${r.places_count} group${r.places_count === 1 ? '' : 's'}`, many: true,
+      body: () => (
+        <>
+          <p className="os-note">
+            {insights?.visits ? `${insights.visits} visit${insights.visits === 1 ? '' : 's'} logged` : 'No visits logged yet'}
+            {insights?.per_head ? ` · about $${insights.per_head} a person` : ''}
+            {insights?.takeout_share !== null && insights?.takeout_share !== undefined ? ` · ${insights.takeout_share}% takeout` : ''}
+          </p>
+          <OwnerInsights restaurantId={r.id} supabase={supabase} demo={demo} />
+          <OwnerTaps tools={tools} />
+        </>
+      ) },
+    { id: 'coming', group: 'Grow', title: 'Coming up', icon: <CalendarClock size={19} />, sub: 'Groups planning to come',
+      body: () => <OwnerHeadsUps restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    { id: 'badge', group: 'Grow', title: 'Website badge', icon: <Star size={19} />, sub: '“Find us on Crumbs” for your site',
+      body: () => <OwnerSiteBadge name={r.name} tools={tools} /> },
+    { id: 'poster', group: 'Grow', title: 'Window poster', icon: <Printer size={19} />, sub: 'A QR poster for your door',
+      body: () => <OwnerPoster restaurantId={r.id} name={r.name} /> },
+    { id: 'team', group: 'Grow', title: 'Team', icon: <Users size={19} />, sub: 'Who can edit this page',
+      body: () => <OwnerTeam restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} onLeft={() => window.location.reload()} /> },
+  ]
+  if (suggestions.length)
+    pages.unshift({ id: 'suggest', group: '', title: 'Members suggest', icon: <Sparkles size={19} />, sub: `${suggestions.length} to check`, body: () => suggestionsPage })
+  const current = pages.find((p) => p.id === page) ?? null
+
+  const hero = (
+    <div className="os-hero">
+      <h2>{r.name}</h2>
+      <span className="os-meta">
+        <BadgeCheck size={16} className="text-[#1E6B3C]" aria-hidden="true" />
+        Verified owner{r.formatted_address ? ` · ${r.formatted_address.split(',')[0]}` : ''}
+      </span>
     </div>
   )
+  const stats = (
+    <div className="os-stats">
+      <div><b>{r.places_count}</b><span>saved you</span></div>
+      {insights?.visits ? <div><b>{insights.visits}</b><span>visits logged</span></div> : null}
+      <div><b>{(tools?.taps?.menu?.last30 ?? 0) + (tools?.taps?.table_menu?.last30 ?? 0)}</b><span>menu views (30 days)</span></div>
+    </div>
+  )
+  const tip = suggestions.length > 0 && (
+    <button type="button" className="os-tip" onClick={() => go('suggest')}>
+      <Sparkles size={20} aria-hidden="true" />
+      <span className="os-text">
+        <span className="os-title font-semibold">{suggestions.length} suggestion{suggestions.length === 1 ? '' : 's'} from members</span>
+        <span className="os-sub">A new price or detail to check</span>
+      </span>
+      <ChevronRight size={17} aria-hidden="true" />
+    </button>
+  )
+  const groups = ['Your menu', 'Your page', 'Grow'].map((g) => (
+    <OsGroup key={g} label={g}>
+      {pages.filter((p) => p.group === g).map((p) => (
+        <OsRow key={p.id} icon={p.icon} title={p.title} sub={p.sub} current={wide && p.id === page} onClick={() => go(p.id)} />
+      ))}
+    </OsGroup>
+  ))
+  const body = (p: OwnerPageDef) => (
+    <div className={`os-body ${p.many ? 'os-many' : 'os-one'}`}>{p.body()}</div>
+  )
+
+  if (wide)
+    return (
+      <div className="os-shell">
+        <div className="os-wide">
+          <nav aria-label="Owner tools">
+            {hero}
+            {tip}
+            {groups}
+          </nav>
+          <main className="flex min-w-0 flex-col gap-5">
+            {current ? (
+              <>
+                <h2 className="m-0 font-serif text-3xl">{current.title}</h2>
+                {body(current)}
+              </>
+            ) : (
+              <>
+                <h2 className="m-0 font-serif text-3xl">Overview</h2>
+                {stats}
+                {tip}
+                <div className="os-body os-many">
+                  <OwnerTaps tools={tools} />
+                  <OwnerHeadsUps restaurantId={r.id} supabase={supabase} demo={demo} />
+                </div>
+              </>
+            )}
+          </main>
+        </div>
+      </div>
+    )
+  if (current)
+    return (
+      <div className="os-shell">
+        <OsPageHead back={r.name} onBack={() => go(null)} title={current.title} />
+        {body(current)}
+      </div>
+    )
+  return (
+    <div className="os-shell">
+      {hero}
+      {stats}
+      {tip}
+      {groups}
+    </div>
+  )
+}
+
+type OwnerPageDef = {
+  id: string
+  group: string
+  title: string
+  icon: React.ReactNode
+  sub?: string
+  /** the page holds several older cards (keep their own titles as section labels) */
+  many?: boolean
+  wide?: boolean
+  body: () => React.ReactNode
 }
 
 /** O10 (Round 82): the restaurant's name in its own language and other names people search for. */

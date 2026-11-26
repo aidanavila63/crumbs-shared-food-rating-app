@@ -40,6 +40,7 @@ export const BACKUP_TABLES = [
   'plan_headsups', // Round 95
   'place_changes', // Round 96: change history (last 30 per place)
   'restaurant_menu_sections', // Round 99: owners' menu categories
+  'restaurant_menus', // Round 103: owners' menus with their own times
   'home_meal_ratings',
   'home_meal_cooks',
   'recipe_saves',

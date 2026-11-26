@@ -1,36 +1,27 @@
 'use client'
-// The owner's menu (#100, Round 97's served-at / menus / seasons), now with Round 99's categories:
-// the owner makes their own (Pizza, Pasta, Flavours of the day…), puts them and their dishes in
-// order, and sets how each is shown on the table menu (⚙: sizes in columns, colour swatches,
-// add-ons…). Each dish can carry size prices, badges, diets, a colour, its name in the
-// restaurant's own language, spice, "pairs with" and a photo — and one tap marks it sold out
-// for today. Everything on the table menu comes from here; the Look studio only picks the look.
+// The owner's menu. Round 99 brought categories and the table-menu details; Round 103 makes it
+// calmer: categories open when you tap them, each dish has a sold-out switch, and a dish or a
+// category opens its own page (beside the list on a computer). Categories are what sort the menu
+// (Starters, Pizza, Flavours of the day…), so the old Starter/Main buttons are gone; a dish shows
+// only the extras its category's view uses (a colour for swatches and chips, a photo for photo
+// cards). Menus with their own days, hours and seasons are in OwnerMenus at the bottom.
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Pencil, Plus, Settings2, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, Search, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { dishKey, ownerEditDish, shareDishes, sortMenu, type MenuDish, type MenuSection } from '@/lib/restaurants'
-import { BADGES, DIET_FILTERS, EFFECTS, normalizeDisplay, normHex, type SectionDisplay } from '@/lib/menu-design'
+import {
+  dishKey, menuDef, ownerEditDish, shareDishes, sortMenu, type MenuDish, type MenuSection, type OwnerMenuRow,
+} from '@/lib/restaurants'
+import { BADGES, DIET_FILTERS, EFFECTS, normalizeDisplay, normHex, type EffectId, type SectionDisplay } from '@/lib/menu-design'
+import { MAIN_MENU_ID, menuWhen } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { refreshPublicPages } from '@/lib/refresh-public'
 import { menuDishes } from '@/lib/ocr-parse'
 import { haptic } from '@/lib/motion'
 import { ReadPhotoButton } from './photo-reader'
 import { PhotoButton } from './photo-button'
-import { CategorySettings } from './menu-studio'
+import { Sheet } from './sheet'
+import { OsCheck, OsField, OsGroup, OsPageHead, OsRow, OsSegmented, OsSwitch, OsToggleRow, OsValue, useWide } from './owner-ui'
 
-const SERVED = [
-  { id: 'breakfast', label: 'Breakfast' },
-  { id: 'lunch', label: 'Lunch' },
-  { id: 'dinner', label: 'Dinner' },
-  { id: 'late', label: 'Late night' },
-]
-const COURSES: { id: MenuDish['course']; label: string }[] = [
-  { id: 'starter', label: 'Starter' },
-  { id: 'main', label: 'Main' },
-  { id: 'side', label: 'Side' },
-  { id: 'dessert', label: 'Dessert' },
-  { id: 'drink', label: 'Drink' },
-]
 const effectLabel = (id: string) => EFFECTS.find((e) => e[0] === id)?.[1] ?? 'Standard list'
 const money = (n: number | null | undefined) => (n === null || n === undefined ? '' : `$${Number(n).toFixed(Number(n) % 1 ? 2 : 0)}`)
 const readPrice = (text: string) => {
@@ -38,63 +29,50 @@ const readPrice = (text: string) => {
   return text.trim() && Number.isFinite(n) ? Math.round(n * 100) / 100 : null
 }
 const notOnYet = (message: string, what = 'Menu categories') =>
-  /owner_dish_look|owner_menu|owner_dish_sold_out|restaurant_menu_sections|schema cache|PGRST202|PGRST205/i.test(message) ? `${what} aren’t switched on yet` : message
+  /owner_dish_look|owner_menu|owner_dish_sold_out|restaurant_menu|schema cache|PGRST202|PGRST205/i.test(message) ? `${what} aren’t switched on yet` : message
+const SPICE: [number, string][] = [[0, 'None'], [1, 'Mild'], [2, 'Medium'], [3, 'Hot']]
+const MAIN_FEW: EffectId[] = ['list', 'sizes', 'swatches', 'chips', 'ladder', 'addons', 'photos']
+/** views that need a colour per dish, a photo per dish, size names */
+const USES_COLOUR: EffectId[] = ['swatches', 'chips']
+const USES_SIZES: EffectId[] = ['sizes', 'ladder']
 
-type Draft = {
-  name: string
-  price: string
-  sizes: string[]
-  course: MenuDish['course']
-  served: string[]
-  menu: string
-  from: string
-  to: string
-  section: string | null
-  badges: string[]
-  diet: string[]
-  swatch: string | null
-  local: string
-  spice: number
-  pairs: string
-  photo: string | null
-}
+type View = { kind: 'list' } | { kind: 'dish'; id: string } | { kind: 'cat'; id: string | null }
 
 export function OwnerMenu({
   restaurantId,
   menu,
   sections,
+  menus,
   supabase,
   demo,
   onMenu,
   onSections,
   onChanged,
+  openPage,
 }: {
   restaurantId: string
   menu: MenuDish[]
   sections: MenuSection[]
+  menus: OwnerMenuRow[]
   supabase: any
   demo: boolean
   onMenu: (menu: MenuDish[]) => void
   onSections: (sections: MenuSection[]) => void
   onChanged: () => Promise<void>
+  openPage?: (page: string) => void
 }) {
-  const [edit, setEdit] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const [openCat, setOpenCat] = useState<string | null>(null)
-  const [catDraft, setCatDraft] = useState<{ name: string; local: string; display: SectionDisplay } | null>(null)
-  const [newCat, setNewCat] = useState('')
-  const [adding, setAdding] = useState<{ name: string; price: string; section: string | null }>({ name: '', price: '', section: null })
+  const wide = useWide()
+  const [view, setView] = useState<View>({ kind: 'list' })
+  const [open, setOpen] = useState<Set<string>>(() => new Set(sections.length === 1 ? [sections[0].id] : []))
+  const [reorder, setReorder] = useState(false)
+  const [query, setQuery] = useState('')
+  const [adding, setAdding] = useState<{ section: string | null; name: string; price: string } | null>(null)
   const today = torontoToday()
-
   const ordered = useMemo(() => [...sections].sort((a, b) => a.position - b.position), [sections])
   const byPos = (a: MenuDish, b: MenuDish) => (a.position ?? 1e4) - (b.position ?? 1e4) || a.name.localeCompare(b.name)
-  const inSection = (id: string | null) =>
-    (id ? menu.filter((d) => d.section_id === id) : menu.filter((d) => !d.section_id || !sections.some((s) => s.id === d.section_id))).sort(id ? byPos : () => 0)
-  const sectionOf = (id: string | null | undefined) => sections.find((s) => s.id === id) ?? null
-  const sizesOf = (id: string | null | undefined) => {
-    const s = sectionOf(id)
-    return s ? normalizeDisplay(s.display).sizes : []
-  }
+  const inSection = (sid: string | null) =>
+    (sid ? menu.filter((d) => d.section_id === sid) : menu.filter((d) => !d.section_id || !sections.some((s) => s.id === d.section_id))).sort(byPos)
+  const menuName = (mid: string | null | undefined) => (mid ? menus.find((m) => m.id === mid)?.name : null) ?? 'Main menu'
 
   async function rpc(name: string, args: Record<string, unknown>, what?: string) {
     const { data, error } = await supabase.rpc(name, args)
@@ -110,134 +88,32 @@ export function OwnerMenu({
     if (message) toast.success(message)
   }
 
-  // ---------- categories ----------
-  async function saveCategory(id: string | null, name: string, local: string, display: SectionDisplay) {
-    try {
-      if (!name.trim()) return
-      if (demo) {
-        if (id) onSections(sections.map((s) => (s.id === id ? { ...s, name: name.trim(), name_local: local.trim() || null, display } : s)))
-        else onSections([...sections, { id: `demo-cat-${Date.now()}`, restaurant_id: restaurantId, name: name.trim(), name_local: null, menu_name: null, position: sections.length, display }])
-      } else {
-        await rpc('owner_menu_section_save', { target: restaurantId, section: id, sec_name: name.trim(), sec_local: local.trim() || null, sec_menu: null, disp: display })
-      }
-      await done(id ? 'Category saved' : `Added ${name.trim()}`)
-      setOpenCat(null)
-      setNewCat('')
-    } catch (error: any) {
-      toast.error(error?.message || 'Could not save that')
-    }
-  }
-  async function removeCategory(s: MenuSection) {
-    try {
-      if (demo) {
-        onSections(sections.filter((x) => x.id !== s.id))
-        onMenu(menu.map((d) => (d.section_id === s.id ? { ...d, section_id: null } : d)))
-      } else await rpc('owner_menu_section_remove', { section: s.id })
-      await done(`Removed ${s.name}. Its dishes are back under their course.`)
-      setOpenCat(null)
-    } catch (error: any) {
-      toast.error(error?.message || 'Could not remove that')
-    }
-  }
-  async function moveCategory(i: number, by: -1 | 1) {
-    const next = [...ordered]
-    const j = i + by
-    if (j < 0 || j >= next.length) return
-    ;[next[i], next[j]] = [next[j], next[i]]
-    onSections(next.map((s, k) => ({ ...s, position: k })))
-    try {
-      if (!demo) await rpc('owner_menu_order', { target: restaurantId, section_ids: next.map((s) => s.id), dish_ids: null })
-      if (!demo) refreshPublicPages('restaurant')
-    } catch (error: any) {
-      toast.error(error?.message || 'Could not move that')
-    }
-  }
-  async function moveDish(list: MenuDish[], i: number, by: -1 | 1) {
-    const next = [...list]
-    const j = i + by
-    if (j < 0 || j >= next.length) return
-    ;[next[i], next[j]] = [next[j], next[i]]
-    const pos = new Map(next.map((d, k) => [d.id, k]))
-    onMenu(menu.map((d) => (pos.has(d.id) ? { ...d, position: pos.get(d.id)! } : d)))
-    try {
-      if (!demo) await rpc('owner_menu_order', { target: restaurantId, section_ids: null, dish_ids: next.map((d) => d.id) })
-      if (!demo) refreshPublicPages('restaurant')
-    } catch (error: any) {
-      toast.error(error?.message || 'Could not move that')
-    }
-  }
-
-  // ---------- dishes ----------
   async function soldOut(dish: MenuDish) {
     const now = dish.sold_out_on === today
     try {
       if (!demo) await rpc('owner_dish_sold_out', { target_dish: dish.id, sold: !now }, '“Sold out today”')
       onMenu(menu.map((d) => (d.id === dish.id ? { ...d, sold_out_on: now ? null : today } : d)))
       if (!demo) refreshPublicPages('restaurant')
-      haptic('success')
       toast.success(now ? `${dish.name} is back on` : `${dish.name}: sold out for today`)
     } catch (error: any) {
       toast.error(error?.message || 'Could not do that')
     }
   }
-  function startEdit(dish: MenuDish) {
-    const sizes = sizesOf(dish.section_id)
-    setDraft({
-      name: dish.name,
-      price: dish.price === null ? '' : String(dish.price),
-      sizes: sizes.length >= 2 ? sizes.map((_, i) => (dish.prices?.[i] ?? (i === 0 ? dish.price : null))?.toString() ?? '') : [],
-      course: dish.course,
-      served: dish.served ?? [],
-      menu: dish.menu_name ?? '',
-      from: dish.season_from ?? '',
-      to: dish.season_to ?? '',
-      section: dish.section_id ?? null,
-      badges: dish.badges ?? [],
-      diet: dish.dietary ?? [],
-      swatch: dish.swatch ?? null,
-      local: dish.name_local ?? '',
-      spice: dish.spice ?? 0,
-      pairs: dish.pairs_with ?? '',
-      photo: dish.photo_path ?? null,
-    })
-    setEdit(dish.id)
-  }
-  async function save(dish: MenuDish, d: Draft) {
-    const sizes = sizesOf(d.section)
-    const sizePrices = sizes.length >= 2 ? d.sizes.slice(0, sizes.length).map(readPrice) : []
-    const multi = sizePrices.length >= 2 && sizePrices.every((p) => p !== null)
-    if (sizes.length >= 2 && sizePrices.some((p) => p !== null) && !multi) return toast.error('Add a price for every size (or none)')
-    const price = multi ? (sizePrices[0] as number) : readPrice(d.price)
+  async function move(kind: 'cat' | 'dish', list: { id: string }[], i: number, by: -1 | 1) {
+    const next = [...list]
+    const j = i + by
+    if (j < 0 || j >= next.length) return
+    ;[next[i], next[j]] = [next[j], next[i]]
+    const pos = new Map(next.map((d, k) => [d.id, k]))
+    if (kind === 'cat') onSections(sections.map((s) => (pos.has(s.id) ? { ...s, position: pos.get(s.id)! } : s)))
+    else onMenu(menu.map((d) => (pos.has(d.id) ? { ...d, position: pos.get(d.id)! } : d)))
     try {
-      if (demo) {
-        onMenu(sortMenu(menu.map((x) => (x.id === dish.id ? {
-          ...x, name: d.name.trim(), price, course: d.course, owner_ok: true, hidden: false,
-          served: d.served.length ? d.served : null, menu_name: d.menu.trim() || null, season_from: d.from || null, season_to: d.to || null,
-          section_id: d.section, prices: multi ? (sizePrices as number[]) : null, badges: d.badges.length ? d.badges : null, dietary: d.diet,
-          swatch: d.swatch, name_local: d.local.trim() || null, spice: d.spice || null, pairs_with: d.pairs.trim() || null, photo_path: d.photo,
-        } : x))))
-      } else {
-        await ownerEditDish(supabase, dish.id, { name: d.name.trim(), price, course: d.course })
-        if (d.served.join() !== (dish.served ?? []).join() || d.menu.trim() !== (dish.menu_name ?? '') || d.from !== (dish.season_from ?? '') || d.to !== (dish.season_to ?? ''))
-          await rpc('owner_dish_extras', { target_dish: dish.id, served_at: d.served.length ? d.served : null, menu: d.menu.trim() || null, from_day: d.from || null, to_day: d.to || null }, 'Menus and seasons')
-        await rpc('owner_dish_look', {
-          target_dish: dish.id, section: d.section, size_prices: multi ? sizePrices : null, dish_badges: d.badges.length ? d.badges : null,
-          dish_diet: d.diet, dish_swatch: d.swatch, local: d.local.trim() || null, dish_spice: d.spice || null, pairs: d.pairs.trim() || null, photo: d.photo,
-        }, 'Table menu details')
+      if (!demo) {
+        await rpc('owner_menu_order', { target: restaurantId, section_ids: kind === 'cat' ? next.map((x) => x.id) : null, dish_ids: kind === 'dish' ? next.map((x) => x.id) : null })
+        refreshPublicPages('restaurant')
       }
-      await done('Saved')
-      setEdit(null)
     } catch (error: any) {
-      toast.error(error?.message || 'Could not save that')
-    }
-  }
-  async function remove(dish: MenuDish) {
-    try {
-      if (demo) onMenu(menu.filter((d) => d.id !== dish.id))
-      else await ownerEditDish(supabase, dish.id, 'remove')
-      await done(`Removed ${dish.name}`)
-    } catch (error: any) {
-      toast.error(error?.message || 'Could not remove that')
+      toast.error(error?.message || 'Could not move that')
     }
   }
   async function add(dishes: { name: string; price?: number | null }[], how: 'photo' | 'manual', section: string | null = null) {
@@ -247,251 +123,697 @@ export function OwnerMenu({
         onMenu(sortMenu([...menu, ...dishes.map((d, i) => ({
           id: `demo-owned-new-${Date.now()}-${i}`, restaurant_id: restaurantId, name: d.name, name_key: dishKey(d.name), price: d.price ?? null,
           description: null, course: null, dietary: [], source: how, owner_ok: true, confirms: 0, flags: 0,
-          price_checked_at: new Date().toISOString(), section_id: section,
+          price_checked_at: new Date().toISOString(), section_id: section, position: 1e4,
         }))]))
       } else {
         await shareDishes(supabase, restaurantId, dishes, how)
-        // put a dish added under a category straight into it
         if (section && dishes.length === 1) {
           const { data } = await supabase.from('restaurant_dishes').select('id').eq('restaurant_id', restaurantId).eq('name_key', dishKey(dishes[0].name)).maybeSingle()
-          if (data?.id)
-            await rpc('owner_dish_look', { target_dish: data.id, section, size_prices: null, dish_badges: null, dish_diet: null, dish_swatch: null, local: null, dish_spice: null, pairs: null, photo: null })
+          if (data?.id) await rpc('owner_dish_look', { target_dish: data.id, section, size_prices: null, dish_badges: null, dish_diet: null, dish_swatch: null, local: null, dish_spice: null, pairs: null, photo: null, dish_menus: null })
         }
       }
-      await done(`Added ${dishes.length} dish${dishes.length === 1 ? '' : 'es'}`)
-      setAdding({ name: '', price: '', section: null })
+      await done(`Added ${dishes.length === 1 ? dishes[0].name : `${dishes.length} dishes`}`)
+      setAdding(null)
     } catch (error: any) {
       toast.error(error?.message || 'Could not add that')
     }
   }
 
-  const editor = (dish: MenuDish, d: Draft) => {
-    const sizes = sizesOf(d.section)
-    const effect = sectionOf(d.section) ? normalizeDisplay(sectionOf(d.section)!.display).effect : 'list'
-    const set = (patch: Partial<Draft>) => setDraft({ ...d, ...patch })
-    const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+  // ---------- the list ----------
+  const dishRow = (d: MenuDish, list: MenuDish[], i: number) => {
+    const sold = d.sold_out_on === today
+    const price = d.prices?.length ? d.prices.map(money).join(' / ') : money(d.price)
+    const quiet = [...(d.badges ?? []), ...(d.dietary ?? []), d.spice ? ['', 'Mild', 'Medium', 'Hot'][d.spice] : ''].filter(Boolean).join(' · ')
+    const selected = view.kind === 'dish' && view.id === d.id
     return (
-      <div key={dish.id} className="rise-panel flex flex-col gap-2 rounded-2xl bg-[var(--card)] p-3">
-        <input className="field !min-h-10 text-sm" aria-label="Dish name" maxLength={120} value={d.name} onChange={(e) => set({ name: e.target.value })} />
-        <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
-          Category
-          <select className="field !min-h-10 text-sm" value={d.section ?? ''} onChange={(e) => {
-            const next = e.target.value || null
-            const s = sizesOf(next)
-            set({ section: next, sizes: s.length >= 2 ? s.map((_, i) => d.sizes[i] ?? (i === 0 ? d.price : '')) : [] })
-          }}>
-            <option value="">None (shown by course)</option>
-            {ordered.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+      <div key={d.id} className={`os-dish ${selected ? 'os-selected' : ''}`}>
+        {reorder && (
+          <span className="flex flex-col">
+            <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${d.name} up`} disabled={i === 0} onClick={() => move('dish', list, i, -1)}><ArrowUp size={13} /></button>
+            <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${d.name} down`} disabled={i === list.length - 1} onClick={() => move('dish', list, i, 1)}><ArrowDown size={13} /></button>
+          </span>
+        )}
+        <button type="button" className="os-dish-main" onClick={() => setView({ kind: 'dish', id: d.id })} aria-label={`Edit ${d.name}`}>
+          <span className="flex items-baseline gap-2">
+            {d.swatch && <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: d.swatch }} />}
+            <span className={`font-medium ${sold ? 'text-muted-foreground line-through' : ''}`}>{d.name}</span>
+            {price && <span className="text-sm text-muted-foreground">{price}</span>}
+          </span>
+          {d.hidden ? (
+            <span className="os-sub font-semibold text-primary">Members say this isn’t on the menu any more</span>
+          ) : quiet ? (
+            <span className="os-sub">{quiet}</span>
+          ) : null}
+        </button>
+        <span className="flex flex-col items-center gap-0.5">
+          <span className={`text-[10px] font-bold uppercase tracking-wide ${sold ? 'text-[#B3261E]' : 'text-muted-foreground'}`}>{sold ? 'Sold out' : 'Sold out'}</span>
+          <OsSwitch on={sold} onChange={() => soldOut(d)} label={`${d.name} sold out today`} />
+        </span>
+      </div>
+    )
+  }
+  const addRow = (sid: string | null) =>
+    adding && adding.section === sid ? (
+      <form className="os-add" onSubmit={(e) => { e.preventDefault(); if (adding.name.trim()) add([{ name: adding.name.trim(), price: readPrice(adding.price) }], 'manual', sid) }}>
+        <input className="field min-w-0 flex-1" autoFocus aria-label="Dish name" placeholder="Dish name" maxLength={120} value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
+        <input className="field !w-20" aria-label="Price" inputMode="decimal" placeholder="$" value={adding.price} onChange={(e) => setAdding({ ...adding, price: e.target.value })} />
+        <button className="os-pill-btn" disabled={!adding.name.trim()}>Add</button>
+        <button type="button" className="icon-btn !h-9 !w-9" aria-label="Cancel" onClick={() => setAdding(null)}><X size={16} /></button>
+      </form>
+    ) : (
+      <button type="button" className="os-link" onClick={() => setAdding({ section: sid, name: '', price: '' })}><Plus size={17} />Add a dish</button>
+    )
+
+  const q = query.trim().toLowerCase()
+  const found = q ? menu.filter((d) => d.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)) : []
+  const loose = inSection(null)
+  const list = (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <label className="os-search">
+          <Search size={17} aria-hidden="true" />
+          <input aria-label="Find a dish" placeholder="Find a dish" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
+        <ReadPhotoButton iconOnly label="Read a photo of your menu" className="os-icon-btn" onText={(text) => {
+          const got = menuDishes(text)
+          if (!got.length) return toast('Couldn’t read dishes there — try a closer photo')
+          add(got, 'photo')
+        }} />
+        {ordered.length > 1 && (
+          <button type="button" className="os-link !min-h-10 px-1" aria-pressed={reorder} onClick={() => setReorder(!reorder)}>{reorder ? 'Done' : 'Reorder'}</button>
+        )}
+      </div>
+      {q ? (
+        <OsGroup label={found.length ? `${found.length} found` : 'Nothing found'}>{found.map((d, i) => dishRow(d, found, i))}</OsGroup>
+      ) : (
+        <>
+          <div className="os-list">
+            {ordered.map((s, i) => {
+              const display = normalizeDisplay(s.display)
+              const dishes = inSection(s.id)
+              const isOpen = open.has(s.id)
+              const toggle = () => setOpen((cur) => { const n = new Set(cur); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); return n })
+              return (
+                <div key={s.id} className="os-cat">
+                  <div className="flex items-center gap-2">
+                    {reorder && (
+                      <span className="flex flex-col">
+                        <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${s.name} up`} disabled={i === 0} onClick={() => move('cat', ordered, i, -1)}><ArrowUp size={13} /></button>
+                        <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${s.name} down`} disabled={i === ordered.length - 1} onClick={() => move('cat', ordered, i, 1)}><ArrowDown size={13} /></button>
+                      </span>
+                    )}
+                    <button type="button" className="os-cat-head" aria-expanded={isOpen} onClick={toggle}>
+                      <span className="os-text">
+                        <span className="text-[1.03rem] font-semibold">{s.name}{s.name_local ? <span className="ml-1.5 font-normal text-muted-foreground">{s.name_local}</span> : null}</span>
+                        <span className="os-sub">
+                          {[effectLabel(display.effect), display.sizes.length ? display.sizes.join(', ') : '', `${dishes.length} dish${dishes.length === 1 ? '' : 'es'}`, s.menu_id ? menuName(s.menu_id) : ''].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                      {isOpen ? <ChevronUp size={19} className="text-muted-foreground" /> : <ChevronDown size={19} className="text-muted-foreground" />}
+                    </button>
+                  </div>
+                  {isOpen && (
+                    <div className="os-cat-body">
+                      {dishes.map((d, k) => dishRow(d, dishes, k))}
+                      <div className="flex flex-wrap items-center gap-x-5">
+                        {addRow(s.id)}
+                        {!(adding && adding.section === s.id) && (
+                          <button type="button" className="os-link !text-muted-foreground" onClick={() => setView({ kind: 'cat', id: s.id })}>Category settings</button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <button type="button" className="os-link" onClick={() => setView({ kind: 'cat', id: null })}><Plus size={17} />New category</button>
+          {(loose.length > 0 || !ordered.length) && (
+            <OsGroup label={ordered.length ? 'Not in a category' : 'Your dishes'} note={ordered.length ? 'These show under their course (or “More”) until you put them in a category.' : 'Make categories (Starters, Pizza, Drinks…) to sort your menu your way.'}>
+              {loose.map((d, i) => dishRow(d, loose, i))}
+              <div className="py-1">{addRow(null)}</div>
+            </OsGroup>
+          )}
+          {openPage && (
+            <OsGroup label="More for your menu">
+              <OsRow title="Menus & times" sub={menus.length ? ['Main', ...menus.map((m) => m.name)].join(' · ') : 'Brunch, a summer menu…'} onClick={() => openPage('menus')} />
+              <OsRow title="Prices & menu PDF" sub="Change all prices, paste a list, upload a PDF" onClick={() => openPage('prices')} />
+            </OsGroup>
+          )}
+        </>
+      )}
+    </div>
+  )
+
+  const dish = view.kind === 'dish' ? menu.find((d) => d.id === view.id) ?? null : null
+  const cat = view.kind === 'cat' ? (view.id ? sections.find((s) => s.id === view.id) ?? null : null) : undefined
+  const close = () => setView({ kind: 'list' })
+  const panel = dish ? (
+    <DishEditor key={dish.id} dish={dish} sections={ordered} menus={menus} restaurantId={restaurantId} supabase={supabase} demo={demo} today={today}
+      onClose={close} onSaved={async (next, msg) => { if (demo) onMenu(sortMenu(menu.map((x) => (x.id === next.id ? next : x)))); await done(msg); close() }}
+      onRemoved={async () => { if (demo) onMenu(menu.filter((x) => x.id !== dish.id)); await done(`Removed ${dish.name}`); close() }}
+      onSoldOut={() => soldOut(dish)} />
+  ) : cat !== undefined ? (
+    <CategoryEditor key={cat?.id ?? 'new'} section={cat} count={cat ? inSection(cat.id).length : 0} menus={menus} restaurantId={restaurantId} supabase={supabase} demo={demo}
+      onClose={close}
+      onSaved={async (next, msg) => {
+        if (demo) onSections(cat ? sections.map((s) => (s.id === next.id ? next : s)) : [...sections, { ...next, position: sections.length }])
+        await done(msg)
+        if (!cat) setOpen((cur) => new Set(cur).add(next.id))
+        close()
+      }}
+      onRemoved={async () => {
+        if (demo && cat) { onSections(sections.filter((x) => x.id !== cat.id)); onMenu(menu.map((d) => (d.section_id === cat.id ? { ...d, section_id: null } : d))) }
+        await done(`Removed ${cat?.name}. Its dishes are under “Not in a category”.`)
+        close()
+      }} />
+  ) : null
+
+  if (wide)
+    return (
+      <div className={`grid items-start gap-6 ${panel ? 'grid-cols-[minmax(0,1fr)_400px]' : ''}`}>
+        {list}
+        {panel && <aside className="os-side-panel">{panel}</aside>}
+      </div>
+    )
+  // a phone: a dish or category opens as its own page (its header replaces the Menu header)
+  return panel ? <div className="os-inner">{panel}</div> : list
+}
+
+// ---------- one dish ----------
+function DishEditor({
+  dish,
+  sections,
+  menus,
+  restaurantId,
+  supabase,
+  demo,
+  today,
+  onClose,
+  onSaved,
+  onRemoved,
+  onSoldOut,
+}: {
+  dish: MenuDish
+  sections: MenuSection[]
+  menus: OwnerMenuRow[]
+  restaurantId: string
+  supabase: any
+  demo: boolean
+  today: string
+  onClose: () => void
+  onSaved: (dish: MenuDish, message: string) => Promise<void>
+  onRemoved: () => Promise<void>
+  onSoldOut: () => void
+}) {
+  const [name, setName] = useState(dish.name)
+  const [section, setSection] = useState<string | null>(dish.section_id ?? null)
+  const display = normalizeDisplay(sections.find((s) => s.id === section)?.display)
+  const sizes = USES_SIZES.includes(display.effect) || display.sizes.length >= 2 ? display.sizes : []
+  const [price, setPrice] = useState(dish.price === null ? '' : String(dish.price))
+  const [sizePrices, setSizePrices] = useState<string[]>(() => [0, 1, 2, 3].map((i) => (dish.prices?.[i] ?? (i === 0 ? dish.price : null))?.toString() ?? ''))
+  const [diet, setDiet] = useState<string[]>(dish.dietary ?? [])
+  const [label, setLabel] = useState<string | null>(dish.badges?.[0] ?? null)
+  const [spice, setSpice] = useState(dish.spice ?? 0)
+  const [swatch, setSwatch] = useState<string | null>(dish.swatch ?? null)
+  const [hasLocal, setHasLocal] = useState(!!dish.name_local)
+  const [local, setLocal] = useState(dish.name_local ?? '')
+  const [showPairs, setShowPairs] = useState(!!dish.pairs_with)
+  const [pairs, setPairs] = useState(dish.pairs_with ?? '')
+  const [photo, setPhoto] = useState<string | null>(dish.photo_path ?? null)
+  const [menuIds, setMenuIds] = useState<string[] | null>(dish.menu_ids?.length ? dish.menu_ids : null)
+  const [sheet, setSheet] = useState<null | 'category' | 'label' | 'menus'>(null)
+  const [busy, setBusy] = useState(false)
+  const old97 = [dish.served?.length ? `Only at ${dish.served.join(', ')}` : '', dish.season_from || dish.season_to ? `Seasonal ${dish.season_from ?? '…'} – ${dish.season_to ?? '…'}` : ''].filter(Boolean).join(' · ')
+  const sectionName = sections.find((s) => s.id === section)?.name ?? 'None'
+  const catMenu = sections.find((s) => s.id === section)?.menu_id ?? null
+  const menuNameOf = (id: string) => (id === MAIN_MENU_ID ? 'Main menu' : menus.find((m) => m.id === id)?.name ?? 'A removed menu')
+  const menusText = menuIds ? menuIds.map(menuNameOf).join(', ') : `Same as its category (${catMenu ? menuNameOf(catMenu) : 'Main menu'})`
+
+  async function save() {
+    const multi = sizes.length >= 2 ? sizePrices.slice(0, sizes.length).map(readPrice) : []
+    const isMulti = multi.length >= 2 && multi.every((p) => p !== null)
+    if (sizes.length >= 2 && multi.some((p) => p !== null) && !isMulti) return toast.error('Add a price for every size (or none)')
+    const base = isMulti ? (multi[0] as number) : readPrice(price)
+    const next: MenuDish = {
+      ...dish, name: name.trim(), price: base, section_id: section, prices: isMulti ? (multi as number[]) : null, dietary: diet,
+      badges: label ? [label] : null, spice: spice || null, swatch: USES_COLOUR.includes(display.effect) ? swatch : dish.swatch ?? null,
+      name_local: hasLocal ? local.trim() || null : null, pairs_with: showPairs ? pairs.trim() || null : null,
+      photo_path: display.effect === 'photos' ? photo : dish.photo_path ?? null, menu_ids: menuIds, owner_ok: true, hidden: false,
+    }
+    setBusy(true)
+    try {
+      if (!demo) {
+        await ownerEditDish(supabase, dish.id, { name: next.name, price: base, course: dish.course })
+        const { error } = await supabase.rpc('owner_dish_look', {
+          target_dish: dish.id, section, size_prices: next.prices, dish_badges: next.badges, dish_diet: diet, dish_swatch: next.swatch,
+          local: next.name_local, dish_spice: next.spice, pairs: next.pairs_with, photo: next.photo_path, dish_menus: menuIds,
+        })
+        if (error) throw new Error(notOnYet(error.message ?? '', 'Table menu details'))
+      }
+      await onSaved(next, 'Saved')
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not save that')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function clearOld() {
+    try {
+      if (!demo) {
+        const { error } = await supabase.rpc('owner_dish_extras', { target_dish: dish.id, served_at: null, menu: null, from_day: null, to_day: null })
+        if (error) throw new Error(error.message)
+      }
+      await onSaved({ ...dish, served: null, season_from: null, season_to: null, menu_name: null }, 'Cleared')
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not clear that')
+    }
+  }
+  async function remove() {
+    try {
+      if (!demo) await ownerEditDish(supabase, dish.id, 'remove')
+      await onRemoved()
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not remove that')
+    }
+  }
+  const sold = dish.sold_out_on === today
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <OsPageHead back="Cancel" onBack={onClose} title={dish.name} action={<button type="button" className="os-pill-btn" disabled={!name.trim() || busy} onClick={save}>Save</button>} />
+      <div className="flex flex-col gap-3">
+        <OsField label="Name"><input className="field" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></OsField>
+        <button type="button" className="os-select" onClick={() => setSheet('category')}>
+          <span className="os-text"><span className="os-field-label">Category</span><span className="os-title">{sectionName}</span></span>
+          <OsValue>{section ? effectLabel(display.effect) : ''}</OsValue>
+        </button>
         {sizes.length >= 2 ? (
-          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${sizes.length}, minmax(0, 1fr))` }}>
-            {sizes.map((label, i) => (
-              <label key={label + i} className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
-                {label}
-                <input className="field !min-h-10 text-sm" inputMode="decimal" placeholder="$" value={d.sizes[i] ?? ''}
-                  onChange={(e) => { const next = [...d.sizes]; next[i] = e.target.value; set({ sizes: next }) }} />
-              </label>
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${sizes.length}, minmax(0, 1fr))` }}>
+            {sizes.map((s, i) => (
+              <OsField key={s + i} label={s}>
+                <input className="field" inputMode="decimal" placeholder="$" value={sizePrices[i]} onChange={(e) => setSizePrices(sizePrices.map((v, k) => (k === i ? e.target.value : v)))} />
+              </OsField>
             ))}
           </div>
         ) : (
-          <input className="field !min-h-10 text-sm" aria-label="Price" inputMode="decimal" placeholder={effect === 'addons' ? 'Extra cost, e.g. 1.50' : 'Price'} value={d.price} onChange={(e) => set({ price: e.target.value })} />
+          <OsField label={display.effect === 'addons' ? 'Extra cost' : 'Price'}>
+            <input className="field" inputMode="decimal" placeholder="$" value={price} onChange={(e) => setPrice(e.target.value)} />
+          </OsField>
         )}
-        <div className="flex flex-wrap gap-1.5" aria-label="Course">
-          {COURSES.map((c) => (
-            <button key={c.id} type="button" aria-pressed={d.course === c.id} className={`chip chip-sm ${d.course === c.id ? 'chip-active' : ''}`} onClick={() => set({ course: d.course === c.id ? null : c.id })}>{c.label}</button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1.5" aria-label="Diet">
-          {DIET_FILTERS.map((t) => (
-            <button key={t} type="button" aria-pressed={d.diet.includes(t)} className={`chip chip-sm ${d.diet.includes(t) ? 'chip-active' : ''}`} onClick={() => set({ diet: toggle(d.diet, t) })}>{t}</button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1.5" aria-label="Badges">
-          {BADGES.map((t) => (
-            <button key={t} type="button" aria-pressed={d.badges.includes(t)} className={`chip chip-sm ${d.badges.includes(t) ? 'chip-active' : ''}`} onClick={() => set({ badges: toggle(d.badges, t) })}>{t}</button>
-          ))}
-        </div>
-        <details className="text-sm" open={['swatches', 'chips', 'photos'].includes(effect) || !!d.local || !!d.spice || !!d.pairs || undefined}>
-          <summary className="cursor-pointer font-semibold">More for the table menu</summary>
-          <div className="mt-2 flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">Colour</span>
-              <input type="color" aria-label="Dish colour (for colour swatches)" value={d.swatch ?? '#E8B27A'} onChange={(e) => set({ swatch: normHex(e.target.value) })} className="h-9 w-11 cursor-pointer rounded-lg border border-border bg-card p-0" />
-              {d.swatch ? <button type="button" className="text-xs font-semibold text-primary underline" onClick={() => set({ swatch: null })}>No colour</button> : <span className="text-xs text-muted-foreground">Used by colour swatches and chips</span>}
-            </div>
-            <label className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">Own language</span>
-              <input className="field !min-h-10 min-w-0 flex-1 text-sm" maxLength={120} placeholder="e.g. 唐揚げ" value={d.local} onChange={(e) => set({ local: e.target.value })} />
-            </label>
-            <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Spice">
-              <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">Spice</span>
-              {[0, 1, 2, 3].map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={d.spice === n} className={`chip chip-sm ${d.spice === n ? 'chip-active' : ''}`} onClick={() => set({ spice: n })}>{n === 0 ? 'None' : '🌶'.repeat(n)}</button>
-              ))}
-            </div>
-            <label className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-xs font-semibold text-muted-foreground">Pairs with</span>
-              <input className="field !min-h-10 min-w-0 flex-1 text-sm" maxLength={80} placeholder="e.g. our house red" value={d.pairs} onChange={(e) => set({ pairs: e.target.value })} />
-            </label>
-            <PhotoButton path={d.photo} folder={restaurantId} supabase={supabase} demo={demo} label="Dish photo (for photo cards)" aspect={4 / 3} compact onChange={(path) => { set({ photo: path }); return true }} />
-          </div>
-        </details>
-        <details className="text-sm" open={!!(d.served.length || d.menu || d.from || d.to) || undefined}>
-          <summary className="cursor-pointer font-semibold">When it’s served, which menu, seasonal</summary>
-          <div className="mt-2 flex flex-col gap-2">
-            <div className="flex flex-wrap gap-1.5" aria-label="Served at">
-              {SERVED.map((t) => (
-                <button key={t.id} type="button" aria-pressed={d.served.includes(t.id)} className={`chip chip-sm ${d.served.includes(t.id) ? 'chip-active' : ''}`} onClick={() => set({ served: toggle(d.served, t.id) })}>{t.label}</button>
-              ))}
-            </div>
-            <input className="field !min-h-10 text-sm" aria-label="Which menu" list="owner-menu-names" maxLength={30} placeholder="Menu name (blank = main menu)" value={d.menu} onChange={(e) => set({ menu: e.target.value })} />
-            {/* stacked: iPhone date boxes won't shrink to half the card */}
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">Seasonal from
-              <input className="field !min-h-10 block w-full min-w-0 appearance-none text-sm" type="date" value={d.from} onChange={(e) => set({ from: e.target.value })} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">until
-              <input className="field !min-h-10 block w-full min-w-0 appearance-none text-sm" type="date" min={d.from || undefined} value={d.to} onChange={(e) => set({ to: e.target.value })} />
-            </label>
-          </div>
-        </details>
-        <div className="flex gap-2">
-          <button type="button" className="secondary !min-h-10 text-sm" onClick={() => setEdit(null)}>Cancel</button>
-          <button type="button" className="primary !min-h-10 flex-1 text-sm" disabled={!d.name.trim()} onClick={() => save(dish, d)}>Save</button>
-        </div>
       </div>
-    )
-  }
 
-  const row = (dish: MenuDish, list: MenuDish[], i: number, movable: boolean) => {
-    if (edit === dish.id && draft) return editor(dish, draft)
-    const sold = dish.sold_out_on === today
-    const prices = dish.prices?.length ? dish.prices.map(money).join(' / ') : money(dish.price)
-    const extras = [...(dish.dietary ?? []), ...(dish.badges ?? []), dish.spice ? '🌶'.repeat(dish.spice) : ''].filter(Boolean).join(' · ')
-    return (
-      <div key={dish.id} className="menu-row flex items-center gap-1.5 py-1.5">
-        {movable && (
-          <span className="flex flex-col">
-            <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${dish.name} up`} disabled={i === 0} onClick={() => moveDish(list, i, -1)}><ArrowUp size={13} /></button>
-            <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${dish.name} down`} disabled={i === list.length - 1} onClick={() => moveDish(list, i, 1)}><ArrowDown size={13} /></button>
-          </span>
+      <OsGroup label="Dietary">
+        <div className="os-grid2">
+          {DIET_FILTERS.map((t) => <OsCheck key={t} label={t} checked={diet.includes(t)} onChange={(v) => setDiet(v ? [...diet, t] : diet.filter((x) => x !== t))} />)}
+        </div>
+      </OsGroup>
+
+      <OsGroup label="On the menu" note={display.effect === 'photos' || USES_COLOUR.includes(display.effect) ? undefined : 'A colour or photo shows up here when the category is shown as swatches, chips or photo cards.'}>
+        <OsRow title="Label" sub="Makes it stand out" right={<OsValue>{label ?? 'None'}</OsValue>} onClick={() => setSheet('label')} />
+        <div className="flex flex-col gap-2 border-b border-[var(--os-line)] py-3">
+          <span className="os-title">Spice</span>
+          <OsSegmented label="Spice" options={SPICE} value={spice} onChange={setSpice} />
+        </div>
+        {USES_COLOUR.includes(display.effect) && (
+          <div className="os-row">
+            <span className="os-text"><span className="os-title">Colour</span><span className="os-sub">The dot on its tile</span></span>
+            {swatch && <button type="button" className="text-sm font-semibold text-muted-foreground" onClick={() => setSwatch(null)}>None</button>}
+            <input type="color" aria-label="Colour" value={swatch ?? '#E8B27A'} onChange={(e) => setSwatch(normHex(e.target.value))} className="h-9 w-11 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+          </div>
         )}
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-5">
-            {dish.swatch && <span aria-hidden="true" className="mr-1.5 inline-block size-3 rounded-full align-[-1px]" style={{ background: dish.swatch }} />}
-            <span className={sold ? 'line-through opacity-60' : ''}>{dish.name}</span>
-            {prices && <span className="ml-2 font-normal text-muted-foreground">{prices}</span>}
-          </p>
-          {dish.hidden ? (
-            <p className="text-xs font-semibold text-primary">Members say this isn’t on the menu any more — fix it or remove it</p>
-          ) : extras ? (
-            <p className="text-xs text-muted-foreground">{extras}</p>
-          ) : !dish.owner_ok ? (
-            <p className="text-xs text-muted-foreground">Added by members</p>
-          ) : null}
-          <button type="button" aria-pressed={sold} onClick={() => soldOut(dish)}
-            className={`mt-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${sold ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}`}>
-            {sold ? 'Sold out today · tap to undo' : 'Sold out today?'}
-          </button>
-        </div>
-        <button type="button" className="icon-btn !h-9 !w-9" aria-label={`Edit ${dish.name}`} onClick={() => startEdit(dish)}><Pencil size={15} /></button>
-        <button type="button" className="icon-btn !h-9 !w-9" aria-label={`Remove ${dish.name}`} onClick={() => remove(dish)}><Trash2 size={15} /></button>
-      </div>
-    )
-  }
-
-  const addForm = (section: string | null, label: string) => {
-    const mine = adding.section === section
-    return (
-      <form className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-2" onSubmit={(e) => {
-        e.preventDefault()
-        if (!mine || !adding.name.trim()) return
-        add([{ name: adding.name.trim(), price: readPrice(adding.price) }], 'manual', section)
-      }}>
-        <input className="field !min-h-10 text-sm" aria-label={label} placeholder={label} maxLength={120} value={mine ? adding.name : ''}
-          onChange={(e) => setAdding({ section, name: e.target.value, price: mine ? adding.price : '' })} />
-        <input className="field !min-h-10 text-sm" aria-label={`${label}: price`} inputMode="decimal" placeholder="$" value={mine ? adding.price : ''}
-          onChange={(e) => setAdding({ section, name: mine ? adding.name : '', price: e.target.value })} />
-        <button className="secondary !min-h-10 shrink-0 text-sm" disabled={!mine || !adding.name.trim()}>Add</button>
-      </form>
-    )
-  }
-
-  const loose = inSection(null)
-  return (
-    <section className="surface flex min-w-0 flex-col gap-3 overflow-x-clip">
-      <div className="flex items-baseline justify-between">
-        <h3 className="font-serif text-xl font-bold">Menu</h3>
-        <span className="text-xs text-muted-foreground">{menu.length} dishes</span>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Your table menu shows your categories in this order. Tap <Settings2 size={13} className="inline align-[-2px]" aria-label="settings" /> to choose how
-        each one is shown, and “Sold out today?” when something runs out. It comes back by itself tomorrow.
-      </p>
-      <ReadPhotoButton label="Snap your menu" className="primary !min-h-10 text-sm" onText={(text) => {
-        const found = menuDishes(text)
-        if (!found.length) return toast('Couldn’t read dishes there — try a closer photo')
-        add(found, 'photo')
-      }} />
-      <datalist id="owner-menu-names">
-        {[...new Set(menu.map((d) => d.menu_name).filter(Boolean))].map((n) => <option key={n} value={n!} />)}
-      </datalist>
-
-      {ordered.map((s, i) => {
-        const display = normalizeDisplay(s.display)
-        const list = inSection(s.id)
-        const open = openCat === s.id
-        return (
-          <div key={s.id} className="flex flex-col gap-1 rounded-2xl border border-border p-2.5">
-            <div className="flex items-center gap-1.5">
-              <span className="flex flex-col">
-                <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${s.name} up`} disabled={i === 0} onClick={() => moveCategory(i, -1)}><ArrowUp size={13} /></button>
-                <button type="button" className="icon-btn !h-6 !w-7" aria-label={`Move ${s.name} down`} disabled={i === ordered.length - 1} onClick={() => moveCategory(i, 1)}><ArrowDown size={13} /></button>
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-bold leading-5">{s.name}{s.name_local && <span className="ml-1.5 font-normal text-muted-foreground">{s.name_local}</span>}</p>
-                <p className="text-xs text-muted-foreground">{effectLabel(display.effect)}{display.sizes.length ? ` · ${display.sizes.join(', ')}` : ''} · {list.length} dish{list.length === 1 ? '' : 'es'}</p>
-              </div>
-              <button type="button" aria-expanded={open} aria-label={`Settings for ${s.name}`} className={`icon-btn !h-10 !w-10 ${open ? '!bg-primary !text-primary-foreground' : ''}`}
-                onClick={() => { setOpenCat(open ? null : s.id); setCatDraft({ name: s.name, local: s.name_local ?? '', display }) }}>
-                <Settings2 size={18} />
-              </button>
-            </div>
-            {open && catDraft && (
-              <div className="rise-panel flex flex-col gap-2.5 rounded-xl bg-[var(--card)] p-2.5">
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="flex flex-col gap-1 text-sm font-semibold">Name
-                    <input className="field" maxLength={40} value={catDraft.name} onChange={(e) => setCatDraft({ ...catDraft, name: e.target.value })} />
-                  </label>
-                  <label className="flex flex-col gap-1 text-sm font-semibold">In your language
-                    <input className="field" maxLength={40} placeholder="optional" value={catDraft.local} onChange={(e) => setCatDraft({ ...catDraft, local: e.target.value })} />
-                  </label>
-                </div>
-                <CategorySettings value={catDraft.display} hasSizes={list.some((d) => (d.prices?.length ?? 0) > 1)} onChange={(display) => setCatDraft({ ...catDraft, display })} />
-                <div className="flex gap-2">
-                  <button type="button" className="secondary !min-h-10 text-sm" onClick={() => removeCategory(s)}>Remove category</button>
-                  <button type="button" className="primary !min-h-10 flex-1 text-sm" disabled={!catDraft.name.trim()} onClick={() => saveCategory(s.id, catDraft.name, catDraft.local, catDraft.display)}>Save</button>
-                </div>
-              </div>
-            )}
-            {list.map((d, k) => row(d, list, k, true))}
-            {addForm(s.id, 'Add a dish here')}
+        {display.effect === 'photos' && (
+          <div className="os-row">
+            <PhotoButton path={photo} folder={restaurantId} supabase={supabase} demo={demo} label="Photo for its card" aspect={4 / 3} compact onChange={(p) => { setPhoto(p); return true }} />
           </div>
-        )
-      })}
+        )}
+        <OsCheck label="Has a name in another language" sub="Diners can switch between the two names" checked={hasLocal} onChange={setHasLocal} />
+        {hasLocal && <div className="pb-3"><input className="field" aria-label="Name in the other language" maxLength={120} placeholder="e.g. 唐揚げ" value={local} onChange={(e) => setLocal(e.target.value)} /></div>}
+        {showPairs ? (
+          <div className="py-3"><OsField label="Pairs with"><input className="field" maxLength={80} placeholder="e.g. our house red" value={pairs} onChange={(e) => setPairs(e.target.value)} /></OsField></div>
+        ) : (
+          <button type="button" className="os-link" onClick={() => setShowPairs(true)}><Plus size={17} />Add “pairs with”</button>
+        )}
+      </OsGroup>
 
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); saveCategory(null, newCat, '', { effect: 'list', sizes: [], show_prices: true, note: '', label: '' }) }}>
-        <input className="field !min-h-10 min-w-0 flex-1 text-sm" aria-label="New category" placeholder="New category" maxLength={40} value={newCat} onChange={(e) => setNewCat(e.target.value)} />
-        <button className="secondary !min-h-10 shrink-0 text-sm" disabled={!newCat.trim()}><Plus size={15} className="mr-1 inline" />Category</button>
-      </form>
+      <OsGroup label="Where it shows" note={menus.length ? 'Days, hours and seasons belong to each menu (Menus & times).' : undefined}>
+        {menus.length > 0 ? <OsRow title="Menus" sub={menusText} onClick={() => setSheet('menus')} /> : <OsRow title="Menus" sub="Your main menu" right={null} />}
+        {old97 && <OsRow title="Older setting" sub={old97} right={<button type="button" className="text-sm font-semibold text-primary" onClick={clearOld}>Clear</button>} />}
+      </OsGroup>
 
-      {(loose.length > 0 || !ordered.length) && (
-        <div className="flex flex-col gap-1">
-          {ordered.length > 0 && <p className="text-sm font-bold">Not in a category yet <span className="font-normal text-muted-foreground">(shown by course)</span></p>}
-          {loose.map((d, k) => row(d, loose, k, false))}
-          {addForm(null, 'Add a dish')}
-        </div>
+      <OsGroup>
+        <OsToggleRow title="Sold out today" sub="Comes back by itself tomorrow" on={sold} onChange={onSoldOut} />
+        <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove dish" danger onClick={remove} right={null} />
+      </OsGroup>
+
+      {sheet === 'category' && (
+        <Sheet label="Category" onClose={() => setSheet(null)}>
+          <h3 className="mb-2 text-lg font-bold">Category</h3>
+          <div className="os-list">
+            {[{ id: null as string | null, name: 'None', sub: 'Shown under its course' }, ...sections.map((s) => ({ id: s.id as string | null, name: s.name, sub: effectLabel(normalizeDisplay(s.display).effect) }))].map((s) => (
+              <OsCheck key={s.id ?? 'none'} round label={s.name} sub={s.sub} checked={section === s.id} onChange={() => { setSection(s.id); setSheet(null) }} />
+            ))}
+          </div>
+        </Sheet>
       )}
-    </section>
+      {sheet === 'label' && (
+        <Sheet label="Label" onClose={() => setSheet(null)}>
+          <h3 className="mb-2 text-lg font-bold">Label</h3>
+          <div className="os-list">
+            {[null, ...BADGES].map((b) => (
+              <OsCheck key={b ?? 'none'} round label={b ?? 'None'} checked={label === b} onChange={() => { setLabel(b); setSheet(null) }} />
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'menus' && (
+        <Sheet label="Menus" onClose={() => setSheet(null)}>
+          <h3 className="mb-2 text-lg font-bold">Which menus</h3>
+          <div className="os-list">
+            <OsCheck round label="Same as its category" sub={catMenu ? menuNameOf(catMenu) : 'Main menu'} checked={!menuIds} onChange={() => setMenuIds(null)} />
+            {[{ id: MAIN_MENU_ID, name: 'Main menu', when: 'Always' }, ...menus.map((m) => ({ id: m.id, name: m.name, when: menuWhen(menuDef(m)) }))].map((m) => (
+              <OsCheck key={m.id} label={m.name} sub={m.when} checked={!!menuIds?.includes(m.id)}
+                onChange={(v) => {
+                  const base = menuIds ?? [catMenu ?? MAIN_MENU_ID]
+                  const next = v ? [...new Set([...base, m.id])] : base.filter((x) => x !== m.id)
+                  setMenuIds(next.length ? next : null)
+                }} />
+            ))}
+          </div>
+          <button type="button" className="primary mt-3 w-full" onClick={() => setSheet(null)}>Done</button>
+        </Sheet>
+      )}
+    </div>
+  )
+}
+
+// ---------- one category ----------
+function EffectThumb({ id }: { id: EffectId }) {
+  const g = 'var(--os-thumb-line, #C5CDC4)', p = 'var(--primary)'
+  const bar = (x: number, y: number, w: number, c = g) => <rect x={x} y={y} width={w} height={3} rx={1.5} fill={c} />
+  const shapes: Record<EffectId, React.ReactNode> = {
+    list: <>{bar(6, 9, 22)}{bar(40, 9, 10, p)}{bar(6, 19, 26)}{bar(40, 19, 10, p)}{bar(6, 29, 18)}{bar(40, 29, 10, p)}</>,
+    sizes: <>{bar(30, 6, 8)}{bar(42, 6, 8)}{bar(6, 16, 20)}{bar(30, 16, 8, p)}{bar(42, 16, 8, p)}{bar(6, 27, 16)}{bar(30, 27, 8, p)}{bar(42, 27, 8, p)}</>,
+    swatches: <><circle cx={14} cy={16} r={7} fill="#E8B4C8" /><circle cx={28} cy={16} r={7} fill="#9BC9A0" /><circle cx={42} cy={16} r={7} fill="#E9A23B" />{bar(8, 28, 12)}{bar(22, 28, 12)}{bar(36, 28, 12)}</>,
+    chips: <>{[[5, 8, 20], [28, 8, 23], [5, 22, 25], [33, 22, 16]].map(([x, y, w], i) => <rect key={i} x={x} y={y} width={w} height={9} rx={4.5} fill="none" stroke={p} strokeWidth={1.4} />)}</>,
+    ladder: <>{[5, 22, 39].map((x, i) => <rect key={i} x={x} y={12} width={12} height={14} rx={3} fill={i === 2 ? p : 'none'} stroke={p} strokeWidth={1.2} />)}</>,
+    addons: <>{bar(6, 8, 26)}<rect x={6} y={20} width={18} height={8} rx={4} fill="none" stroke={p} strokeWidth={1.2} /><rect x={27} y={20} width={22} height={8} rx={4} fill="none" stroke={p} strokeWidth={1.2} /></>,
+    numbered: <>{[9, 19, 29].map((y, i) => <g key={i}><circle cx={9} cy={y + 1} r={3} fill={p} />{bar(16, y, 24)}</g>)}</>,
+    featured: <><rect x={6} y={5} width={44} height={14} rx={3} fill="none" stroke={p} strokeWidth={1.3} />{bar(6, 24, 30)}{bar(6, 31, 24)}</>,
+    compact: <>{bar(6, 9, 16)}{bar(32, 9, 16)}{bar(6, 19, 14)}{bar(32, 19, 18)}{bar(6, 29, 18)}{bar(32, 29, 12)}</>,
+    build: <>{[8, 20, 32].map((y, i) => <g key={i}><rect x={6} y={y - 3} width={7} height={7} rx={2} fill="none" stroke={p} strokeWidth={1.2} />{bar(17, y - 1, 26)}</g>)}</>,
+    courses: <>{bar(16, 7, 24)}{bar(12, 15, 32)}{bar(16, 23, 24)}{bar(22, 31, 12, p)}</>,
+    combo: <><rect x={6} y={6} width={44} height={26} rx={4} fill="none" stroke={g} strokeWidth={1.2} />{bar(11, 12, 20)}{bar(11, 19, 16)}<rect x={36} y={20} width={10} height={7} rx={2} fill={p} /></>,
+    photos: <><rect x={5} y={6} width={21} height={18} rx={3} fill="#D9C4A8" /><rect x={30} y={6} width={21} height={18} rx={3} fill="#B9CFB2" />{bar(5, 28, 15)}{bar(30, 28, 15)}</>,
+  }
+  return (
+    <svg aria-hidden="true" width={56} height={38} viewBox="0 0 56 38" className="shrink-0 rounded-lg" style={{ background: 'var(--os-fill)' }}>{shapes[id]}</svg>
+  )
+}
+
+function CategoryEditor({
+  section,
+  count,
+  menus,
+  restaurantId,
+  supabase,
+  demo,
+  onClose,
+  onSaved,
+  onRemoved,
+}: {
+  section: MenuSection | null
+  count: number
+  menus: OwnerMenuRow[]
+  restaurantId: string
+  supabase: any
+  demo: boolean
+  onClose: () => void
+  onSaved: (section: MenuSection, message: string) => Promise<void>
+  onRemoved: () => Promise<void>
+}) {
+  const start = normalizeDisplay(section?.display)
+  const [name, setName] = useState(section?.name ?? '')
+  const [hasLocal, setHasLocal] = useState(!!section?.name_local)
+  const [local, setLocal] = useState(section?.name_local ?? '')
+  const [menuId, setMenuId] = useState<string | null>(section?.menu_id ?? null)
+  const [d, setD] = useState<SectionDisplay>(start)
+  const [allWays, setAllWays] = useState(!MAIN_FEW.includes(start.effect))
+  const [newSize, setNewSize] = useState('')
+  const [showNote, setShowNote] = useState(!!start.note)
+  const [sheet, setSheet] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const ways = allWays ? EFFECTS.map((e) => e[0]) : MAIN_FEW
+  const menuLabel = menuId ? menus.find((m) => m.id === menuId)?.name ?? 'Main menu' : 'Main menu'
+
+  async function save() {
+    if (!name.trim()) return
+    setBusy(true)
+    try {
+      let id = section?.id ?? `demo-cat-${Date.now()}`
+      if (!demo) {
+        const { data, error } = await supabase.rpc('owner_menu_section_save', {
+          target: restaurantId, section: section?.id ?? null, sec_name: name.trim(), sec_local: hasLocal ? local.trim() || null : null, sec_menu: menuId, disp: d,
+        })
+        if (error) throw new Error(notOnYet(error.message ?? ''))
+        id = data
+      }
+      await onSaved({ id, restaurant_id: restaurantId, name: name.trim(), name_local: hasLocal ? local.trim() || null : null, menu_name: null, menu_id: menuId, position: section?.position ?? 0, display: d }, section ? 'Category saved' : `Added ${name.trim()}`)
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not save that')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function remove() {
+    if (!section) return onClose()
+    try {
+      if (!demo) {
+        const { error } = await supabase.rpc('owner_menu_section_remove', { section: section.id })
+        if (error) throw new Error(notOnYet(error.message ?? ''))
+      }
+      await onRemoved()
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not remove that')
+    }
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <OsPageHead back="Cancel" onBack={onClose} title={section ? section.name : 'New category'} action={<button type="button" className="os-pill-btn" disabled={!name.trim() || busy} onClick={save}>Save</button>} />
+      <div className="flex flex-col gap-3">
+        <OsField label="Category name"><input className="field" maxLength={40} autoFocus={!section} placeholder="e.g. Starters, Pizza, Flavours of the day" value={name} onChange={(e) => setName(e.target.value)} /></OsField>
+        {menus.length > 0 && (
+          <button type="button" className="os-select" onClick={() => setSheet(true)}>
+            <span className="os-text"><span className="os-field-label">On which menu</span><span className="os-title">{menuLabel}</span></span>
+            <OsValue>{''}</OsValue>
+          </button>
+        )}
+      </div>
+      <OsGroup label="Show it as">
+        <div className="os-list" role="radiogroup" aria-label="Show it as">
+          {ways.map((id) => {
+            const e = EFFECTS.find((x) => x[0] === id)!
+            return (
+              <label key={id} className={`os-check ${d.effect === id ? 'on' : ''}`}>
+                <input type="radio" name="show-as" checked={d.effect === id} onChange={() => { haptic('tap'); setD({ ...d, effect: id }) }} />
+                <EffectThumb id={id} />
+                <span className="os-text"><span className="os-title">{e[1]}</span><span className="os-sub">{e[2]}</span></span>
+                <span className="os-box os-round" aria-hidden="true">{d.effect === id && <span className="size-2.5 rounded-full bg-white" />}</span>
+              </label>
+            )
+          })}
+        </div>
+        {!allWays && <button type="button" className="os-link" onClick={() => setAllWays(true)}>{EFFECTS.length - MAIN_FEW.length} more ways<ChevronDown size={17} /></button>}
+      </OsGroup>
+      {(USES_SIZES.includes(d.effect) || d.sizes.length > 0) && (
+        <OsGroup label={d.effect === 'ladder' ? 'Steps' : 'Sizes'} note={`Each dish gets one price per ${d.effect === 'ladder' ? 'step' : 'size'} (up to 4).`}>
+          <div className="flex flex-wrap gap-2 py-2">
+            {d.sizes.map((s) => (
+              <span key={s} className="inline-flex h-9 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--primary)_10%,var(--card))] pl-3 pr-1 text-sm font-semibold text-primary">
+                {s}
+                <button type="button" aria-label={`Remove ${s}`} className="flex p-1" onClick={() => setD({ ...d, sizes: d.sizes.filter((x) => x !== s) })}><X size={14} /></button>
+              </span>
+            ))}
+            {d.sizes.length < 4 && (
+              <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); const v = newSize.trim().slice(0, 16); if (v && !d.sizes.includes(v)) setD({ ...d, sizes: [...d.sizes, v] }); setNewSize('') }}>
+                <input className="field !h-9 !min-h-9 !w-28 !rounded-full !px-3 text-sm" aria-label="Add a size" placeholder={d.effect === 'ladder' ? 'e.g. 2 scoops' : 'e.g. Large'} value={newSize} onChange={(e) => setNewSize(e.target.value)} />
+                <button className="os-link !min-h-9" disabled={!newSize.trim()}><Plus size={16} />Add</button>
+              </form>
+            )}
+          </div>
+        </OsGroup>
+      )}
+      <OsGroup label="More">
+        <OsCheck label="Has a name in another language" sub="e.g. Pizze under Pizza" checked={hasLocal} onChange={setHasLocal} />
+        {hasLocal && <div className="pb-3"><input className="field" aria-label="Name in the other language" maxLength={40} value={local} onChange={(e) => setLocal(e.target.value)} /></div>}
+        {showNote ? (
+          <div className="py-3"><OsField label="Note under the name"><input className="field" maxLength={120} placeholder="e.g. All pizzas 12-hour dough" value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} /></OsField></div>
+        ) : (
+          <OsRow title="Note under the name" sub="e.g. “Changes every day”" right={<OsValue>Add</OsValue>} onClick={() => setShowNote(true)} />
+        )}
+        {(d.effect === 'swatches' || d.effect === 'photos' || d.effect === 'chips') && <OsToggleRow title="Show prices" on={d.show_prices} onChange={(v) => setD({ ...d, show_prices: v })} />}
+        {d.effect === 'featured' && <div className="py-3"><OsField label="Label on the highlight card"><input className="field" maxLength={40} placeholder="Chef’s pick" value={d.label} onChange={(e) => setD({ ...d, label: e.target.value })} /></OsField></div>}
+      </OsGroup>
+      {section && (
+        <OsGroup note={count ? `Its ${count} dish${count === 1 ? '' : 'es'} stay on your menu, under “Not in a category”.` : undefined}>
+          <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove category" danger onClick={remove} right={null} />
+        </OsGroup>
+      )}
+      {sheet && (
+        <Sheet label="Which menu" onClose={() => setSheet(false)}>
+          <h3 className="mb-2 text-lg font-bold">On which menu</h3>
+          <div className="os-list">
+            {[{ id: null as string | null, name: 'Main menu', when: 'Always' }, ...menus.map((m) => ({ id: m.id as string | null, name: m.name, when: menuWhen(menuDef(m)) }))].map((m) => (
+              <OsCheck key={m.id ?? 'main'} round label={m.name} sub={m.when} checked={menuId === m.id} onChange={() => { setMenuId(m.id); setSheet(false) }} />
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </div>
+  )
+}
+
+// ---------- Menus & times ----------
+const DAYS: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']]
+const SEASONS: ['always' | 'yearly' | 'once', string][] = [['always', 'All year'], ['yearly', 'Every year'], ['once', 'Just once']]
+type MenuDraft = { id: string | null; name: string; days: number[]; hours: boolean; start: string; end: string; season: 'always' | 'yearly' | 'once'; from: string; to: string }
+
+export function OwnerMenus({
+  restaurantId,
+  menus,
+  supabase,
+  demo,
+  onMenus,
+  onChanged,
+}: {
+  restaurantId: string
+  menus: OwnerMenuRow[]
+  supabase: any
+  demo: boolean
+  onMenus: (menus: OwnerMenuRow[]) => void
+  onChanged: () => Promise<void>
+}) {
+  const [draft, setDraft] = useState<MenuDraft | null>(null)
+  const [busy, setBusy] = useState(false)
+  const today = torontoToday()
+  const year = today.slice(0, 4)
+  const edit = (m: OwnerMenuRow | null) =>
+    setDraft(m ? {
+      id: m.id, name: m.name, days: m.days ?? [0, 1, 2, 3, 4, 5, 6], hours: !!m.start_time, start: m.start_time?.slice(0, 5) ?? '11:00', end: m.end_time?.slice(0, 5) ?? '15:00',
+      season: m.season, from: m.from_date ?? '', to: m.to_date ?? '',
+    } : { id: null, name: '', days: [0, 1, 2, 3, 4, 5, 6], hours: false, start: '11:00', end: '15:00', season: 'always', from: `${year}-06-01`, to: `${year}-09-15` })
+
+  async function save(d: MenuDraft) {
+    if (!d.name.trim()) return toast.error('Give the menu a name')
+    if (!d.days.length) return toast.error('Pick at least one day')
+    if (d.season !== 'always' && (!d.from || !d.to)) return toast.error('Pick when the season starts and ends')
+    if (d.season === 'once' && d.from > d.to) return toast.error('The season ends before it starts')
+    const days = d.days.length === 7 ? null : [...d.days].sort()
+    setBusy(true)
+    try {
+      const row: OwnerMenuRow = {
+        id: d.id ?? `demo-menu-${Date.now()}`, restaurant_id: restaurantId, name: d.name.trim(), position: d.id ? menus.find((m) => m.id === d.id)?.position ?? 0 : menus.length + 1,
+        days, start_time: d.hours ? d.start : null, end_time: d.hours ? d.end : null, season: d.season,
+        from_date: d.season === 'always' ? null : d.from, to_date: d.season === 'always' ? null : d.to,
+      }
+      if (!demo) {
+        const { data, error } = await supabase.rpc('owner_menu_save', {
+          target: restaurantId, menu: d.id, m_name: row.name, m_days: days, m_start: row.start_time, m_end: row.end_time, m_season: d.season, m_from: row.from_date, m_to: row.to_date,
+        })
+        if (error) throw new Error(notOnYet(error.message ?? '', 'Menus with their own times'))
+        row.id = data
+        await onChanged()
+        refreshPublicPages('restaurant')
+      } else onMenus(d.id ? menus.map((m) => (m.id === d.id ? row : m)) : [...menus, row])
+      haptic('success')
+      toast.success(d.id ? 'Menu saved' : `Added ${row.name}`)
+      setDraft(null)
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not save that')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function remove(id: string) {
+    try {
+      if (!demo) {
+        const { error } = await supabase.rpc('owner_menu_remove', { menu: id })
+        if (error) throw new Error(notOnYet(error.message ?? '', 'Menus with their own times'))
+        await onChanged()
+        refreshPublicPages('restaurant')
+      } else onMenus(menus.filter((m) => m.id !== id))
+      toast.success('Menu removed. Its categories are back on your main menu.')
+      setDraft(null)
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not remove that')
+    }
+  }
+  const status = (m: OwnerMenuRow) => {
+    const def = menuDef(m)
+    if (def.season === 'once' && def.to && today > def.to) return 'Ended'
+    if (def.season !== 'always' && def.from && def.to) {
+      const inNow = def.season === 'once' ? today >= def.from && today <= def.to : (() => { const md = today.slice(5), a = def.from!.slice(5), b = def.to!.slice(5); return a <= b ? md >= a && md <= b : md >= a || md <= b })()
+      if (!inNow) return `From ${new Date(`${def.season === 'once' ? def.from : year + def.from.slice(4)}T12:00:00`).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`
+    }
+    return 'In season'
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="os-note">Each menu has its own days, hours and season. Diners see the menus that are in season; a summer menu appears by itself.</p>
+      <OsGroup>
+        <OsRow title="Main menu" sub="Always · uses your opening hours" right={<span className="flex items-center gap-1.5 text-sm font-semibold text-[#1E6B3C]"><span className="size-2 rounded-full bg-[#1E6B3C]" />On</span>} />
+        {menus.map((m) => {
+          const st = status(m)
+          return <OsRow key={m.id} title={m.name} sub={menuWhen(menuDef(m))} right={<span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">{st === 'In season' ? <span className="size-2 rounded-full bg-[#1E6B3C]" /> : null}{st}</span>} onClick={() => edit(m)} />
+        })}
+      </OsGroup>
+      <button type="button" className="os-link" onClick={() => edit(null)}><Plus size={17} />New menu</button>
+      <p className="os-note">Put a category on a menu from the category’s settings, or a single dish on several menus from the dish.</p>
+
+      {draft && (
+        <Sheet label={draft.id ? `Edit ${draft.name}` : 'New menu'} onClose={() => setDraft(null)}>
+          <div className="os-shell !gap-5 !pb-4">
+            <OsPageHead title={draft.id ? draft.name || 'Menu' : 'New menu'} action={<button type="button" className="os-pill-btn" disabled={busy} onClick={() => save(draft)}>Save</button>} />
+            <OsField label="Name diners see"><input className="field" maxLength={30} autoFocus={!draft.id} placeholder="e.g. Brunch, Summer patio" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></OsField>
+            <div className="flex flex-col gap-3">
+              <span className="os-title font-semibold">Season</span>
+              <OsSegmented label="Season" options={SEASONS} value={draft.season} onChange={(season) => setDraft({ ...draft, season })} />
+              {draft.season !== 'always' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <OsField label="From"><input className="field" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></OsField>
+                  <OsField label="Until"><input className="field" type="date" min={draft.season === 'once' ? draft.from : undefined} value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></OsField>
+                </div>
+              )}
+              {draft.season === 'yearly' && <p className="os-note">Only the month and day count: it comes back every year (it can run past New Year).</p>}
+            </div>
+            <div className="flex flex-col gap-3 border-t border-[var(--os-line)] pt-4">
+              <span className="os-title font-semibold">Days</span>
+              <div className="flex justify-between gap-1" role="group" aria-label="Days">
+                {DAYS.map(([n, label]) => {
+                  const on = draft.days.includes(n)
+                  return (
+                    <button key={n} type="button" aria-pressed={on} aria-label={label}
+                      className={`flex size-10 items-center justify-center rounded-full text-sm font-bold ${on ? 'bg-primary text-primary-foreground' : 'bg-[var(--os-fill)] text-muted-foreground'}`}
+                      onClick={() => setDraft({ ...draft, days: on ? draft.days.filter((x) => x !== n) : [...draft.days, n] })}>
+                      {label.slice(0, 1)}
+                    </button>
+                  )
+                })}
+              </div>
+              <OsToggleRow title="Only some hours" sub={draft.hours ? undefined : 'Off: whenever you’re open'} on={draft.hours} onChange={(hours) => setDraft({ ...draft, hours })} />
+              {draft.hours && (
+                <div className="grid grid-cols-2 gap-3">
+                  <OsField label="From"><input className="field" type="time" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></OsField>
+                  <OsField label="Until"><input className="field" type="time" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></OsField>
+                </div>
+              )}
+            </div>
+            {draft.id && <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove menu" danger onClick={() => remove(draft.id!)} right={null} />}
+          </div>
+        </Sheet>
+      )}
+    </div>
   )
 }

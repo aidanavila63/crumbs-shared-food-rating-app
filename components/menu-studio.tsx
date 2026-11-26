@@ -6,16 +6,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Settings2 } from 'lucide-react'
 import { FRAMES } from '@/lib/menu-art'
 import {
-  BACKGROUNDS, EFFECTS, LAYOUTS, LOGO_POS, PAIRINGS, SCHEMES, STYLES, SEASON_LABEL,
-  type EffectId, type MenuDesign, type SectionDisplay, artColour, bgCss, frameById, normHex, pairingFont, resolveLook, seasonFor, styleById,
+  BACKGROUNDS, LAYOUTS, LOGO_POS, PAIRINGS, SCHEMES, STYLES,
+  type MenuDesign, artColour, bgCss, frameById, normHex, pairingFont, resolveLook, seasonFor, styleById,
 } from '@/lib/menu-design'
 import { menuFont } from '@/lib/menu-fonts'
 import { encodePreview } from '@/lib/table-menu-data'
 import { MenuView, type MenuViewData } from './menu-view'
 import { Switch } from './switch'
 
-const NIGHT_TIMES = [null, '19:00', '20:00', '21:00', '22:00', '23:00'] as const
-const nightLabel = (v: string | null) => (v ? `${Number(v.slice(0, 2)) - 12} pm` : 'Off')
 
 function Choice({ on, onClick, children, className = '', label }: { on: boolean; onClick: () => void; children: React.ReactNode; className?: string; label?: string }) {
   return (
@@ -285,36 +283,7 @@ export function MenuLookStudio({
           </label>
         </section>
 
-        {/* extras */}
-        <section className="flex flex-col gap-2.5" aria-labelledby="look-6">
-          <h4 id="look-6" className="font-bold">Extras</h4>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            <span>Today’s specials on top <span className="block text-xs text-muted-foreground">Your posts, styled to match</span></span>
-            <Switch checked={d.specials} onChange={(v) => set({ specials: v })} label="Today’s specials on top" />
-          </label>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            <span>“Loved on Crumbs” hearts <span className="block text-xs text-muted-foreground">On dishes 3 or more groups love</span></span>
-            <Switch checked={d.loved} onChange={(v) => set({ loved: v })} label="Loved on Crumbs hearts" />
-          </label>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            <span>Holiday decorations <span className="block text-xs text-muted-foreground">Christmas, Halloween, Valentine’s, Lunar New Year, Diwali{season ? ` · showing: ${SEASON_LABEL[season]}` : ''}</span></span>
-            <Switch checked={d.seasonal} onChange={(v) => set({ seasonal: v })} label="Holiday decorations" />
-          </label>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            <span>Patio lights in summer <span className="block text-xs text-muted-foreground">May 15 to September 15</span></span>
-            <Switch checked={d.patio} onChange={(v) => set({ patio: v })} label="Patio lights in summer" />
-          </label>
-          <div className="flex flex-col gap-1.5 text-sm">
-            <span>Night mode <span className="block text-xs text-muted-foreground">Darker colours from this time until 5 am, so the menu isn’t blinding in a dim room</span></span>
-            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Night mode starts">
-              {NIGHT_TIMES.map((v) => (
-                <button key={v ?? 'off'} type="button" role="radio" aria-checked={d.night === v} className={`chip chip-sm ${d.night === v ? 'chip-active' : ''}`} onClick={() => { set({ night: v }); setNightPreview(!!v) }}>
-                  {nightLabel(v)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
+        {/* Round 103: specials, hearts, night mode and holiday decorations moved to the Table menu page */}
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="primary" disabled={!dirty || saving} onClick={() => onSave(d)}>
@@ -371,58 +340,6 @@ export function MenuLookStudio({
         </ul>
       </div>
     </div>
-    </div>
-  )
-}
-
-/** The settings panel next to a category in the owner's menu editor. */
-export function CategorySettings({
-  value,
-  onChange,
-  hasSizes,
-}: {
-  value: SectionDisplay
-  onChange: (v: SectionDisplay) => void
-  /** some dishes in this category have more than one price */
-  hasSizes: boolean
-}) {
-  const v = value
-  const set = (patch: Partial<SectionDisplay>) => onChange({ ...v, ...patch })
-  const [sizesText, setSizesText] = useState(v.sizes.join(', '))
-  return (
-    <div className="@container flex flex-col gap-2.5">
-      <div className="grid grid-cols-2 gap-1.5 @md:grid-cols-3" role="radiogroup" aria-label="How this category is shown">
-        {EFFECTS.map(([id, label, note]) => (
-          <Choice key={id} on={v.effect === id} onClick={() => set({ effect: id as EffectId })} className="flex-col items-start gap-0">
-            <span>{label}</span>
-            <span className="text-[11px] font-normal leading-tight opacity-80">{note}</span>
-          </Choice>
-        ))}
-      </div>
-      {(v.effect === 'sizes' || v.effect === 'ladder' || hasSizes) && (
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          {v.effect === 'ladder' ? 'Step labels (e.g. 1, 2, 3)' : 'Size names (e.g. 10", 14", 18" or Half, Pint)'}
-          <input className="field" value={sizesText} maxLength={70} onChange={(e) => setSizesText(e.target.value)}
-            onBlur={() => set({ sizes: sizesText.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 4) })} />
-          <span className="text-xs font-normal text-muted-foreground">Separate with commas. Each dish gets one price per size.</span>
-        </label>
-      )}
-      {(v.effect === 'swatches' || v.effect === 'photos') && (
-        <label className="flex items-center justify-between gap-3 text-sm">
-          Show prices on the tiles
-          <Switch checked={v.show_prices} onChange={(on) => set({ show_prices: on })} label="Show prices on the tiles" />
-        </label>
-      )}
-      <label className="flex flex-col gap-1 text-sm font-semibold">
-        {v.effect === 'courses' ? 'Price line (e.g. Five courses · 145 per guest)' : 'Note under the name (optional)'}
-        <input className="field" value={v.note} maxLength={120} placeholder={v.effect === 'courses' ? '' : 'Changes every day'} onChange={(e) => set({ note: e.target.value })} />
-      </label>
-      {v.effect === 'featured' && (
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          Label on the highlight
-          <input className="field" value={v.label} maxLength={40} placeholder="House favourite" onChange={(e) => set({ label: e.target.value })} />
-        </label>
-      )}
     </div>
   )
 }

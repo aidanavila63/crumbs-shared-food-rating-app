@@ -9,10 +9,26 @@ import {
 
 export type MealTime = 'breakfast' | 'lunch' | 'dinner' | 'late'
 
+/** Round 103: a menu besides the main one, with its own days, hours and season. */
+export type MenuDef = {
+  id: string
+  name: string
+  /** 0 = Sunday … 6 = Saturday; null = every day */
+  days: number[] | null
+  /** 'HH:MM' (both or neither; end before start runs past midnight) */
+  start: string | null
+  end: string | null
+  season: 'always' | 'yearly' | 'once'
+  /** 'YYYY-MM-DD'; for 'yearly' only the month and day count */
+  from: string | null
+  to: string | null
+}
+
 /** The table menu's extra data on an owner-verified page (Round 99, restaurant_menu_bits). */
 export type MenuBits = {
   menu_design?: unknown
-  menu_sections?: { id: string; name: string; name_local: string | null; menu_name: string | null; display: unknown }[] | null
+  menus?: MenuDef[] | null
+  menu_sections?: { id: string; name: string; name_local: string | null; menu_name: string | null; menu_id?: string | null; display: unknown }[] | null
   menu_items?: {
     id: string
     name: string
@@ -27,6 +43,7 @@ export type MenuBits = {
     pairs_with: string | null
     photo_path: string | null
     dietary?: string[] | null
+    menu_ids?: string[] | null
   }[] | null
 }
 
@@ -61,9 +78,89 @@ export function mealAt(minutes: number): MealTime {
 }
 export const MEAL_LABEL: Record<MealTime, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', late: 'Late night' }
 
-/** The restaurant's menus: the main one ('') first, then Brunch, Drinks… A–Z. */
-export function menuNames(src: Pick<MenuSource, 'menu'>) {
-  return [...new Set(src.menu.map((d) => d.menu_name?.trim() || ''))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
+// ---------- menus (Round 103) ----------
+/** The main menu has no row of its own; a dish put on it carries this id. */
+export const MAIN_MENU_ID = '00000000-0000-0000-0000-000000000000'
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+
+/** "9:00" → "9 am", "14:30" → "2:30 pm". */
+export function clockLabel(t: string): string {
+  const h = Number(t.slice(0, 2)), m = t.slice(3, 5)
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return `${h12}${m === '00' ? '' : ':' + m} ${h < 12 ? 'am' : 'pm'}`
+}
+const dateLabel = (d: string, withYear: boolean) => `${MONTH[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}${withYear ? ', ' + d.slice(0, 4) : ''}`
+
+/** "Sat & Sun", "Mon – Fri", "Every day", "Mon, Wed, Fri". */
+export function daysLabel(days: number[] | null | undefined): string {
+  const set = [...new Set(days ?? [])].filter((d) => d >= 0 && d <= 6).sort()
+  if (!days || set.length === 0 || set.length === 7) return 'Every day'
+  const key = set.join(',')
+  if (key === '0,6') return 'Sat & Sun'
+  if (key === '1,2,3,4,5') return 'Mon – Fri'
+  if (set.length === 1) return DAY[set[0]] + 's'
+  return set.map((d) => DAY[d]).join(', ')
+}
+
+/** When a menu is on, in words: "Sat & Sun · 9 am – 2 pm", "Every year · Jun 1 – Sep 15". */
+export function menuWhen(m: Pick<MenuDef, 'days' | 'start' | 'end' | 'season' | 'from' | 'to'>): string {
+  const parts: string[] = []
+  if (m.season === 'yearly' && m.from && m.to) parts.push(`Every year · ${dateLabel(m.from, false)} – ${dateLabel(m.to, false)}`)
+  if (m.season === 'once' && m.from && m.to) parts.push(`${dateLabel(m.from, m.from.slice(0, 4) !== m.to.slice(0, 4))} – ${dateLabel(m.to, true)}`)
+  if (m.days && m.days.length && m.days.length < 7) parts.push(daysLabel(m.days))
+  if (m.start && m.end) parts.push(`${clockLabel(m.start)} – ${clockLabel(m.end)}`)
+  return parts.join(' · ') || 'Always'
+}
+
+/** Is the menu in its season on this day ('YYYY-MM-DD')? Every-year seasons can wrap past New Year. */
+export function menuInSeason(m: Pick<MenuDef, 'season' | 'from' | 'to'>, day: string): boolean {
+  if (m.season === 'once') return !!m.from && !!m.to && day >= m.from && day <= m.to
+  if (m.season === 'yearly' && m.from && m.to) {
+    const md = day.slice(5), a = m.from.slice(5), b = m.to.slice(5)
+    return a <= b ? md >= a && md <= b : md >= a || md <= b
+  }
+  return true
+}
+
+/** Is the menu being served right now (season, day of the week and hours)? weekday: 0 = Sunday. */
+export function menuOpenNow(m: MenuDef, day: string, weekday: number, minutes: number): boolean {
+  if (!menuInSeason(m, day)) return false
+  if (!m.start || !m.end) return !m.days?.length || m.days.includes(weekday)
+  const a = toMin(m.start), b = toMin(m.end)
+  if (a < b) return (!m.days?.length || m.days.includes(weekday)) && minutes >= a && minutes < b
+  // past midnight: the part after midnight belongs to the day before
+  if (minutes >= a) return !m.days?.length || m.days.includes(weekday)
+  return minutes < b && (!m.days?.length || m.days.includes((weekday + 6) % 7))
+}
+
+/** 0 = Sunday … 6 = Saturday, on the Toronto clock. */
+export function torontoWeekday(at: Date): number {
+  return DAY.indexOf(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short' }).format(at))
+}
+
+export type TableMenuTab = { key: string; name: string; def: MenuDef | null }
+
+/** The restaurant's menus: the main one (key '') first, then the owner's menus in their order.
+ * Without Round 103's menus (older data), Round 97's menu names still make menus. */
+export function tableMenus(src: Pick<MenuSource, 'menu' | 'menus' | 'menu_sections'>): TableMenuTab[] {
+  const tabs: TableMenuTab[] = [{ key: '', name: 'Menu', def: null }]
+  for (const m of src.menus ?? []) tabs.push({ key: m.id, name: m.name, def: m })
+  const known = new Set(tabs.map((t) => t.name.toLowerCase()))
+  const legacy = [...src.menu.map((d) => d.menu_name?.trim() || ''), ...(src.menu_sections ?? []).map((s) => s.menu_name?.trim() || '')]
+  for (const n of [...new Set(legacy)].filter(Boolean).sort()) {
+    if (!known.has(n.toLowerCase())) {
+      tabs.push({ key: `name:${n}`, name: n, def: null })
+      known.add(n.toLowerCase())
+    }
+  }
+  return tabs
+}
+
+/** Kept for older callers: the menus' names, main ('') first. */
+export function menuNames(src: Pick<MenuSource, 'menu' | 'menus' | 'menu_sections'>) {
+  return tableMenus(src).map((t) => (t.key === '' ? '' : t.name))
 }
 
 export type BuiltMenu = {
@@ -82,11 +179,23 @@ export function buildTableMenu(
 ): BuiltMenu {
   const extra = new Map((src.menu_items ?? []).map((m) => [m.name, m]))
   const loved = new Map((src.top_dishes ?? []).map((d) => [key(d.name), d.groups]))
-  const names = menuNames(src)
-  const which = opts.menu !== undefined && opts.menu !== null && names.includes(opts.menu) ? opts.menu : names[0] ?? ''
+  const tabs = tableMenus(src)
+  // opts.menu is a tab key (Round 103) or, from older callers, a menu name
+  const tab = tabs.find((t) => t.key === opts.menu) ?? tabs.find((t) => opts.menu && t.name.toLowerCase() === opts.menu.toLowerCase()) ?? tabs[0]
+  const which = tab.key
+  const byName = new Map(tabs.map((t) => [t.name.toLowerCase(), t.key]))
+  const sectionMenu = new Map((src.menu_sections ?? []).map((sec) => [sec.id, sec.menu_id ?? (sec.menu_name?.trim() ? byName.get(sec.menu_name.trim().toLowerCase()) ?? '' : '')]))
+  /** the menus a dish is on: the owner's pick, else its category's menu, else its Round 97 menu name, else main */
+  const menusOf = (d: Dish): string[] => {
+    const x = extra.get(d.name)
+    if (x?.menu_ids?.length) return x.menu_ids.map((m) => (m === MAIN_MENU_ID ? '' : m))
+    if (x?.section && sectionMenu.has(x.section)) return [sectionMenu.get(x.section) ?? '']
+    const n = d.menu_name?.trim()
+    return [n ? byName.get(n.toLowerCase()) ?? '' : '']
+  }
   let notNow = 0
   const dishes = src.menu.filter((d) => {
-    if ((d.menu_name?.trim() || '') !== which) return false
+    if (!menusOf(d).includes(which)) return false
     if (opts.meal && d.served?.length && !d.served.includes(opts.meal)) {
       notNow++
       return false
@@ -141,7 +250,7 @@ export function buildTableMenu(
     data: {
       name: src.name,
       local: src.name_local ?? null,
-      tag: [src.cuisine, which || null].filter(Boolean).join(' · ') || null,
+      tag: [src.cuisine, which ? tab.name : null].filter(Boolean).join(' · ') || null,
       logo: opts.logo ? { img: opts.logo } : null,
       sections,
       specials: (src.posts ?? []).map((p) => ({ title: p.title, body: p.body })),

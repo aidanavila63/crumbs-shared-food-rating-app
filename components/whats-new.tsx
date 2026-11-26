@@ -5,13 +5,12 @@ import { useState, useSyncExternalStore } from 'react'
 import { Sparkles, X } from 'lucide-react'
 
 export const WHATS_NEW = {
-  id: '2026-11-r99',
+  id: '2026-11-r103',
   lines: [
-    'Restaurant owners: 30 new table-menu styles for cuisines and kinds of place, or build your own',
-    'Full-page menu designs, 19 font pairs, 15 layouts and your logo',
-    'Menu categories with their own look: pizza sizes in columns, flavour swatches, add-ons and more',
-    'Sold out today, specials, “Loved on Crumbs”, diet filters, two languages and night mode',
-    'Print matching table tents and a paper menu',
+    'Restaurant owners: a cleaner owner area — each tool has its own page (a sidebar on a computer)',
+    'Menus with their own days, hours and seasons: brunch on weekends, a summer menu that shows up by itself',
+    'A simpler dish editor: categories sort your menu, and it only shows what that category uses',
+    'Pick which holidays decorate your table menu, and step-by-step help to add your website badge',
   ],
 }
 

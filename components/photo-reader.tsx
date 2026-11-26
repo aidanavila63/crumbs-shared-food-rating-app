@@ -43,10 +43,13 @@ export function ReadPhotoButton({
   label,
   className = 'secondary !min-h-10 !px-3 text-sm',
   onText,
+  iconOnly,
 }: {
   label: string
   className?: string
   onText: (text: string) => void
+  /** Round 103: just the camera (the label is read out instead of shown) */
+  iconOnly?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -78,10 +81,11 @@ export function ReadPhotoButton({
         type="button"
         className={className}
         disabled={progress !== null}
+        aria-label={iconOnly ? label : undefined}
         onClick={() => input.current?.click()}
       >
-        <Camera size={16} />
-        {progress === null ? label : `Reading… ${progress}%`}
+        <Camera size={iconOnly ? 18 : 16} />
+        {iconOnly ? (progress === null ? null : `${progress}%`) : progress === null ? label : `Reading… ${progress}%`}
       </button>
     </>
   )

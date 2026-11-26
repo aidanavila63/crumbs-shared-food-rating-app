@@ -221,3 +221,60 @@ test('Round 101: an unsaved look survives the preview link, and junk is ignored'
   assert.equal(decodePreview(encodePreview('just text')), null)
   assert.equal(decodePreview('a'.repeat(9000)), null)
 })
+
+test('Round 103: menus with their own days, hours and seasons', async () => {
+  const { buildTableMenu, tableMenus, menuInSeason, menuOpenNow, menuWhen, daysLabel, clockLabel, torontoWeekday } = await import('../lib/table-menu-data.ts')
+  const brunch = { id: 'm1', name: 'Brunch', days: [0, 6], start: '09:00', end: '14:00', season: 'always' as const, from: null, to: null }
+  const patio = { id: 'm2', name: 'Summer patio', days: null, start: null, end: null, season: 'yearly' as const, from: '2026-06-01', to: '2026-09-15' }
+  const winter = { id: 'm3', name: 'Winter warmers', days: null, start: null, end: null, season: 'yearly' as const, from: '2026-11-15', to: '2026-02-15' }
+  const tasting = { id: 'm4', name: 'Holiday tasting', days: null, start: null, end: null, season: 'once' as const, from: '2026-12-20', to: '2027-01-02' }
+  const late = { id: 'm5', name: 'Late night', days: [5], start: '22:00', end: '02:00', season: 'always' as const, from: null, to: null }
+  assert.equal(menuWhen(brunch), 'Sat & Sun · 9 am – 2 pm')
+  assert.equal(menuWhen(patio), 'Every year · Jun 1 – Sep 15')
+  assert.equal(menuWhen(tasting), 'Dec 20, 2026 – Jan 2, 2027')
+  assert.equal(menuWhen({ ...brunch, days: null, start: null, end: null }), 'Always')
+  assert.equal(daysLabel([1, 2, 3, 4, 5]), 'Mon – Fri')
+  assert.equal(clockLabel('14:30'), '2:30 pm')
+  assert.equal(clockLabel('00:00'), '12 am')
+  // seasons: every year (also across New Year) and once
+  assert.ok(menuInSeason(patio, '2031-07-04'))
+  assert.ok(!menuInSeason(patio, '2026-11-26'))
+  assert.ok(menuInSeason(winter, '2027-01-10') && menuInSeason(winter, '2026-12-01') && !menuInSeason(winter, '2026-03-01'))
+  assert.ok(menuInSeason(tasting, '2027-01-01') && !menuInSeason(tasting, '2027-12-25'))
+  // days and hours: Saturday 10:00 yes, Saturday 15:00 no, Monday 10:00 no
+  assert.ok(menuOpenNow(brunch, '2026-11-28', 6, 600))
+  assert.ok(!menuOpenNow(brunch, '2026-11-28', 6, 900))
+  assert.ok(!menuOpenNow(brunch, '2026-11-30', 1, 600))
+  // Friday 22:00 → Saturday 01:00 counts as Friday night; Saturday 23:00 doesn't
+  assert.ok(menuOpenNow(late, '2026-11-27', 5, 23 * 60) && menuOpenNow(late, '2026-11-28', 6, 60) && !menuOpenNow(late, '2026-11-28', 6, 23 * 60))
+  assert.equal(torontoWeekday(new Date('2026-11-28T15:00:00Z')), 6)
+
+  // a category on Brunch; lemonade on main and the patio menu; Round 97's Drinks name still works
+  const dish = (name: string, extra: Record<string, unknown> = {}) => ({ name, price: 5, course: 'main', dietary: [], description: null, ...extra })
+  const src = {
+    name: 'Diner',
+    menu: [dish('Pancakes'), dish('Burger'), dish('Lemonade'), dish('Negroni', { menu_name: 'Drinks' })],
+    menus: [brunch, patio],
+    menu_sections: [{ id: 's1', name: 'Brunch plates', name_local: null, menu_name: null, menu_id: 'm1', display: null }],
+    menu_items: [
+      { id: 'a', name: 'Pancakes', section: 's1', position: 0, prices: null, sold_out_on: null, badges: null, swatch: null, name_local: null, spice: null, pairs_with: null, photo_path: null },
+      { id: 'b', name: 'Lemonade', section: null, position: 0, prices: null, sold_out_on: null, badges: null, swatch: null, name_local: null, spice: null, pairs_with: null, photo_path: null, menu_ids: ['00000000-0000-0000-0000-000000000000', 'm2'] },
+    ],
+  }
+  assert.deepEqual(tableMenus(src).map((t) => t.name), ['Menu', 'Brunch', 'Summer patio', 'Drinks'])
+  const names = (menu: string) => buildTableMenu(src, { today: '2026-11-28', menu }).data.sections.flatMap((s) => s.items.map((i) => i.name)).sort()
+  assert.deepEqual(names(''), ['Burger', 'Lemonade'])
+  assert.deepEqual(names('m1'), ['Pancakes'])
+  assert.deepEqual(names('m2'), ['Lemonade'])
+  assert.deepEqual(names('Drinks'), ['Negroni'])
+  assert.equal(buildTableMenu(src, { today: '2026-11-28', menu: 'm1' }).data.tag, 'Brunch')
+})
+
+test('Round 103: holidays can be turned off one by one', async () => {
+  const { seasonFor, normalizeDesign, DEFAULT_DESIGN } = await import('../lib/menu-design.ts')
+  const d = normalizeDesign({ ...DEFAULT_DESIGN, skip: ['christmas', 'nonsense'] }, null)
+  assert.deepEqual(d.skip, ['christmas'])
+  assert.equal(seasonFor('2026-12-10', d), null)
+  assert.equal(seasonFor('2026-10-20', d), 'halloween')
+  assert.equal(seasonFor('2026-12-10', normalizeDesign({ ...DEFAULT_DESIGN }, null)), 'christmas')
+})

@@ -14,7 +14,7 @@ import { MenuView } from './menu-view'
 import { countTap } from '@/lib/taps'
 import { restaurantPath, type PublicRestaurant } from '@/lib/public-page'
 import { isNight, normalizeDesign, resolveLook, seasonFor, torontoMinutes } from '@/lib/menu-design'
-import { buildTableMenu, decodePreview, mealAt, MEAL_LABEL, menuNames } from '@/lib/table-menu-data'
+import { buildTableMenu, decodePreview, mealAt, MEAL_LABEL, menuInSeason, menuOpenNow, menuWhen, tableMenus, torontoWeekday } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { photoUrl } from '@/lib/photos'
 
@@ -67,10 +67,15 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
   const meal = clock && !wholeMenu ? mealAt(torontoMinutes(clock)) : null
   const night = !!clock && isNight(design.night, clock)
   const look = useMemo(() => resolveLook(design, { night }), [design, night])
-  const names = useMemo(() => menuNames(data), [data])
+  // Round 103: the owner's menus that are in season (a summer menu appears by itself); the one
+  // chosen, else the main menu
+  const tabs = useMemo(() => tableMenus(data).filter((m) => !m.def || !today || menuInSeason(m.def, today)), [data, today])
+  const tab = tabs.find((m) => m.key === menuName) ?? tabs[0]
+  const weekday = clock ? torontoWeekday(clock) : 0
+  const servedNow = !tab?.def || !clock || !today || menuOpenNow(tab.def, today, weekday, torontoMinutes(clock))
   const built = useMemo(
-    () => buildTableMenu(data, { today: today ?? '', meal, menu: menuName, logo: photoUrl(data.logo_path) }),
-    [data, today, meal, menuName],
+    () => buildTableMenu(data, { today: today ?? '', meal, menu: tab?.key ?? '', logo: photoUrl(data.logo_path) }),
+    [data, today, meal, tab?.key],
   )
   const season = today ? seasonFor(today, design) : null
   const t = look.theme
@@ -81,12 +86,15 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
       <div className="mx-auto flex max-w-[520px] flex-col">
         <nav aria-label="Menu options" className="sticky top-0 z-10 flex flex-col gap-2 px-3 py-2"
           style={{ background: `${t.bg}F2`, borderBottom: `1px solid ${t.line}`, backdropFilter: 'blur(6px)' }}>
-          {names.length > 1 && (
+          {tabs.length > 1 && (
             <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Which menu">
-              {names.map((n) => (
-                <Pill key={n || 'main'} t={bar} on={(menuName ?? names[0]) === n} onClick={() => setMenuName(n)}>{n || 'Menu'}</Pill>
+              {tabs.map((m) => (
+                <Pill key={m.key || 'main'} t={bar} on={tab?.key === m.key} onClick={() => setMenuName(m.key)}>{m.name}</Pill>
               ))}
             </div>
+          )}
+          {tab?.def && !servedNow && (
+            <p className="m-0 text-xs font-semibold" style={{ color: t.muted }}>{tab.name} is served {menuWhen(tab.def)}.</p>
           )}
           {!!preview && (
             <p className="m-0 rounded-lg px-2 py-1 text-xs font-semibold" style={{ background: t.ink, color: t.bg }}>
