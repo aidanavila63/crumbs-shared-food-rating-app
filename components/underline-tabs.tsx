@@ -9,21 +9,32 @@ export function UnderlineTabs<T extends string>({
   onChange,
   label,
   className = '',
+  seg = false,
 }: {
   tabs: { id: T; label: string; count?: number }[]
   value: T
   onChange: (id: T) => void
   label: string
   className?: string
+  /** Round 106: the owner tools' sliding switch — a pill that slides behind the picked one */
+  seg?: boolean
 }) {
   const row = useRef<HTMLDivElement>(null)
   const [bar, setBar] = useState<{ left: number; width: number } | null>(null)
   useLayoutEffect(() => {
-    const el = row.current?.querySelector<HTMLElement>('[aria-selected="true"]')
-    if (el) setBar({ left: el.offsetLeft, width: el.offsetWidth })
-  }, [value, tabs.length])
+    const measure = () => {
+      const el = row.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+      if (el) setBar({ left: el.offsetLeft, width: el.offsetWidth })
+    }
+    measure()
+    // Round 106: follow the row's width (a place panel opening beside it on a computer)
+    if (!row.current || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(row.current)
+    return () => watch.disconnect()
+  }, [value, tabs.length, seg])
   return (
-    <div ref={row} className={`utabs ${className}`} role="tablist" aria-label={label}>
+    <div ref={row} className={`${seg ? 'utabs seg-tabs' : 'utabs'} ${className}`} role="tablist" aria-label={label}>
       {tabs.map((t) => (
         <button
           key={t.id}

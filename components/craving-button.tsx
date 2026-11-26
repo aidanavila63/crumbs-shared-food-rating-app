@@ -56,7 +56,7 @@ export function CravingButton({
         </button>
       )}
       {open && (
-        <Overlay label="I'm craving" title="I’m craving…" onClose={() => setOpen(false)}>
+        <Overlay back={row ? 'Decide' : undefined} label="I'm craving" title="I’m craving…" onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-3">
             {!ready ? (
               <p className="surface-soft text-sm">

@@ -258,6 +258,7 @@ export function DecideTab({
       </div>
       {/* D4 (Round 83): Decide · Plan · For you */}
       <UnderlineTabs
+        seg
         label="Decide and plan"
         value={section}
         onChange={setSection}
@@ -364,7 +365,7 @@ export function DecideTab({
         />
       </DnCard>
       {finding && (
-        <Overlay label="Find a dish" title="Find a dish" onClose={() => setFinding(false)}>
+        <Overlay back="Decide" label="Find a dish" title="Find a dish" onClose={() => setFinding(false)}>
           <DishFinder supabase={supabase} demo={demo} />
         </Overlay>
       )}
@@ -623,7 +624,7 @@ export function DecideTab({
       </>
       )}
       {page === 'together' && decide && (
-        <Overlay label="Decide together" title="Decide together" onClose={() => setPage(null)}>
+        <Overlay back="Decide" label="Decide together" title="Decide together" onClose={() => setPage(null)}>
           <DecideTogether
             store={decide}
             places={places}
@@ -639,7 +640,7 @@ export function DecideTab({
         </Overlay>
       )}
       {page === 'discover' && (
-        <Overlay label="Discover nearby" title="Discover nearby" onClose={() => setPage(null)}>
+        <Overlay back="Decide" label="Discover nearby" title="Discover nearby" onClose={() => setPage(null)}>
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               Places to eat around you that aren’t on your list yet. Add one and it goes on Want to
@@ -685,6 +686,7 @@ export function DecideTab({
       )}
       {page === 'plans' && decide && (
         <Overlay
+          back="Decide"
           label="Plans"
           title="Plans"
           onClose={() => {
@@ -706,7 +708,7 @@ export function DecideTab({
         </Overlay>
       )}
       {page === 'crawl' && (
-        <Overlay label="Food crawls" title="Food crawls" onClose={() => setPage(null)}>
+        <Overlay back="Decide" label="Food crawls" title="Food crawls" onClose={() => setPage(null)}>
           <CrawlPlanner
             lists={lists}
             places={allPlaces}

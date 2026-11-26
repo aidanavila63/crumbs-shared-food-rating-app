@@ -1,10 +1,11 @@
 'use client'
-// Round 105: the diner side's building blocks, in the public restaurant page's look — white
-// rounded cards with a serif title, and plain rows inside them instead of grids of boxed buttons.
+// Round 105/106: the diner side's building blocks — the owner tools' settings-style groups (a
+// small grey label above a white rounded group) with plain rows instead of grids of boxed buttons.
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** A white card with a serif title (and an optional count or note beside it). */
+/** Round 106: a settings-style group, like the owner tools — a small grey label (and a count or
+ *  note beside it) above a white rounded group of rows. */
 export function DnCard({
   title,
   aside,
@@ -17,14 +18,14 @@ export function DnCard({
   className?: string
 }) {
   return (
-    <section className={`dn-card ${className}`}>
+    <section className={`dn-group ${className}`}>
       {title && (
-        <div className="dn-card-head">
-          <h3 className="dn-card-title">{title}</h3>
-          {aside && <span className="dn-card-aside">{aside}</span>}
+        <div className="dn-label">
+          <h3 className="dn-label-title">{title}</h3>
+          {aside !== undefined && <span className="dn-label-aside">{aside}</span>}
         </div>
       )}
-      {children}
+      <div className="dn-card">{children}</div>
     </section>
   )
 }

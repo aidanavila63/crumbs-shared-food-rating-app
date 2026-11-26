@@ -45,7 +45,7 @@ export function QuickDecide({
 
   const labels = ['A favourite', 'Something new', 'Wildcard']
   return (
-    <Overlay label="Decide in 60 seconds" title="Decide in 60 seconds" onClose={onClose}>
+    <Overlay back="Decide" label="Decide in 60 seconds" title="Decide in 60 seconds" onClose={onClose}>
       <div className="flex flex-col gap-4">
         {!chosen ? (
           <>

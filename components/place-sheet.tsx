@@ -1,7 +1,7 @@
 'use client'
 import { House, RefreshCw, Star, ThumbsDown, ThumbsUp, UtensilsCrossed } from 'lucide-react'
 import { track } from '@/lib/analytics'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { pendingDeletes, undoableDelete } from '@/lib/undoable'
 import type {
@@ -15,8 +15,7 @@ import type {
   Status,
 } from '@/hooks/use-crumbs-data'
 import { RatingStars } from './rating-stars'
-import { ScaleContext, ScoreDisplay, ScoreInput, useShowScore } from './score-input'
-import { DnCard, DnRow } from './diner-ui'
+import { ScoreDisplay, ScoreInput, useShowScore } from './score-input'
 import { ReactionBar } from './social'
 import {
   CATEGORIES,
@@ -993,6 +992,7 @@ export function PlaceSheet({
   const order = mustTry(dishes)
   const skip = dishes.filter((dish) => dish.verdict === 'never')
   const average = average5(place.place_ratings)
+  const showScore = useShowScore()
   // #6 value for money, compared with what a place usually costs your group a person.
   const people = Math.max(1, members.length || 2)
   const value = valueScore(place, usualCost(allPlaces.length ? allPlaces : [place], people), people)
@@ -1724,9 +1724,7 @@ export function PlaceSheet({
           data={shared}
           saved
           ourGroup={groupBody}
-          ourSummary={(open) => (
-            <GroupSummary place={place} names={names} userId={userId} onOpen={open} />
-          )}
+          ourSub={groupLine(place, names, userId, showScore)}
           claim={
             claims && !restaurant.manages && place.restaurant_id && !demo ? (
               <ClaimForm restaurantId={place.restaurant_id} name={place.name} supabase={supabase} />
@@ -1792,53 +1790,17 @@ export function PlaceSheet({
   )
 }
 
-/** Round 105: the "Your group" card at the top of a place's Overview — who rated it and what
- *  they said, one line each; tapping it opens Our group. */
-function GroupSummary({
-  place,
-  names,
-  userId,
-  onOpen,
-}: {
-  place: Place
-  names: Record<string, string>
-  userId?: string
-  onOpen: () => void
-}) {
-  const scale = useContext(ScaleContext)
-  const show = useShowScore()
+/** Round 106: the line under "Your group" on a place — who rated it and the average. */
+function groupLine(
+  place: Place,
+  names: Record<string, string>,
+  userId: string | undefined,
+  show: (avg5: number) => string,
+) {
   const ratings = place.place_ratings.filter((r) => !r.draft || r.user_id === userId)
+  if (!ratings.length) return 'No one’s rated it yet'
+  const who = ratings.map((r) => (r.user_id === userId ? 'You' : (names[r.user_id] ?? 'Someone')))
+  const list = who.length > 2 ? `${who.slice(0, 2).join(', ')} +${who.length - 2}` : who.join(' and ')
   const avg = average5(ratings)
-  return (
-    <DnCard
-      title="Your group"
-      aside={ratings.length ? `${show(avg)} average` : undefined}
-    >
-      {ratings.length ? (
-        ratings.slice(0, 4).map((r) => {
-          const who = r.user_id === userId ? 'You' : (names[r.user_id] ?? 'Someone')
-          return (
-            <DnRow
-              key={r.user_id}
-              icon={<span className="dn-initial">{who.slice(0, 1).toUpperCase()}</span>}
-              title={
-                <span className="flex flex-wrap items-center gap-x-2">
-                  {who}
-                  <ScoreDisplay rating={r} scale={scale} label={`${who}’s rating`} />
-                </span>
-              }
-              sub={r.notes || undefined}
-            />
-          )
-        })
-      ) : (
-        <DnRow title="No one’s rated it yet" sub="Log a visit to add yours" onClick={onOpen} />
-      )}
-      {ratings.length > 0 && (
-        <button type="button" className="dn-more" onClick={onOpen}>
-          Everything from your group
-        </button>
-      )}
-    </DnCard>
-  )
+  return avg ? `${list} · ${show(avg)} average` : list
 }

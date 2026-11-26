@@ -2,7 +2,7 @@
 
 ## Current state (Nov 26 — read this first)
 - **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
-- **Rounds 101–105, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL).
+- **Rounds 101–105, built, not pushed:** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL); 106 the owner tools' ideas on the diner side (no SQL).
 - **Next:** Aidan's phone and computer check of 101–105; the rest of the Round 99 phone test (look studio, print).
 
 ## Earlier state (Nov 17)
@@ -1138,3 +1138,13 @@ Aidan (Nov 25–26): after the owner tools, the diner side gets the same treatme
 - What's new card updated (`2026-11-r105`).
 **Checks:** 269 unit tests; typecheck; eslint 0 errors (53 warnings, none new); demo build + headless Chrome at 390 px (Places, the + chooser, quick log, Been, a place, Decide, Find a dish, Group, Profile) and 1280 px (sidebar, a place beside the list, switching places, Decide): no page errors, nothing scrolls sideways.
 **Not verified:** on Aidan's iPhone and computer; Map and Lists weren't restyled this round (Map already fills the screen); with real group data (long feeds, many places).
+
+## Round 106 - The owner tools' ideas on the diner side (Nov 26, Claude)
+Aidan (Nov 26): tried a flatter version with fewer cards, then "I might actually like previous version better. Try implementing it again. Use the ideas and styling u did for the other menu" — he picked all four owner-tools ideas: sections that open, a page per tool, sliding switches, settings-style groups. The flat version was dropped (never sent as a commit to main). No SQL.
+- **Settings-style groups** (`DnCard` in `components/diner-ui.tsx`): a small grey label (with its count) above a white rounded group of rows, like the owner list — Places' Want to try / Been, Decide's Pick together / Go out, the group feed's This week / Earlier, the + chooser, the quick log.
+- **Sliding switches** (`seg` on `UnderlineTabs`): Places / Lists / Home, Decide / Plan / For you and Activity / Members / Memories are the owner pages' sliding pill. The pill follows the row's width (a `ResizeObserver`), so it stays put when a place opens beside the list on a computer.
+- **Sections that open** (a place inside the app, `components/restaurant-page.tsx`): instead of tabs, one white group of rows — Your group (who rated it and the average underneath), At a glance (open first), Menu, Photos, Hours & info — each opening below itself; the parts inside drop their own boxes. "Log a visit" opens Your group and scrolls to it. The Round 105 "Your group" card is gone (`GroupSummary` → `groupLine`, in the group's own score scale). The public page (`/r/...`) keeps its tabs and cards.
+- **A page per tool:** `Overlay` takes `back` — the page slides in with "‹ Decide" at the top instead of the round ✕ at the bottom. Used for Decide together, Decide in 60 seconds, I'm craving…, Food crawls, Discover nearby, Find a dish and Plans. A place on a phone has "‹ Back" at the top too (`page` on `Sheet`); on a computer it keeps the ✕ in the panel's corner.
+- What's new card updated (`2026-11-r106`).
+**Checks:** 269 unit tests; typecheck; eslint 0 errors (53 warnings, none new); demo build + headless Chrome at 390 px (Places, a place with Menu opened, Decide, Decide together, Decide in 60 seconds, Group, the + chooser, quick log, Profile) and 1280 px (a place beside the list, Decide, Decide together): no page errors, nothing scrolls sideways.
+**Not verified:** on Aidan's phone and computer; with a long group page open inside "Your group"; the mock-up canvas still shows Round 105's look.

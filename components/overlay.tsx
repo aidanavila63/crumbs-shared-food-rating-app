@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { ChevronLeft, X } from 'lucide-react'
 import { haptic, motionAllowed } from '@/lib/motion'
 import { isTopLayer, pushLayer } from '@/lib/layers'
 
@@ -16,6 +16,7 @@ export function Overlay({
   onClose,
   variant = 'panel',
   action,
+  back,
   children,
 }: {
   label: string
@@ -23,6 +24,9 @@ export function Overlay({
   onClose: () => void
   variant?: 'menu' | 'panel' | 'story'
   action?: React.ReactNode
+  /** Round 106: open as its own page that slides in, with "‹ {back}" at the top instead of the
+   *  round ✕ at the bottom (like the owner tools' pages). */
+  back?: string
   children: React.ReactNode
 }) {
   const [closing, setClosing] = useState(false)
@@ -56,13 +60,22 @@ export function Overlay({
 
   return (
     <div
-      className={`overlay overlay-${variant} ${closing ? 'overlay-closing' : ''}`}
+      className={`overlay overlay-${variant} ${back ? 'overlay-page' : ''} ${closing ? 'overlay-closing' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label={label}
     >
       <div className="overlay-scroll">
-        {(title || action) && (
+        {back ? (
+          <header className="page-head">
+            <button type="button" className="page-back" onClick={close}>
+              <ChevronLeft size={22} aria-hidden="true" />
+              <span>{back}</span>
+            </button>
+            {title && <h2 className="page-title">{title}</h2>}
+            <span className="page-head-action">{action}</span>
+          </header>
+        ) : (title || action) && (
           <header className="overlay-header">
             {title && <h2 className="font-serif text-3xl font-bold">{title}</h2>}
             {action && <div className="overlay-action">{action}</div>}
@@ -70,9 +83,11 @@ export function Overlay({
         )}
         <div className="overlay-body">{children}</div>
       </div>
-      <button type="button" className="overlay-close" aria-label={`Close ${label}`} onClick={close}>
-        <X size={26} strokeWidth={2.5} />
-      </button>
+      {!back && (
+        <button type="button" className="overlay-close" aria-label={`Close ${label}`} onClick={close}>
+          <X size={26} strokeWidth={2.5} />
+        </button>
+      )}
     </div>
   )
 }

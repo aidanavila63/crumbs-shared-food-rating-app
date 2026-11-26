@@ -5,11 +5,12 @@ import { useState, useSyncExternalStore } from 'react'
 import { Sparkles, X } from 'lucide-react'
 
 export const WHATS_NEW = {
-  id: '2026-11-r105',
+  id: '2026-11-r106',
   lines: [
     'One + button: log a visit, add a place or a home meal',
     'Your places split into Want to try and Been, with quick All · Been · Want to try · Pinned',
-    'A place opens as a full page, with a “Your group” card at the top',
+    'A place opens as its own page: tap Your group, At a glance, Menu, Photos or Hours to open them',
+    'Sliding switches for Places / Lists / Home and the other tabs; Decide’s tools open as their own pages',
     'Decide is simpler: rows instead of a grid of buttons',
     'On a computer: a sidebar, and a place opens beside your list',
     'Restaurant owners: a cleaner owner area, menus with their own days and seasons, a calmer look designer',

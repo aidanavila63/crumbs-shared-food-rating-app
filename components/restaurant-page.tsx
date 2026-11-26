@@ -6,7 +6,22 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { BadgeCheck, CalendarCheck, Globe, MapPin, MoreHorizontal, Phone, Share2, Star } from 'lucide-react'
+import {
+  BadgeCheck,
+  BookOpen,
+  CalendarCheck,
+  Camera,
+  ChevronDown,
+  Clock,
+  Globe,
+  MapPin,
+  MoreHorizontal,
+  Phone,
+  Share2,
+  Sparkles,
+  Star,
+  Users,
+} from 'lucide-react'
 import { StatusFilter } from './status-filter'
 import { Sheet } from './sheet'
 import { openStatus, specialHoursNote } from '@/lib/place-info'
@@ -51,7 +66,7 @@ const COURSE: Record<string, string> = {
 export function RestaurantPage({
   data,
   ourGroup,
-  ourSummary,
+  ourSub,
   onSave,
   onLog,
   onReport,
@@ -61,8 +76,8 @@ export function RestaurantPage({
   data: PublicRestaurant
   /** the group's own page (rating, visits, dishes, notes), shown on the "Our group" tab */
   ourGroup?: React.ReactNode
-  /** Round 105: a short "Your group" card at the top of Overview; `open` goes to Our group */
-  ourSummary?: (open: () => void) => React.ReactNode
+  /** Round 106 (in the app): the line under "Your group" */
+  ourSub?: string
   /** "Save to try" and "Log a visit". On the public page these bring you into Crumbs. */
   onSave?: () => void
   onLog?: () => void
@@ -73,12 +88,26 @@ export function RestaurantPage({
   /** already on this group's list */
   saved?: boolean
 }) {
-  // Round 105: Our group comes right after Overview
-  const tabs = useMemo<string[]>(
-    () => (ourGroup ? ['Overview', 'Our group', 'Menu', 'Photos', 'Info'] : [...TABS]),
-    [ourGroup],
-  )
+  const tabs = useMemo<string[]>(() => [...TABS], [])
   const [tab, setTab] = useState<string>('Overview')
+  // Round 106: inside the app the page's parts are sections that open when tapped (like the
+  // owner tools) instead of tabs; the public page keeps its tabs.
+  const [opened, setOpened] = useState<Set<string>>(
+    () => new Set(['Overview']),
+  )
+  const toggle = (id: string, on?: boolean) =>
+    setOpened((now) => {
+      const next = new Set(now)
+      if (on ?? !next.has(id)) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  function openOurs() {
+    toggle('Our group', true)
+    requestAnimationFrame(() =>
+      document.getElementById('rp-Our group')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    )
+  }
   const [more, setMore] = useState(false)
   const hero = data.tips.find((t) => t.kind === 'storefront' && t.photo_path)?.photo_path
   const heroUrl = photoUrl(hero)
@@ -214,7 +243,7 @@ export function RestaurantPage({
         <button
           type="button"
           className="secondary flex-1"
-          onClick={ourGroup ? () => setTab('Our group') : onLog}
+          onClick={ourGroup ? openOurs : onLog}
         >
           Log a visit
         </button>
@@ -229,23 +258,67 @@ export function RestaurantPage({
         {tile(<MoreHorizontal className="size-5" />, 'More', { onClick: () => setMore(true) })}
       </nav>
 
-      <StatusFilter
-        items={tabs}
-        value={tab}
-        counts={null}
-        onChange={(next) => {
-          if (next === 'Menu') tap('menu')
-          setTab(next)
-        }}
-        label="Page sections"
-      />
-
-      {tab === 'Overview' && ourSummary?.(() => setTab('Our group'))}
-      {tab === 'Overview' && <Overview data={data} />}
-      {tab === 'Menu' && <MenuTab data={data} />}
-      {tab === 'Photos' && <PhotosTab data={data} />}
-      {tab === 'Info' && <InfoTab data={data} onReport={onReport} claim={claim} />}
-      {tab === 'Our group' && ourGroup}
+      {ourGroup ? (
+        <div className="rp-sections">
+          {[
+            { id: 'Our group', title: 'Your group', sub: ourSub, icon: <Users size={20} /> },
+            { id: 'Overview', title: 'At a glance', sub: 'Known for, top dishes, how groups rated it', icon: <Sparkles size={20} /> },
+            { id: 'Menu', title: 'Menu', sub: 'Dishes and prices', icon: <BookOpen size={20} /> },
+            { id: 'Photos', title: 'Photos', sub: 'From groups and the owner', icon: <Camera size={20} /> },
+            { id: 'Info', title: 'Hours & info', sub: 'Hours, address, phone', icon: <Clock size={20} /> },
+          ].map((section) => {
+            const open = opened.has(section.id)
+            return (
+              <section key={section.id} id={`rp-${section.id}`} className={open ? 'rp-section rp-open' : 'rp-section'}>
+                <button
+                  type="button"
+                  className="rp-section-head"
+                  aria-expanded={open}
+                  onClick={() => {
+                    if (!open && section.id === 'Menu') tap('menu')
+                    toggle(section.id)
+                  }}
+                >
+                  <span className="rp-section-icon" aria-hidden="true">
+                    {section.icon}
+                  </span>
+                  <span className="rp-section-text">
+                    <span className="rp-section-title">{section.title}</span>
+                    {section.sub && !open && <span className="rp-section-sub">{section.sub}</span>}
+                  </span>
+                  <ChevronDown size={18} className="rp-section-chev" aria-hidden="true" />
+                </button>
+                {open && (
+                  <div className="rp-section-body">
+                    {section.id === 'Our group' && ourGroup}
+                    {section.id === 'Overview' && <Overview data={data} />}
+                    {section.id === 'Menu' && <MenuTab data={data} />}
+                    {section.id === 'Photos' && <PhotosTab data={data} />}
+                    {section.id === 'Info' && <InfoTab data={data} onReport={onReport} claim={claim} />}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      ) : (
+        <>
+          <StatusFilter
+            items={tabs}
+            value={tab}
+            counts={null}
+            onChange={(next) => {
+              if (next === 'Menu') tap('menu')
+              setTab(next)
+            }}
+            label="Page sections"
+          />
+          {tab === 'Overview' && <Overview data={data} />}
+          {tab === 'Menu' && <MenuTab data={data} />}
+          {tab === 'Photos' && <PhotosTab data={data} />}
+          {tab === 'Info' && <InfoTab data={data} onReport={onReport} claim={claim} />}
+        </>
+      )}
 
       {more && (
         <MoreSheet

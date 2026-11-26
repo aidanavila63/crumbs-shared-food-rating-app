@@ -1232,6 +1232,7 @@ function CrumbsShell() {
             <section className="flex flex-col gap-4">
               {/* D3 (Round 83): underline tabs */}
               <UnderlineTabs
+                seg
                 label="Places, lists or home cooking"
                 value={placesView}
                 tabs={views.map((v) => ({ id: v, label: v === 'places' ? 'Places' : v === 'lists' ? 'Lists' : 'Home' }))}

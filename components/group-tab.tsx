@@ -79,6 +79,7 @@ export function GroupTab({
       )}
       {/* D5 (Round 83): Activity · Members · Memories. Leave group is in the ⋯ menu at the top. */}
       <UnderlineTabs
+        seg
         label="Group"
         value={section}
         onChange={setSection}

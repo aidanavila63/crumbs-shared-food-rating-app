@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { ChevronLeft, X } from 'lucide-react'
 import { haptic, motionAllowed } from '@/lib/motion'
 import { isTopLayer, pushLayer } from '@/lib/layers'
 
@@ -61,12 +61,21 @@ export function Sheet({
         aria-label={label}
       >
         {!page && <div className="sheet-handle" aria-hidden="true" />}
+        {/* Round 106: a page has "‹ Back" at the top on a phone, like the owner tools' pages */}
+        {page && (
+          <header className="page-head sheet-page-head">
+            <button type="button" className="page-back" onClick={close}>
+              <ChevronLeft size={22} aria-hidden="true" />
+              <span>Back</span>
+            </button>
+          </header>
+        )}
         {children}
       </section>
       {/* Always there, wherever you've scrolled to (outside the sheet so it never scrolls away). */}
       <button
         type="button"
-        className="overlay-close sheet-close"
+        className={`overlay-close sheet-close ${page ? 'sheet-page-close' : ''}`}
         aria-label={`Close ${label}`}
         onClick={close}
       >
