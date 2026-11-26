@@ -17,6 +17,7 @@ import type {
 import { RatingStars } from './rating-stars'
 import { ScoreDisplay, ScoreInput, useShowScore } from './score-input'
 import { OutOf, PfHead, PfStrip, placePhoto } from './photo-first'
+import { InspectionLine } from './inspection-line'
 import { ReactionBar } from './social'
 import {
   CATEGORIES,
@@ -1729,6 +1730,7 @@ export function PlaceSheet({
           ourSub={groupLine(place, names, userId, showScore)}
           ourTiles={(open) => <GroupTiles place={place} names={names} userId={userId} onOpen={open} />}
           heroPath={placePhoto(place)}
+          inspection={<InspectionLine place={place} demo={demo} />}
           dishPhoto={(name) =>
             place.dishes?.find((d) => d.name.trim().toLowerCase() === name.trim().toLowerCase())
               ?.photo_path

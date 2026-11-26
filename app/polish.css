@@ -920,3 +920,8 @@ button.dn-row:active { opacity: 0.7; }
 .contrib-card .badge-grid, .surface .badge-grid { padding: 0; box-shadow: none; }
 /* Wrapped, before it opens */
 .wrapped-soon { padding: 40px 22px; border-radius: 24px; color: #fff; background: radial-gradient(120% 80% at 0% 0%, #9b3f75, transparent 60%), linear-gradient(160deg, #5a1f42, #1d1622); box-shadow: 0 10px 30px rgb(60 20 45 / 25%); }
+
+/* U20 (Round 110): the latest health inspection, one quiet line on a place */
+.inspection-line { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); color: #2f7d4f; text-decoration: none; box-shadow: 0 1px 2px rgb(28 42 35 / 5%); font-size: 0.9rem; }
+.inspection-line .font-semibold { color: var(--foreground); }
+.inspection-line-warn { color: #b7791f; }

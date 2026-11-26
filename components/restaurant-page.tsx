@@ -72,6 +72,7 @@ export function RestaurantPage({
   ourTiles,
   heroPath,
   dishPhoto,
+  inspection,
   onSave,
   onLog,
   onReport,
@@ -89,6 +90,8 @@ export function RestaurantPage({
   heroPath?: string | null
   /** Round 107 (in the app): a dish's photo from your group, by name */
   dishPhoto?: (name: string) => string | null | undefined
+  /** U20 (Round 110, in the app): the latest health inspection line */
+  inspection?: React.ReactNode
   /** "Save to try" and "Log a visit". On the public page these bring you into Crumbs. */
   onSave?: () => void
   onLog?: () => void
@@ -370,6 +373,7 @@ export function RestaurantPage({
         {tile(<MoreHorizontal className="size-5" />, 'More', { onClick: () => setMore(true) })}
       </nav>
 
+      {ourGroup && inspection}
       {ourGroup && ourTiles?.(openOurs)}
       {ourGroup && data.top_dishes.length > 0 && (
         <section className="flex flex-col gap-3">
