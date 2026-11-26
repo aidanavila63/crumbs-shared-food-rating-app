@@ -1,7 +1,8 @@
 'use client'
 import { memo } from 'react'
 import { useShowScore } from './score-input'
-import { Pin } from 'lucide-react'
+import { OutOf, Photo, placePhoto } from './photo-first'
+import { ChevronRight, Pin } from 'lucide-react'
 import { average5 } from '@/lib/ratings'
 import { basedOn } from '@/lib/based-on'
 import type { Place } from '@/hooks/use-crumbs-data'
@@ -55,6 +56,8 @@ export const PlaceCard = memo(function PlaceCard({
       className="place-row text-left"
       aria-label={`Open ${place.name}`}
     >
+      {/* Round 107: a round photo (or a warm colour block) on the left */}
+      <Photo path={placePhoto(place)} seed={place.name} alt="" className="place-thumb" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate font-serif text-lg font-bold leading-tight">{place.name}</span>
@@ -94,14 +97,16 @@ export const PlaceCard = memo(function PlaceCard({
           </span>
         )}
       </span>
+      {/* Round 107: "4.5 /5" and a chevron (nothing when unrated) */}
       {average > 0 && (
         <span className="flex shrink-0 flex-col items-end">
-          <strong className="font-serif text-2xl leading-7 text-primary">{show(average)}</strong>
+          <OutOf value={show(average)} />
           {counted && (
             <span className="text-[0.7rem] text-muted-foreground">{counted.split(' · ')[0]}</span>
           )}
         </span>
       )}
+      <ChevronRight size={17} className="place-row-chev" aria-hidden="true" />
     </button>
   )
 })

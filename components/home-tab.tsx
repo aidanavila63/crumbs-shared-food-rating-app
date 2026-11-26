@@ -2,7 +2,16 @@
 // #77 Home cooking: meals you make yourselves, kept apart from restaurants.
 import { track } from '@/lib/analytics'
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpDown, ChefHat, ChevronDown, Dices, Plus, ShoppingCart, Utensils } from 'lucide-react'
+import {
+  ArrowUpDown,
+  ChefHat,
+  ChevronDown,
+  ChevronRight,
+  Dices,
+  Plus,
+  ShoppingCart,
+  Utensils,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import type { Group, HomeMeal, Place, Profile } from '@/hooks/use-crumbs-data'
 import { lastCooked, mealAverage } from '@/lib/meals'
@@ -11,9 +20,10 @@ import { RecipeFinder, SavedRecipes } from './public-recipes'
 import { Search } from 'lucide-react'
 import { haptic } from '@/lib/motion'
 import { undoableDelete } from '@/lib/undoable'
-import { RatingStars } from './rating-stars'
 import { timeAgo } from './social'
-import { StatusFilter } from './status-filter'
+import { UnderlineTabs } from './underline-tabs'
+import { Sheet } from './sheet'
+import { OutOf, PfHead, PfStrip, PhotoCard, Photo } from './photo-first'
 import { ShoppingList } from './recipe-extras'
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -217,34 +227,20 @@ export function HomeTab({
   return (
     <div className="flex flex-col gap-4">
       {(v4 || demo) && (
-        <div
-          className="segmented segmented-3"
-          role="tablist"
-          aria-label="Our kitchen, everyone's recipes or saved recipes"
-        >
-          <span
-            className="segmented-thumb"
-            aria-hidden="true"
-            style={{
-              transform: `translateX(${['ours', 'everyone', 'saved'].indexOf(section) * 100}%)`,
-            }}
-          />
-          {(['ours', 'everyone', 'saved'] as const).map((s) => (
-            <button
-              key={s}
-              role="tab"
-              aria-selected={section === s}
-              className={section === s ? 'segmented-active' : ''}
-              onClick={() => {
-                if (s === section) return
-                haptic('tap')
-                setSection(s)
-              }}
-            >
-              {s === 'ours' ? 'Our kitchen' : s === 'everyone' ? 'Everyone’s' : 'Saved'}
-            </button>
-          ))}
-        </div>
+        // Round 107: plain words under the Places · Lists · Home switch (not a second switch)
+        <UnderlineTabs
+          label="Our kitchen, everyone's recipes or saved recipes"
+          value={section}
+          tabs={[
+            { id: 'ours', label: 'Our kitchen' },
+            { id: 'everyone', label: 'Everyone’s' },
+            { id: 'saved', label: 'Saved' },
+          ]}
+          onChange={(s) => {
+            haptic('tap')
+            setSection(s as typeof section)
+          }}
+        />
       )}
       {section === 'saved' ? (
         <div key="saved" className="tab-pane tab-from-right flex flex-col gap-4">
@@ -272,76 +268,85 @@ export function HomeTab({
         </div>
       ) : (
         <div key="ours" className="tab-pane tab-from-left flex flex-col gap-4">
+          {/* Round 107: search with the + beside it, then Surprise me and the shopping list */}
           <div className="flex gap-2">
-            <button className="secondary flex-1" onClick={surprise}>
-              <Dices size={18} /> What should we cook?
-            </button>
-            {/* U9 (Round 88): your own shopping list */}
-            <button
-              className="secondary size-12 shrink-0 !px-0"
-              aria-label="Shopping list"
-              onClick={() => setShopping(true)}
-            >
-              <ShoppingCart size={18} />
-            </button>
-            <button
-              className="primary size-12 shrink-0"
-              aria-label="Add a meal"
-              onClick={() => setAdding(!adding)}
-            >
-              <Plus className={`transition-transform ${adding ? 'rotate-45' : ''}`} />
+            <label className="field flex flex-1 items-center gap-2">
+              <Search size={16} className="shrink-0 text-muted-foreground" />
+              <input
+                className="min-w-0 flex-1 bg-transparent outline-none"
+                aria-label="Search our meals"
+                placeholder="Search our meals and recipes"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <button className="primary size-12 shrink-0" aria-label="Add a meal" onClick={() => setAdding(true)}>
+              <Plus />
             </button>
           </div>
-          <label className="field flex items-center gap-2">
-            <Search size={16} className="shrink-0 text-muted-foreground" />
-            <input
-              className="min-w-0 flex-1 bg-transparent outline-none"
-              aria-label="Search our meals"
-              placeholder="Search our meals and recipes"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
+          <div className="flex gap-2">
+            <button className="secondary flex-1" onClick={surprise}>
+              <Dices size={18} className="text-primary" /> Surprise me
+            </button>
+            {/* U9 (Round 88): your own shopping list */}
+            <button className="secondary flex-1" onClick={() => setShopping(true)}>
+              <ShoppingCart size={18} className="text-primary" /> Shopping list
+            </button>
+          </div>
           {adding && (
-            <div className="surface rise-panel flex flex-col gap-3">
-              <input
-                autoFocus
-                className="field"
-                aria-label="Meal name"
-                placeholder="What did you make? (e.g. Sunday lasagna)"
-                maxLength={120}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                onKeyDown={(event) => event.key === 'Enter' && add()}
-              />
-              <div className="flex gap-2">
-                {(['Cooked', 'Want to cook'] as const).map((item) => (
-                  <button
-                    key={item}
-                    aria-pressed={status === item}
-                    className={`chip ${status === item ? 'chip-active' : ''}`}
-                    onClick={() => setStatus(item)}
-                  >
-                    {item === 'Cooked' ? 'We made it' : 'Want to cook'}
-                  </button>
-                ))}
-                <button className="primary ml-auto" disabled={busy || !name.trim()} onClick={add}>
-                  Add
+            <Sheet label="Add a meal" onClose={() => setAdding(false)}>
+              <div className="flex flex-col gap-4">
+                <h2 className="font-serif text-2xl">Add a meal</h2>
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-muted-foreground">
+                  What did you make?
+                  <input
+                    autoFocus
+                    className="field"
+                    placeholder="e.g. Sunday lasagna"
+                    maxLength={120}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    onKeyDown={(event) => event.key === 'Enter' && add()}
+                  />
+                </label>
+                <UnderlineTabs
+                  seg
+                  label="Made it or want to cook it"
+                  value={status}
+                  tabs={[
+                    { id: 'Cooked', label: 'We made it' },
+                    { id: 'Want to cook', label: 'Want to cook' },
+                  ]}
+                  onChange={(item) => setStatus(item as typeof status)}
+                />
+                <p className="text-sm text-muted-foreground">
+                  It opens right after, so you can add a photo, the recipe and your ratings.
+                </p>
+                <button className="primary" disabled={busy || !name.trim()} onClick={add}>
+                  {busy ? 'Adding…' : 'Add it'}
                 </button>
               </div>
-            </div>
+            </Sheet>
           )}
           {shopping && <ShoppingList supabase={supabase} demo={demo} onClose={() => setShopping(false)} />}
-          <StatusFilter
-            label="Show meals"
-            items={HOME_FILTERS}
-            value={filter}
-            counts={meals.length ? homeCounts : null}
-            onChange={(item) => {
-              if (item !== filter) haptic('select')
-              setFilter(item as typeof filter)
-            }}
-          />
+          {/* Round 107: the filters as pills (the picked one plum) */}
+          <div className="status-words" role="group" aria-label="Show meals">
+            {HOME_FILTERS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={filter === item}
+                className={filter === item ? 'status-word status-word-on' : 'status-word'}
+                onClick={() => {
+                  if (item !== filter) haptic('select')
+                  setFilter(item)
+                }}
+              >
+                {item}
+                {meals.length > 0 && item !== 'All' ? ` ${homeCounts[item]}` : ''}
+              </button>
+            ))}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="pick-pill">
               <ArrowUpDown size={15} aria-hidden="true" />
@@ -400,63 +405,97 @@ export function HomeTab({
             )}
           </div>
           {shown.length ? (
-            <div className="stagger flex flex-col gap-3">
-              {shown.map((meal) => {
-                const avg = mealAverage(meal)
-                const last = lastCooked(meal)
-                return (
-                  <button
-                    key={meal.id}
-                    type="button"
-                    className="surface flex w-full flex-col gap-2 text-left transition-transform active:scale-[.99]"
-                    aria-label={`Open ${meal.name}`}
-                    onClick={() => setOpenId(meal.id)}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate font-serif text-2xl font-bold">{meal.name}</h3>
-                        <p className="text-sm text-muted-foreground">
-                          {[meal.kind, meal.cuisine].filter(Boolean).length
-                            ? `${[meal.kind, meal.cuisine].filter(Boolean).join(' · ')} · `
-                            : ''}
-                          {meal.home_meal_cooks.length
-                            ? `Made ${meal.home_meal_cooks.length}× · last ${timeAgo(`${last}T12:00:00`)}`
-                            : 'Not made yet'}
-                          {meal.verdict === 'again'
-                            ? ' · 👍 make again'
-                            : meal.verdict === 'never'
-                              ? ' · 👎 never again'
-                              : ''}
-                        </p>
+            // Round 107: Want to cook as photo cards, the rest as rows with a round photo
+            (() => {
+              const split = filter === 'All' && !kind && sort === 'Newest' && !query.trim()
+              const want = split ? shown.filter((m) => m.status === 'Want to cook') : []
+              const rest = split ? shown.filter((m) => m.status !== 'Want to cook') : shown
+              return (
+                <>
+                  {want.length > 0 && (
+                    <section className="flex flex-col gap-3">
+                      <PfHead
+                        title="Want to cook"
+                        action={`See all ${want.length}`}
+                        onAction={() => setFilter('Want to cook')}
+                      />
+                      <PfStrip>
+                        {want.map((meal) => (
+                          <PhotoCard
+                            key={meal.id}
+                            title={meal.name}
+                            sub={[meal.kind, meal.cuisine].filter(Boolean).join(' · ') || undefined}
+                            path={meal.photo_path}
+                            seed={meal.name}
+                            onClick={() => setOpenId(meal.id)}
+                          />
+                        ))}
+                      </PfStrip>
+                    </section>
+                  )}
+                  {rest.length > 0 && (
+                    <section className="flex flex-col gap-2">
+                      {split && <PfHead title="Cooked" />}
+                      <div className="pf-group">
+                        {rest.map((meal) => {
+                          const avg = mealAverage(meal)
+                          const last = lastCooked(meal)
+                          const made = meal.home_meal_cooks.length
+                          const extra = [
+                            meal.verdict === 'again'
+                              ? '👍 Make again'
+                              : meal.verdict === 'never'
+                                ? '👎 Never again'
+                                : null,
+                            meal.recipe_public
+                              ? `Shared${
+                                  crumbsScores[meal.id]
+                                    ? ` · ${crumbsScores[meal.id].avg.toFixed(1)}★ from ${crumbsScores[meal.id].n} on Crumbs`
+                                    : demo
+                                      ? ' · 4.3★ from 3 on Crumbs'
+                                      : ''
+                                }`
+                              : null,
+                            !split && meal.status === 'Want to cook' ? 'Want to cook' : null,
+                          ].filter(Boolean)
+                          return (
+                            <button
+                              key={meal.id}
+                              type="button"
+                              className="place-row text-left"
+                              aria-label={`Open ${meal.name}`}
+                              onClick={() => setOpenId(meal.id)}
+                            >
+                              <Photo path={meal.photo_path} seed={meal.name} alt="" className="place-thumb" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-serif text-lg leading-tight">{meal.name}</span>
+                                <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+                                  {[
+                                    [meal.kind, meal.cuisine].filter(Boolean).join(' · ') || null,
+                                    made
+                                      ? `made ${made === 1 ? 'once' : `${made}×`} · last ${timeAgo(`${last}T12:00:00`)}`
+                                      : 'not made yet',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </span>
+                                {extra.length > 0 && (
+                                  <span className="mt-0.5 block truncate text-xs font-semibold text-primary">
+                                    {extra.join(' · ')}
+                                  </span>
+                                )}
+                              </span>
+                              {avg > 0 && <OutOf value={avg.toFixed(1)} />}
+                              <ChevronRight size={17} className="place-row-chev" aria-hidden="true" />
+                            </button>
+                          )
+                        })}
                       </div>
-                      <strong className="font-serif text-3xl leading-8 text-primary">
-                        {avg ? avg.toFixed(1) : '—'}
-                      </strong>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`chip chip-sm ${meal.status === 'Cooked' ? 'chip-active' : ''}`}
-                        >
-                          {meal.status}
-                        </span>
-                        {meal.recipe_public && (
-                          <span className="text-xs text-muted-foreground">
-                            🌍 Shared
-                            {crumbsScores[meal.id]
-                              ? ` · ${crumbsScores[meal.id].avg.toFixed(1)}★ from ${crumbsScores[meal.id].n} on Crumbs`
-                              : demo
-                                ? ' · 4.3★ from 3 on Crumbs'
-                                : ' · no ratings yet'}
-                          </span>
-                        )}
-                      </span>
-                      <RatingStars value={Math.round(avg)} />
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+                    </section>
+                  )}
+                </>
+              )
+            })()
           ) : (
             <div className="surface flex flex-col items-center gap-2 text-center">
               <ChefHat size={36} className="text-primary" />

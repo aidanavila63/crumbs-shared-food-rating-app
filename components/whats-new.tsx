@@ -5,15 +5,14 @@ import { useState, useSyncExternalStore } from 'react'
 import { Sparkles, X } from 'lucide-react'
 
 export const WHATS_NEW = {
-  id: '2026-11-r106',
+  id: '2026-11-r107',
   lines: [
-    'One + button: log a visit, add a place or a home meal',
-    'Your places split into Want to try and Been, with quick All · Been · Want to try · Pinned',
-    'A place opens as its own page: tap Your group, At a glance, Menu, Photos or Hours to open them',
-    'Sliding switches for Places / Lists / Home and the other tabs; Decide’s tools open as their own pages',
-    'Decide is simpler: rows instead of a grid of buttons',
-    'On a computer: a sidebar, and a place opens beside your list',
-    'Restaurant owners: a cleaner owner area, menus with their own days and seasons, a calmer look designer',
+    'A fresh look: a warm off-white page, big titles, and a tab bar that floats',
+    'Want to try is a row of photo cards; places you’ve been show “4.5 /5” with a round photo',
+    'A place opens on a big photo with its name over it, round buttons (Menu where Share was — Share is under More) and your group’s scores as tiles',
+    'Lists show a few photos from the places in them',
+    'Home cooking: search with a + to add a meal, Surprise me and Shopping list, Want to cook as photo cards',
+    'One + button to log a visit, add a place or a home meal; Decide’s tools open as their own pages',
   ],
 }
 

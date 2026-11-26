@@ -53,6 +53,7 @@ import { WhatsNew } from './whats-new'
 import { FilterSheet, StatusRow } from './places-filter'
 import { Sheet } from './sheet'
 import { DnCard, DnRow } from './diner-ui'
+import { PfHead, PfStrip, PhotoCard, placePhoto } from './photo-first'
 import { openAtLabel, openAtMatches, type OpenAt } from '@/lib/open-at'
 import { ATTRS, FILTER_ATTRS, hasAllFacts } from '@/lib/good-to-know'
 import { ProfileButton, ProfileHub, type HubPage } from './profile-hub'
@@ -1230,6 +1231,10 @@ function CrumbsShell() {
         <div key={tab} className={`tab-pane tab-from-${direction}`}>
           {tab === 'Places' && (
             <section className="flex flex-col gap-4">
+              {/* Round 107: a big serif title for where you are */}
+              <h1 className="app-title">
+                {placesView === 'lists' ? 'Lists' : placesView === 'home' ? 'Home' : 'Places'}
+              </h1>
               {/* D3 (Round 83): underline tabs */}
               <UnderlineTabs
                 seg
@@ -1473,29 +1478,52 @@ function CrumbsShell() {
                   ) : filtered.length ? (
                     <>
                       {placeSections(shownPlaces, filtered, filter === 'All' && sort === 'Newest' && !deferredQuery.trim()).map(
-                        (part) => (
-                          <DnCard
-                            key={part.key}
-                            title={part.title}
-                            aside={part.title ? part.count : undefined}
-                            className="place-section"
-                          >
-                            <div className="place-list place-rows">
-                              {part.places.map((place) => (
-                                <PlaceCard
-                                  key={place.id}
-                                  place={place}
-                                  names={names}
-                                  members={data.members}
-                                  home={home}
-                                  hidden={!!hiddenIds?.has(place.id)}
-                                  onSelect={setSelected}
-                                  quiet={!!part.title}
-                                />
-                              ))}
-                            </div>
-                          </DnCard>
-                        ),
+                        (part) =>
+                          part.key === 'want' ? (
+                            // Round 107: Want to try as photo cards you swipe sideways
+                            <section key="want" className="flex flex-col gap-3">
+                              <PfHead
+                                title="Want to try"
+                                action={`See all ${part.count}`}
+                                onAction={() => setFilter('Want to try')}
+                              />
+                              <PfStrip>
+                                {part.places.slice(0, 24).map((place) => (
+                                  <PhotoCard
+                                    key={place.id}
+                                    title={place.name}
+                                    sub={[place.cuisine, place.price_level ? '$'.repeat(place.price_level) : null]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                    path={placePhoto(place)}
+                                    seed={place.name}
+                                    saved={place.pinned}
+                                    onClick={() => setSelected(place)}
+                                  />
+                                ))}
+                              </PfStrip>
+                            </section>
+                          ) : (
+                            <section key={part.key} className="flex flex-col gap-2">
+                              {part.title && <PfHead title={part.title} />}
+                              <div className="pf-group place-section">
+                                <div className="place-list place-rows">
+                                  {part.places.map((place) => (
+                                    <PlaceCard
+                                      key={place.id}
+                                      place={place}
+                                      names={names}
+                                      members={data.members}
+                                      home={home}
+                                      hidden={!!hiddenIds?.has(place.id)}
+                                      onSelect={setSelected}
+                                      quiet={!!part.title}
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+                            </section>
+                          ),
                       )}
                       {morePlaces > 0 && (
                         <div ref={moreSentinel}>
@@ -1915,7 +1943,7 @@ function placeSections(shown: Place[], all: Place[], split: boolean) {
   if (!split) return [{ key: 'all', title: '', count: all.length, places: shown }]
   const want = (p: Place) => p.status === 'Want to try'
   const parts = [
-    { key: 'want', title: 'Want to try', count: all.filter(want).length, places: shown.filter(want) },
+    { key: 'want', title: 'Want to try', count: all.filter(want).length, places: all.filter(want) },
     { key: 'been', title: 'Been', count: all.filter((p) => !want(p)).length, places: shown.filter((p) => !want(p)) },
   ]
   return parts.filter((part) => part.places.length > 0)

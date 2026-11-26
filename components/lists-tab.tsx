@@ -2,6 +2,7 @@
 import { NearbyOffList, centreOf } from './nearby-off-list'
 import { listEmoji } from '@/lib/group-look'
 import { useShowScore } from './score-input'
+import { Photo, placePhoto } from './photo-first'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { undoableDelete } from '@/lib/undoable'
@@ -51,6 +52,7 @@ export function ListsTab({
   const [listQuery, setListQuery] = useState('')
   const [onlyInList, setOnlyInList] = useState(false)
   const [order, setOrder] = useState<'Newest' | 'A–Z' | 'Biggest'>('Newest')
+  const placesById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places])
   const ordered = useMemo(() => {
     if (order === 'A–Z') return [...lists].sort((a, b) => a.name.localeCompare(b.name))
     if (order === 'Biggest')
@@ -132,9 +134,9 @@ export function ListsTab({
   }
   return (
     <section className="flex flex-col gap-4">
-      <div className="surface">
-        <h2 className="font-serif text-2xl font-bold">Your lists</h2>
-        <div className="mt-4 flex gap-2">
+      {/* Round 107: the big "Lists" title above says it; this is just the new-list row */}
+      <div className="pf-group py-3">
+        <div className="flex gap-2">
           <input
             aria-label="New list name"
             onKeyDown={(event) => event.key === 'Enter' && create()}
@@ -347,22 +349,40 @@ export function ListsTab({
           )}
         </div>
       ) : (
-        ordered.map((list) => (
-          <button
-            className="surface flex items-center justify-between text-left"
-            key={list.id}
-            onClick={() => setActiveId(list.id)}
-          >
-            <span className="text-2xl">{list.emoji}</span>
-            <span className="flex-1 px-3">
-              <strong>{list.name}</strong>
-              <span className="block text-sm text-muted-foreground">
-                {list.list_places?.length ?? 0} places
-              </span>
-            </span>
-            <span>›</span>
-          </button>
-        ))
+        // Round 107: lists as photo cards in two columns, each with a few of its places' photos
+        <div className="pf-lists">
+          {ordered.map((list) => {
+            const inList = (list.list_places ?? [])
+              .map((item) => placesById.get(item.place_id))
+              .filter((place): place is Place => !!place)
+            const pics = [0, 1, 2].map((i) => inList[i])
+            return (
+              <button
+                className="pf-list"
+                key={list.id}
+                onClick={() => setActiveId(list.id)}
+                aria-label={`Open ${list.name}`}
+              >
+                <span className="pf-list-collage" aria-hidden="true">
+                  {pics.map((place, i) => (
+                    <Photo
+                      key={i}
+                      path={place ? placePhoto(place) : null}
+                      seed={place?.name ?? `${list.name}${i}`}
+                      alt=""
+                      className={i === 0 ? 'pf-list-main' : ''}
+                    />
+                  ))}
+                  {listEmoji(list.emoji) && <span className="pf-list-emoji">{listEmoji(list.emoji)}</span>}
+                </span>
+                <span className="pf-list-name">{list.name}</span>
+                <span className="pf-list-sub">
+                  {list.list_places?.length ?? 0} place{(list.list_places?.length ?? 0) === 1 ? '' : 's'}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       )}
       {!lists.length && !active && (
         <div className="empty">

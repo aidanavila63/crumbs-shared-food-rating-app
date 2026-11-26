@@ -747,3 +747,107 @@ button.dn-row:active { opacity: 0.7; }
   .sheet-page-head { display: none; }
   .sheet-page-close { visibility: visible; }
 }
+
+/* ---------- Round 107: photo-first (Aidan's pick from the "more modern" mock-ups) ---------- */
+/* A warm off-white page for the app (the public restaurant page keeps its mint) */
+:root:has(.app-main) { --background: #f3f1ec; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']):has(.app-main) { --background: #111a15; } }
+:root[data-theme='dark']:has(.app-main) { --background: #111a15; }
+
+.pf-photo { position: relative; display: block; overflow: hidden; flex: none; }
+.pf-photo-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-outof { flex: none; font-size: 1.05rem; font-weight: 800; color: var(--foreground); white-space: nowrap; }
+.pf-outof small { font-size: 0.72rem; font-weight: 600; color: var(--muted-foreground); }
+.pf-head { display: flex; align-items: baseline; gap: 10px; }
+.pf-head-title { flex: 1; margin: 0; font-family: var(--font-serif); font-size: 1.4rem; font-weight: 400; line-height: 1.15; }
+.pf-head-link { flex: none; padding: 4px 0; background: none; font-size: 0.85rem; font-weight: 600; color: var(--primary); }
+.pf-strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; scroll-padding: 0 16px; }
+.pf-strip::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) { .pf-strip { margin: 0 -32px; padding-inline: 32px; scroll-padding: 0 32px; } }
+.pf-card { position: relative; flex: none; width: 160px; height: 208px; border-radius: 22px; overflow: hidden; scroll-snap-align: start; text-align: left; background: none; box-shadow: 0 2px 10px rgb(28 42 35 / 10%); }
+.pf-card:active { transform: scale(0.98); }
+.pf-card-photo { position: absolute; inset: 0; }
+.pf-card-mark { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / 92%); color: var(--primary); }
+.pf-card-text { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; gap: 2px; padding: 40px 13px 12px; background: linear-gradient(transparent, rgb(0 0 0 / 64%)); }
+.pf-card-title { font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.12; color: #fff; overflow-wrap: anywhere; }
+.pf-card-sub { font-size: 0.76rem; font-weight: 600; color: rgb(255 255 255 / 86%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Place rows: a round photo on the left, "4.5 /5" and a chevron on the right */
+.place-thumb { width: 48px; height: 48px; border-radius: 50%; }
+.place-row { gap: 13px; align-items: center; }
+.place-row-chev { flex: none; color: color-mix(in srgb, var(--muted-foreground) 55%, transparent); }
+
+/* Filters as pills; the picked one plum (never black) */
+.status-words { gap: 8px; }
+.status-word { padding: 8px 15px; border-radius: 999px; background: var(--card); color: var(--foreground); font-weight: 600; font-size: 0.9rem; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent); }
+.status-word-on { background: var(--primary); color: var(--primary-foreground); box-shadow: none; }
+.status-filter { background: var(--card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent); }
+
+/* The page's big serif title under the group name */
+.app-title { margin: 2px 0 0; font-family: var(--font-serif); font-size: 2.2rem; font-weight: 400; line-height: 1.05; letter-spacing: -0.01em; }
+
+/* The tab bar floats as a frosted pill on a phone */
+@media (max-width: 1023px) {
+  .app-main .tab-bar { left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 6px; border: 0; border-radius: 30px; background: color-mix(in srgb, var(--card) 86%, transparent); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 10px 30px rgb(28 42 35 / 16%), 0 0 0 1px rgb(28 42 35 / 6%); }
+  .app-main .tab-bar::after { display: none; }
+  .app-main .tab-bar .tab-indicator { top: 6px; left: 6px; width: calc((100% - 12px) / 4); height: calc(100% - 12px); border-radius: 24px; }
+  .app-main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+.pf-group { background: var(--card); border-radius: 22px; padding: 2px 16px; box-shadow: 0 1px 2px rgb(28 42 35 / 5%); min-width: 0; }
+.pf-group .place-rows { padding: 0; }
+/* the group's name sits small above the big title */
+.app-header { padding-bottom: 0; }
+.app-header-name { font-family: inherit; font-size: 1rem; font-weight: 600; color: var(--muted-foreground); }
+.app-header-group .group-badge { width: 28px; height: 28px; border-radius: 9px; font-size: 0.95rem; }
+.app-header-group { gap: 8px; }
+.app-title + .utabs { margin-top: -4px; }
+
+/* A place in the app: a tall photo with the name over it */
+.pf-hero { position: relative; margin: 0 -18px; height: min(400px, 56vh); min-height: 300px; overflow: hidden; }
+.pf-hero-photo { position: absolute; inset: 0; }
+.pf-hero-text { position: absolute; inset: auto 0 0 0; display: flex; flex-direction: column; gap: 6px; padding: 90px 20px 20px; background: linear-gradient(transparent, rgb(0 0 0 / 70%)); color: #fff; }
+.pf-hero-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 86%); }
+.pf-hero-title { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-serif); font-size: 2.4rem; font-weight: 400; line-height: 1.02; overflow-wrap: anywhere; }
+.pf-hero-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.9rem; }
+.pf-hero-line b { font-size: 1.05rem; }
+.pf-hero-open { color: #9be3b5; font-weight: 700; }
+.pf-hero-closed { color: #ffb4ab; font-weight: 700; }
+/* the page's back bar floats over the photo */
+.sheet-page:has(.pf-hero) .sheet-page-head { background: none; backdrop-filter: none; border-bottom: 0; margin-bottom: 0; }
+.sheet-page:has(.pf-hero) .sheet-page-head .page-back { padding: 0 14px 0 8px; min-height: 38px; border-radius: 999px; background: rgb(0 0 0 / 34%); color: #fff; backdrop-filter: blur(10px); }
+.sheet-page:has(.pf-hero) .pf-hero { margin-top: calc(-62px - env(safe-area-inset-top)); }
+@media (min-width: 1024px) { .sheet-page:has(.pf-hero) .pf-hero { margin-top: -22px; } .pf-hero { margin: 0 -18px; } }
+
+/* round white icon buttons with plum icons */
+.pf-act { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--primary); box-shadow: 0 1px 3px rgb(28 42 35 / 8%), 0 0 0 1px rgb(28 42 35 / 5%); }
+.pf-acts { padding: 2px 0; }
+
+/* your group's tiles and the dish photo row */
+.pf-tile { flex: none; width: 168px; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 18px; background: var(--card); text-align: left; scroll-snap-align: start; box-shadow: 0 1px 2px rgb(28 42 35 / 5%); }
+.pf-tile-who { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: var(--muted-foreground); }
+.pf-tile-dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); font-size: 0.7rem; font-weight: 800; }
+.pf-tile-dot-me { background: var(--primary); color: var(--primary-foreground); }
+.pf-tile-score .pf-outof { font-family: var(--font-serif); font-size: 1.8rem; font-weight: 400; color: var(--primary); }
+.pf-tile-note { font-size: 0.8rem; line-height: 1.35; color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-dish { flex: none; width: 136px; display: flex; flex-direction: column; gap: 5px; text-align: left; background: none; scroll-snap-align: start; }
+.pf-dish-photo { width: 136px; height: 96px; border-radius: 16px; }
+.pf-dish-name { font-size: 0.9rem; font-weight: 700; overflow-wrap: anywhere; }
+.pf-dish-sub { font-size: 0.78rem; color: var(--muted-foreground); }
+.sheet-page .pf-strip { margin: 0 -18px; padding-inline: 18px; scroll-padding: 0 18px; }
+
+/* Lists as photo cards in two columns */
+.pf-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+@media (min-width: 768px) { .pf-lists { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .pf-lists { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pf-list { display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; min-width: 0; }
+.pf-list:active { transform: scale(0.98); }
+.pf-list-collage { position: relative; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; height: 150px; border-radius: 20px; overflow: hidden; margin-bottom: 5px; }
+.pf-list-collage .pf-photo { height: 100%; }
+.pf-list-main { grid-row: span 2; }
+.pf-list-emoji { position: absolute; left: 8px; bottom: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / 92%); font-size: 1.05rem; }
+.pf-list-name { font-family: var(--font-serif); font-size: 1.1rem; line-height: 1.15; overflow-wrap: anywhere; }
+.pf-list-sub { font-size: 0.8rem; color: var(--muted-foreground); }
+/* let the photo run edge to edge inside the place page (the page itself stops sideways scroll) */
+.rp-app { overflow-x: visible; }
+.sheet.sheet-page { overflow-x: hidden; }
+.page-back { justify-self: start; }

@@ -11,6 +11,7 @@ import {
   BookOpen,
   CalendarCheck,
   Camera,
+  Check,
   ChevronDown,
   Clock,
   Globe,
@@ -23,6 +24,7 @@ import {
   Users,
 } from 'lucide-react'
 import { StatusFilter } from './status-filter'
+import { PfHead, PfStrip, Photo } from './photo-first'
 import { Sheet } from './sheet'
 import { openStatus, specialHoursNote } from '@/lib/place-info'
 import { maybeClosedText } from '@/lib/maybe-closed'
@@ -67,6 +69,9 @@ export function RestaurantPage({
   data,
   ourGroup,
   ourSub,
+  ourTiles,
+  heroPath,
+  dishPhoto,
   onSave,
   onLog,
   onReport,
@@ -78,6 +83,12 @@ export function RestaurantPage({
   ourGroup?: React.ReactNode
   /** Round 106 (in the app): the line under "Your group" */
   ourSub?: string
+  /** Round 107 (in the app): your group's ratings as tiles; `open` opens the whole "Your group" */
+  ourTiles?: (open: () => void) => React.ReactNode
+  /** Round 107 (in the app): the place's own photo for the big picture at the top */
+  heroPath?: string | null
+  /** Round 107 (in the app): a dish's photo from your group, by name */
+  dishPhoto?: (name: string) => string | null | undefined
   /** "Save to try" and "Log a visit". On the public page these bring you into Crumbs. */
   onSave?: () => void
   onLog?: () => void
@@ -102,12 +113,13 @@ export function RestaurantPage({
       else next.delete(id)
       return next
     })
-  function openOurs() {
-    toggle('Our group', true)
+  function openSection(id: string) {
+    toggle(id, true)
     requestAnimationFrame(() =>
-      document.getElementById('rp-Our group')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      document.getElementById(`rp-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
     )
   }
+  const openOurs = () => openSection('Our group')
   const [more, setMore] = useState(false)
   const hero = data.tips.find((t) => t.kind === 'storefront' && t.photo_path)?.photo_path
   const heroUrl = photoUrl(hero)
@@ -139,7 +151,13 @@ export function RestaurantPage({
   ) => {
     const inner = (
       <>
-        <span className="grid size-12 place-items-center rounded-2xl border border-border bg-muted text-primary">
+        <span
+          className={
+            ourGroup
+              ? 'pf-act'
+              : 'grid size-12 place-items-center rounded-2xl border border-border bg-muted text-primary'
+          }
+        >
           {icon}
         </span>
         <span className="mt-1 text-[11.5px] font-semibold">{label}</span>
@@ -167,7 +185,74 @@ export function RestaurantPage({
   const score = scoreLine(data)
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip">
+    <div className={`flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip ${ourGroup ? 'rp-app' : ''}`}>
+      {ourGroup ? (
+        <>
+          {/* Round 107: a tall photo with the name over it (photo-first, in the app) */}
+          <div className="pf-hero">
+            <Photo path={heroPath ?? hero} seed={data.name} alt="" className="pf-hero-photo" />
+            <div className="pf-hero-text">
+              {metaLine(data) && <span className="pf-hero-eyebrow">{metaLine(data)}</span>}
+              <h1 className="pf-hero-title">
+                {data.name}
+                {data.claimed && <BadgeCheck className="size-6" aria-label="Verified by the owner" />}
+              </h1>
+              <span className="pf-hero-line">
+                {score ? (
+                  <>
+                    <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+                    <b>{Number(data.rating!.avg).toFixed(1)}</b> from {data.rating!.groups} group
+                    {data.rating!.groups === 1 ? '' : 's'}
+                  </>
+                ) : (
+                  'Not enough groups have rated it yet'
+                )}
+                {!closed && status && (
+                  <>
+                    {' · '}
+                    <span className={status.open ? 'pf-hero-open' : ''}>{status.text}</span>
+                  </>
+                )}
+                {closed && <span className="pf-hero-closed"> · Permanently closed</span>}
+              </span>
+            </div>
+          </div>
+          {(data.name_local && data.name_local !== data.name) ||
+          !!data.aka?.length ||
+          notice ||
+          (!closed && data.maybe_closed) ||
+          (!closed && specialHoursNote(data.hours)) ? (
+            <header className="flex flex-col gap-2">
+              {data.name_local && data.name_local !== data.name && (
+                <p className="font-serif text-xl">{data.name_local}</p>
+              )}
+              {!!data.aka?.length && (
+                <p className="text-sm text-muted-foreground">Also known as {data.aka.join(' · ')}</p>
+              )}
+              {notice && (
+                <div className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm">
+                  <p>
+                    <strong>📣 {noticeHeadline(notice, data.name, data.address)}</strong>
+                  </p>
+                  {notice.text && <p className="mt-0.5">“{notice.text}”</p>}
+                  <p className="mt-0.5 text-xs text-muted-foreground">From the owner</p>
+                </div>
+              )}
+              {!closed && data.maybe_closed && (
+                <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+                  <strong>⚠ Might be closed.</strong> {maybeClosedText(data.maybe_closed)}
+                </p>
+              )}
+              {!closed && specialHoursNote(data.hours) && (
+                <p className="inline-block self-start rounded-full bg-[#fdf3dc] px-3 py-1 text-xs font-semibold text-[#8a5a12] dark:bg-[#3a2a0c] dark:text-[#f0c36a]">
+                  🗓 {specialHoursNote(data.hours)} · set by the owner
+                </p>
+              )}
+            </header>
+          ) : null}
+        </>
+      ) : (
+        <>
       <div
         className="relative -mx-1 h-36 overflow-hidden rounded-3xl bg-gradient-to-br from-primary/25 via-muted to-card"
         style={heroUrl ? { backgroundImage: `url(${heroUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
@@ -236,28 +321,78 @@ export function RestaurantPage({
         )}
       </header>
 
-      <div className="flex gap-2">
-        <button type="button" className="primary flex-1" onClick={onSave} disabled={saved}>
-          {saved ? 'On your list' : 'Save to try'}
-        </button>
-        <button
-          type="button"
-          className="secondary flex-1"
-          onClick={ourGroup ? openOurs : onLog}
-        >
-          Log a visit
-        </button>
-      </div>
+        </>
+      )}
 
-      <nav className={`grid ${reserve ? 'grid-cols-6' : 'grid-cols-5'} gap-1.5`} aria-label="Quick actions">
+      {ourGroup ? (
+        // Round 107: in the app, Log a visit is the main button
+        <div className="flex gap-2">
+          <button type="button" className="primary flex-1" onClick={openOurs}>
+            Log a visit
+          </button>
+          <button type="button" className="secondary flex-1" onClick={onSave} disabled={saved}>
+            {saved ? (
+              <>
+                <Check size={17} aria-hidden="true" /> On your list
+              </>
+            ) : (
+              'Save to try'
+            )}
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <button type="button" className="primary flex-1" onClick={onSave} disabled={saved}>
+            {saved ? 'On your list' : 'Save to try'}
+          </button>
+          <button type="button" className="secondary flex-1" onClick={onLog}>
+            Log a visit
+          </button>
+        </div>
+      )}
+
+      <nav
+        className={`grid ${reserve ? 'grid-cols-6' : 'grid-cols-5'} gap-1.5 ${ourGroup ? 'pf-acts' : ''}`}
+        aria-label="Quick actions"
+      >
         {tile(<Phone className="size-5" />, 'Call', tel ? { href: tel, tap: 'call' } : { onClick: () => toast('No phone number yet') })}
         {reserve && tile(<CalendarCheck className="size-5" />, 'Reserve', { href: reserve, tap: 'book' })}
         {tile(<Globe className="size-5" />, 'Website', site ? { href: site, tap: 'website' } : { onClick: () => toast('No website yet') })}
         {tile(<MapPin className="size-5" />, 'Directions', { href: directionsUrl(data), tap: 'directions' })}
-        {tile(<Share2 className="size-5" />, 'Share', { onClick: share })}
+        {ourGroup
+          ? tile(<BookOpen className="size-5" />, 'Menu', {
+              onClick: () => {
+                tap('menu')
+                openSection('Menu')
+              },
+            })
+          : tile(<Share2 className="size-5" />, 'Share', { onClick: share })}
         {tile(<MoreHorizontal className="size-5" />, 'More', { onClick: () => setMore(true) })}
       </nav>
 
+      {ourGroup && ourTiles?.(openOurs)}
+      {ourGroup && data.top_dishes.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <PfHead title="Most-loved dishes" />
+          <PfStrip>
+            {data.top_dishes.slice(0, 10).map((dish) => (
+              <button
+                key={dish.name}
+                type="button"
+                className="pf-dish"
+                onClick={() => openSection('Menu')}
+                aria-label={`${dish.name}, loved by ${dish.groups} group${dish.groups === 1 ? '' : 's'}`}
+              >
+                <Photo path={dishPhoto?.(dish.name)} seed={dish.name} alt="" className="pf-dish-photo" />
+                <span className="pf-dish-name">{dish.name}</span>
+                <span className="pf-dish-sub">
+                  {dish.groups} group{dish.groups === 1 ? '' : 's'}
+                </span>
+              </button>
+            ))}
+          </PfStrip>
+        </section>
+      )}
       {ourGroup ? (
         <div className="rp-sections">
           {[

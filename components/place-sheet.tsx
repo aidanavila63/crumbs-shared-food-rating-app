@@ -16,10 +16,12 @@ import type {
 } from '@/hooks/use-crumbs-data'
 import { RatingStars } from './rating-stars'
 import { ScoreDisplay, ScoreInput, useShowScore } from './score-input'
+import { OutOf, PfHead, PfStrip, placePhoto } from './photo-first'
 import { ReactionBar } from './social'
 import {
   CATEGORIES,
   average5,
+  ratingPoints,
   balancedAverage,
   categoryAverages,
   formatScore,
@@ -1725,6 +1727,12 @@ export function PlaceSheet({
           saved
           ourGroup={groupBody}
           ourSub={groupLine(place, names, userId, showScore)}
+          ourTiles={(open) => <GroupTiles place={place} names={names} userId={userId} onOpen={open} />}
+          heroPath={placePhoto(place)}
+          dishPhoto={(name) =>
+            place.dishes?.find((d) => d.name.trim().toLowerCase() === name.trim().toLowerCase())
+              ?.photo_path
+          }
           claim={
             claims && !restaurant.manages && place.restaurant_id && !demo ? (
               <ClaimForm restaurantId={place.restaurant_id} name={place.name} supabase={supabase} />
@@ -1803,4 +1811,50 @@ function groupLine(
   const list = who.length > 2 ? `${who.slice(0, 2).join(', ')} +${who.length - 2}` : who.join(' and ')
   const avg = average5(ratings)
   return avg ? `${list} · ${show(avg)} average` : list
+}
+
+/** Round 107: your group's ratings of a place as tiles — who, their score out of 5 (or 10) and
+ *  what they said; "Everything" opens the whole Your group section. */
+function GroupTiles({
+  place,
+  names,
+  userId,
+  onOpen,
+}: {
+  place: Place
+  names: Record<string, string>
+  userId?: string
+  onOpen: () => void
+}) {
+  const show = useShowScore()
+  const ratings = place.place_ratings.filter((r) => !r.draft || r.user_id === userId)
+  return (
+    <section className="flex flex-col gap-3">
+      <PfHead title="Your group" action={ratings.length ? 'Everything' : 'Rate it'} onAction={onOpen} />
+      {ratings.length ? (
+        <PfStrip>
+          {ratings.map((r) => {
+            const mine = r.user_id === userId
+            const who = mine ? 'You' : (names[r.user_id] ?? 'Someone')
+            return (
+              <button key={r.user_id} type="button" className="pf-tile" onClick={onOpen}>
+                <span className="pf-tile-who">
+                  <span className={mine ? 'pf-tile-dot pf-tile-dot-me' : 'pf-tile-dot'} aria-hidden="true">
+                    {who.slice(0, 1).toUpperCase()}
+                  </span>
+                  {who}
+                </span>
+                <span className="pf-tile-score">
+                  <OutOf value={show(ratingPoints(r) / 20)} />
+                </span>
+                {r.notes && <span className="pf-tile-note">{r.notes}</span>}
+              </button>
+            )
+          })}
+        </PfStrip>
+      ) : (
+        <p className="text-sm text-muted-foreground">No one in your group has rated it yet.</p>
+      )}
+    </section>
+  )
 }
