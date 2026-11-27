@@ -5,12 +5,15 @@ import { CalendarPlus, CalendarDays, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Place, Profile } from '@/hooks/use-crumbs-data'
 import type { DecideStore, Plan, Rsvp } from '@/hooks/use-decide'
-import { bookingText, didYouGo, goodPickAsks, planIcs } from '@/lib/decide'
+import { bookingText, didYouGo, goodPickAsks, leaveLead, planIcs } from '@/lib/decide'
 import { haptic } from '@/lib/motion'
 import { DayPoll } from './day-poll'
 import { PlanHeadsUp } from './plan-headsup'
 import { PlanB } from './plan-b'
 import { askConfirm } from '@/lib/ask'
+import { knownArea } from '@/lib/location'
+import { RainBackup } from './rain-backup'
+import { ReactionBar } from './social'
 
 export type PlanDraft = Partial<Plan> & { title: string }
 
@@ -43,8 +46,8 @@ const toLocalInput = (iso: string | null | undefined) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export function downloadIcs(plan: Plan, place?: Place | null) {
-  const ics = planIcs(plan, place)
+export function downloadIcs(plan: Plan, place?: Place | null, leaveMinutes?: number | null) {
+  const ics = planIcs(plan, place, new Date(), leaveMinutes)
   if (!ics) return toast('Pick a date and time first')
   const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
   const a = document.createElement('a')
@@ -349,6 +352,8 @@ function PlanCard({
           )
         })}
       </div>
+      {/* #324 (Round 127): rain at a patio place */}
+      {place && <RainBackup place={place} startsAt={plan.starts_at} onPlanB={() => setPlanB(true)} />}
       {/* O11 (Round 95): heads-up to the restaurant */}
       <PlanHeadsUp plan={plan} restaurantId={place?.restaurant_id} supabase={store.supabase} demo={store.demo} />
       {/* U17 (Round 93): pick-a-day poll */}
@@ -365,7 +370,7 @@ function PlanCard({
         {plan.starts_at && (
           <button
             className="secondary flex-1 !min-h-10 text-sm"
-            onClick={() => downloadIcs(plan, place)}
+            onClick={() => downloadIcs(plan, place, leaveLead(knownArea(), place))}
           >
             <CalendarPlus size={16} /> Add to calendar
           </button>
@@ -405,6 +410,8 @@ function PlanCard({
           <Trash2 size={16} />
         </button>
       </div>
+      {/* #323 (Round 127): talk about the plan ("running 10 min late") */}
+      <ReactionBar target={`plan:${plan.id}`} names={names} />
     </div>
   )
 }

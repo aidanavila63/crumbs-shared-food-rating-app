@@ -117,7 +117,9 @@ self.addEventListener('push', (event) => {
       self.registration.showNotification(data.title, {
         body: data.body,
         tag: data.tag,
-        data: { tag: data.tag },
+        // #325/#346 (Round 127): buttons (Let in, I'm in…) where the phone shows them
+        actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : undefined,
+        data: { tag: data.tag, act: data.act || null },
         icon: '/icon-192.png',
         badge: '/icon.svg',
       }),
@@ -128,6 +130,32 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  // #325/#346: a button was pressed. "Not now" just closes; the others are sent to Crumbs.
+  const act = event.notification.data && event.notification.data.act
+  if (event.action && act) {
+    if (event.action === 'later') return
+    event.waitUntil(
+      fetch('/api/notification-action', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind: act.kind, id: act.id, action: event.action }),
+      })
+        .then((response) => (response.ok ? response.json() : Promise.reject(response)))
+        .then((answer) =>
+          answer && answer.notify
+            ? fetch('/api/notify', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(answer.notify),
+              })
+            : null,
+        )
+        .catch(() => self.clients.openWindow('/')), // not signed in here, or it failed: open Crumbs
+    )
+    return
+  }
   // A notification about a place ("Maya rated Naan Kabob 5★", tag crumbs-<place id>) opens that place.
   const tag = (event.notification.data && event.notification.data.tag) || event.notification.tag || ''
   const place = /^crumbs-([0-9a-f]{8}-[0-9a-f-]{27})$/i.exec(tag)

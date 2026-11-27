@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { tooManyRequests } from '@/lib/rate-limit'
 import { cleanCode, isJoinCode } from '@/lib/invite'
 import { keepErrors } from '@/lib/server-errors'
+import { ACCESS_ACTIONS, type Act, type NoteAction } from '@/lib/notification-actions'
 
 export const runtime = 'nodejs'
 
@@ -55,6 +56,7 @@ async function handlePOST(request: Request) {
         'join',
         `${asker} wants to join Crumbs${access.group ? ` (invited to ${access.group})` : ''}. Tap Let in on the Group tab`,
         'crumbs-access',
+        { actions: ACCESS_ACTIONS, act: { kind: 'access', id: me.id } },
       )
       return Response.json({ sent })
     }
@@ -286,7 +288,7 @@ async function handlePOST(request: Request) {
 }
 
 /** Push `text` to these people's phones, skipping anyone who switched this kind off (#73). */
-async function deliver(db: any, ids: string[], kind: string, text: string, tag: string) {
+async function deliver(db: any, ids: string[], kind: string, text: string, tag: string, extra?: Extra) {
   let others = ids
   if (!others.length) return 0
   const { data: prefs, error: prefsError } = await db.from('profiles').select('id,notify').in('id', others)
@@ -299,8 +301,11 @@ async function deliver(db: any, ids: string[], kind: string, text: string, tag: 
     .from('push_subscriptions')
     .select('endpoint,p256dh,auth')
     .in('user_id', others)
-  return send(db, subs ?? [], text, tag)
+  return send(db, subs ?? [], text, tag, extra)
 }
+
+/** #346 (Round 127): buttons on the notification and what they act on */
+type Extra = { actions: NoteAction[]; act: Act }
 
 /** Send to these phones; tidy up the ones that unsubscribed. */
 async function send(
@@ -308,6 +313,7 @@ async function send(
   subs: { endpoint: string; p256dh: string; auth: string }[],
   text: string,
   tag: string,
+  extra?: Extra,
 ) {
   if (!subs.length) return 0
   webpush.setVapidDetails(
@@ -315,7 +321,7 @@ async function send(
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
     process.env.VAPID_PRIVATE_KEY!,
   )
-  const payload = JSON.stringify({ title: 'Crumbs', body: text, tag })
+  const payload = JSON.stringify({ title: 'Crumbs', body: text, tag, ...extra })
   let sent = 0
   await Promise.all(
     subs.map(async (sub: any) => {

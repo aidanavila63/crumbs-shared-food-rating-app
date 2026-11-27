@@ -157,6 +157,8 @@ export function planIcs(
   >,
   place?: Place | null,
   now = new Date(),
+  /** #326 (Round 127): a second alert this many minutes before, to leave */
+  leaveMinutes?: number | null,
 ) {
   if (!plan.starts_at) return null
   const start = new Date(plan.starts_at)
@@ -181,6 +183,15 @@ export function planIcs(
     'ACTION:DISPLAY',
     'DESCRIPTION:Dinner plans',
     'END:VALARM',
+    ...(leaveMinutes
+      ? [
+          'BEGIN:VALARM',
+          `TRIGGER:-PT${Math.round(leaveMinutes)}M`,
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${icsText(`Leave in 15 minutes${place ? ` for ${place.name}` : ''}`)}`,
+          'END:VALARM',
+        ]
+      : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ].filter(Boolean)
@@ -250,4 +261,16 @@ export function tidyRoute(stops: Place[]) {
     out.push(rest.splice(best, 1)[0])
   }
   return out
+}
+
+/**
+ * #326 (Round 127): when the "leave in 15 minutes" alert goes off, in minutes before the plan:
+ * 15 + the trip from `from` (walking under 1.5 km, else about 22 km/h through the city, both on
+ * straight-line distance × 1.3 for streets). 45 minutes when there's nothing to go on.
+ */
+export function leaveLead(from: { lat: number; lng: number } | null, place?: Pick<Place, 'latitude' | 'longitude'> | null) {
+  if (!from || place?.latitude == null || place?.longitude == null) return 45
+  const km = distanceKm(from, { lat: place.latitude, lng: place.longitude }) * 1.3
+  const trip = km <= 1.5 ? (km / 5) * 60 : (km / 22) * 60 + 5
+  return Math.min(120, Math.max(20, Math.round((15 + trip) / 5) * 5))
 }

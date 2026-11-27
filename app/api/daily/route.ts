@@ -20,6 +20,7 @@ import { isMonthEnd, leftoverAi, processMenuQueue } from '@/lib/menu-queue'
 import { recordJob } from '@/lib/jobs'
 import { keepErrors } from '@/lib/server-errors'
 import { yesterdayInToronto } from '@/lib/rate-nudge'
+import { RSVP_ACTIONS, type Act, type NoteAction } from '@/lib/notification-actions'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -157,6 +158,9 @@ async function remindPlans(db: any) {
         title: 'Coming up 🍽️',
         body: `${plan.title}${plan.place ? ` at ${plan.place}` : ''}${booking ? ` — ${booking}` : ''}`,
         tag: `crumbs-plan-${plan.id}`,
+        // #325 (Round 127): answer from the notification
+        actions: RSVP_ACTIONS,
+        act: { kind: 'rsvp', id: plan.id },
       },
     )
     await db.from('plans').update({ reminded_at: new Date().toISOString() }).eq('id', plan.id)
@@ -183,7 +187,7 @@ async function nudgeRatings(db: any) {
 async function pushTo(
   db: any,
   userIds: string[],
-  message: { title: string; body: string; tag: string },
+  message: { title: string; body: string; tag: string; actions?: NoteAction[]; act?: Act },
 ) {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
   const privateKey = process.env.VAPID_PRIVATE_KEY

@@ -62,3 +62,36 @@ export async function currentWeather(lat: number, lng: number): Promise<Weather 
   } catch {}
   return weather
 }
+
+// #324 (Round 127): rain at a plan's time, for "Rain backup" on a patio plan.
+export type Hourly = { time: string[]; precipitation_probability: number[]; weather_code: number[] }
+
+/** The forecast hour that holds `when` (Open-Meteo hours are local times like 2026-11-28T19:00). */
+export function rainLikely(hourly: Hourly | null, when: Date, utcOffsetSeconds = 0) {
+  if (!hourly?.time?.length) return null
+  const local = new Date(when.getTime() + utcOffsetSeconds * 1000).toISOString().slice(0, 13)
+  const i = hourly.time.findIndex((t) => t.slice(0, 13) === local)
+  if (i < 0) return null
+  const chance = Number(hourly.precipitation_probability?.[i] ?? 0)
+  const code = Number(hourly.weather_code?.[i] ?? 0)
+  return chance >= 50 || rainy(code) || stormy(code) ? { chance, snow: snowy(code) } : null
+}
+
+export const hasPatio = (place: { tags?: string[] | null; name?: string }) =>
+  (place.tags ?? []).some((tag) => /patio|outdoor|rooftop|terrace/i.test(tag))
+
+/** Rain at a plan's time and place (only within the next 2 days, when forecasts are any good). */
+export async function rainForPlan(lat: number, lng: number, startsAt: string) {
+  const when = new Date(startsAt)
+  const ahead = when.getTime() - Date.now()
+  if (!(ahead > 0 && ahead < 48 * 3600 * 1000)) return null
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=precipitation_probability,weather_code&forecast_days=3&timezone=auto`
+  try {
+    const response = await fetch(url)
+    if (!response.ok) return null
+    const body = await response.json()
+    return rainLikely(body?.hourly ?? null, when, Number(body?.utc_offset_seconds ?? 0))
+  } catch {
+    return null
+  }
+}
