@@ -72,7 +72,7 @@ test('a year in food (#61)', () => {
   assert.deepEqual(w.topCuisine, { name: 'Ramen', visits: 3 })
   assert.equal(w.regular?.place.id, 'Hana')
   assert.equal(w.favourite?.place.id, 'Hana')
-  assert.deepEqual(w.bestDish, { name: 'Tonkotsu', place: 'Hana', points: 95 })
+  assert.deepEqual(w.bestDish, { name: 'Tonkotsu', place: 'Hana', points: 95, photo: null })
   assert.equal(w.streak, 3) // weeks of Jan 5, 12, 19
   assert.equal(w.takeout, 1)
   assert.equal(w.dates, 1)

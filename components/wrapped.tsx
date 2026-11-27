@@ -1,7 +1,9 @@
 'use client'
 // #61 Crumbs Wrapped: your group's year in food as tap-through story cards (tap right = next,
 // tap left = back, arrows on a keyboard), ending with a summary card you can share or save as
-// an image. Built on the phone from your own data — free, nothing sent anywhere.
+// an image. Built on the phone from your own data, so it's free and nothing is sent anywhere.
+// Round 114: the photo-first look. Your regular, favourite and dish of the year fill the card
+// with their photo; the others sit on warm colours; the summary is an off-white card.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -9,6 +11,8 @@ import type { Group, HomeMeal, Place, Profile } from '@/hooks/use-crumbs-data'
 import { buildWrapped, defaultWrappedYear, wrappedYears, type Wrapped } from '@/lib/wrapped'
 import { haptic, useCountUp } from '@/lib/motion'
 import { track } from '@/lib/analytics'
+import { Photo, placePhoto, placeEmoji } from './photo-first'
+import { foodEmoji } from '@/lib/food-emoji'
 
 type Slide = {
   key: string
@@ -21,6 +25,8 @@ type Slide = {
   sub?: string
   /** #218 year map */
   dots?: { x: number; y: number; n: number }[]
+  /** Round 114: a place or dish photo behind the card (colour block + emoji when there isn't one) */
+  photo?: { path: string | null; seed: string; emoji: string }
 }
 
 export function wrappedSlides(w: Wrapped, groupName: string): Slide[] {
@@ -68,7 +74,9 @@ export function wrappedSlides(w: Wrapped, groupName: string): Slide[] {
       kicker: 'You tried',
       big: w.cuisines,
       unit: w.cuisines === 1 ? 'cuisine' : 'cuisines',
-      line: w.topCuisine ? `Mostly ${w.topCuisine.name} — ${w.topCuisine.visits} times` : undefined,
+      line: w.topCuisine
+        ? `Mostly ${w.topCuisine.name}, ${w.topCuisine.visits} time${w.topCuisine.visits === 1 ? '' : 's'}`
+        : undefined,
     })
   if (w.regular)
     s.push({
@@ -77,6 +85,7 @@ export function wrappedSlides(w: Wrapped, groupName: string): Slide[] {
       kicker: 'Your regular',
       bigText: w.regular.place.name,
       line: `${w.regular.visits} visits this year`,
+      photo: { path: placePhoto(w.regular.place), seed: w.regular.place.name, emoji: placeEmoji(w.regular.place) },
     })
   if (w.favourite)
     s.push({
@@ -85,6 +94,7 @@ export function wrappedSlides(w: Wrapped, groupName: string): Slide[] {
       kicker: 'Favourite of the year',
       bigText: w.favourite.place.name,
       line: `★ ${w.favourite.score.toFixed(1)} from your group`,
+      photo: { path: placePhoto(w.favourite.place), seed: w.favourite.place.name, emoji: placeEmoji(w.favourite.place) },
     })
   if (w.bestDish)
     s.push({
@@ -93,6 +103,7 @@ export function wrappedSlides(w: Wrapped, groupName: string): Slide[] {
       kicker: 'Dish of the year',
       bigText: w.bestDish.name,
       line: `at ${w.bestDish.place} · ${w.bestDish.points}/100`,
+      photo: { path: w.bestDish.photo, seed: w.bestDish.name, emoji: foodEmoji(w.bestDish.name) },
       sub: w.dishesRated > 1 ? `out of ${w.dishesRated} dishes you rated` : undefined,
     })
   if (w.spend)
@@ -189,21 +200,25 @@ async function summaryImage(w: Wrapped, groupName: string) {
   c.width = 1080
   c.height = 1920
   const g = c.getContext('2d')!
-  const accent =
-    getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#7b2d5b'
-  const bg = g.createLinearGradient(0, 0, 1080, 1920)
-  bg.addColorStop(0, accent)
-  bg.addColorStop(1, '#1d1a24')
-  g.fillStyle = bg
+  // Round 114: off-white card, plum serif title, white rows (the app's look)
+  const plum = '#7b2d5b'
+  g.fillStyle = '#f3f1ec'
   g.fillRect(0, 0, 1080, 1920)
-  g.fillStyle = '#fff'
+  const glow = g.createRadialGradient(540, 360, 40, 540, 360, 620)
+  glow.addColorStop(0, 'rgba(233,185,138,0.55)')
+  glow.addColorStop(1, 'rgba(243,241,236,0)')
+  g.fillStyle = glow
+  g.fillRect(0, 0, 1080, 900)
   g.textAlign = 'center'
-  g.font = '600 52px Georgia, serif'
-  g.fillText(`${groupName} · Crumbs`, 540, 220)
-  g.font = '700 220px Georgia, serif'
-  g.fillText(String(w.year), 540, 460)
-  g.font = '500 54px Georgia, serif'
-  g.fillText('Our year in food', 540, 560)
+  g.fillStyle = '#5b6b62'
+  g.font = '600 46px system-ui, sans-serif'
+  g.fillText(`${groupName} · Crumbs`, 540, 230)
+  g.fillStyle = plum
+  g.font = '400 230px Georgia, serif'
+  g.fillText(String(w.year), 540, 470)
+  g.fillStyle = '#1c2a23'
+  g.font = '400 64px Georgia, serif'
+  g.fillText('Our year in food', 540, 570)
   const rows = [
     ['Meals out', String(w.visits)],
     ['Places', `${w.places}${w.newPlaces ? ` (${w.newPlaces} new)` : ''}`],
@@ -214,25 +229,29 @@ async function summaryImage(w: Wrapped, groupName: string) {
     ...(w.streak >= 2 ? ([['Longest streak', `${w.streak} weeks`]] as [string, string][]) : []),
     ...(w.homeCooked ? ([['Cooked at home', String(w.homeCooked)]] as [string, string][]) : []),
   ].slice(0, 8) as [string, string][]
+  g.fillStyle = '#ffffff'
+  g.beginPath()
+  g.roundRect(100, 660, 880, rows.length * 128 + 40, 56)
+  g.fill()
   rows.forEach(([label, value], i) => {
-    const y = 760 + i * 135
-    g.fillStyle = 'rgba(255,255,255,0.14)'
-    g.beginPath()
-    g.roundRect(120, y - 80, 840, 112, 36)
-    g.fill()
-    g.fillStyle = 'rgba(255,255,255,0.75)'
+    const y = 760 + i * 128
+    if (i) {
+      g.fillStyle = '#e0dbd1'
+      g.fillRect(150, y - 92, 780, 2)
+    }
+    g.fillStyle = '#5b6b62'
     g.textAlign = 'left'
-    g.font = '500 38px system-ui, sans-serif'
-    g.fillText(label, 165, y - 8)
-    g.fillStyle = '#fff'
+    g.font = '500 40px system-ui, sans-serif'
+    g.fillText(label, 150, y - 14)
+    g.fillStyle = '#1c2a23'
     g.textAlign = 'right'
-    g.font = '700 44px system-ui, sans-serif'
+    g.font = '400 46px Georgia, serif'
     const text = value.length > 22 ? `${value.slice(0, 21)}…` : value
-    g.fillText(text, 915, y - 8)
+    g.fillText(text, 930, y - 14)
   })
   g.textAlign = 'center'
-  g.fillStyle = 'rgba(255,255,255,0.7)'
-  g.font = '500 36px system-ui, sans-serif'
+  g.fillStyle = plum
+  g.font = '700 40px system-ui, sans-serif'
   g.fillText('made with Crumbs', 540, 1840)
   return new Promise<Blob>((resolve, reject) =>
     c.toBlob((b) => (b ? resolve(b) : reject(new Error('No image'))), 'image/png'),
@@ -318,7 +337,9 @@ export function WrappedStory({
     return (
       <div className="wrap-stage wrap-tone-0">
         <div className="wrap-card">
-          <p className="wrap-emoji">🍽️</p>
+          <p className="wrap-emoji" aria-hidden="true">
+            🍽️
+          </p>
           <p className="wrap-kicker">Crumbs Wrapped</p>
           <p className="wrap-line">
             Log a few visits this year and your Wrapped will build itself.
@@ -329,7 +350,12 @@ export function WrappedStory({
 
   const slide = slides[at]
   return (
-    <div className={`wrap-stage wrap-tone-${at % 6}`}>
+    <div className={`wrap-stage wrap-tone-${at % 6} ${slide?.photo ? 'wrap-has-photo' : ''} ${slide ? '' : 'wrap-stage-summary'}`}>
+      {slide?.photo && (
+        <div key={`${year}-${slide.key}-photo`} className="wrap-photo" aria-hidden="true">
+          <Photo path={slide.photo.path} seed={slide.photo.seed} emoji={slide.photo.emoji} alt="" className="wrap-photo-img" />
+        </div>
+      )}
       <div className="wrap-progress" aria-hidden="true">
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={i <= at ? 'wrap-progress-on' : ''} />
@@ -358,7 +384,11 @@ export function WrappedStory({
           <button className="wrap-tap wrap-tap-back" aria-label="Back" onClick={() => go(-1)} />
           <button className="wrap-tap wrap-tap-next" aria-label="Next" onClick={() => go(1)} />
           <div key={`${year}-${slide.key}`} className="wrap-card" aria-live="polite">
-            <p className="wrap-emoji">{slide.emoji}</p>
+            {!slide.photo && (
+              <p className="wrap-emoji" aria-hidden="true">
+                {slide.emoji}
+              </p>
+            )}
             <p className="wrap-kicker">{slide.kicker}</p>
             {slide.dots ? (
               <svg
@@ -392,48 +422,84 @@ export function WrappedStory({
           <button className="wrap-back-link" onClick={() => go(-1)}>
             ‹ Back
           </button>
-          <p className="wrap-kicker">
-            {group.name} · {wrapped.year}
-          </p>
-          <div className="wrap-grid">
-            {(
-              [
-                ['Meals out', wrapped.visits],
-                ['Places', wrapped.places],
-                ['New to you', wrapped.newPlaces],
-                ['Cuisines', wrapped.cuisines],
-                ['Streak', wrapped.streak ? `${wrapped.streak} wk` : '—'],
-                ['Home cooked', wrapped.homeCooked],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="wrap-stat">
-                <p className="wrap-stat-value">{value}</p>
-                <p className="wrap-stat-label">{label}</p>
+          <div className="wrap-sheet">
+            <p className="wrap-sheet-kicker">{group.name}</p>
+            <h2 className="wrap-sheet-title">Our {wrapped.year} in food</h2>
+            <div className="wrap-grid">
+              {(
+                [
+                  ['Meals out', wrapped.visits],
+                  ['Places', wrapped.places],
+                  ['New to you', wrapped.newPlaces],
+                  ['Cuisines', wrapped.cuisines],
+                  ['Streak', wrapped.streak ? `${wrapped.streak} wk` : '0'],
+                  ['Home cooked', wrapped.homeCooked],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="wrap-stat">
+                  <p className="wrap-stat-value">{value}</p>
+                  <p className="wrap-stat-label">{label}</p>
+                </div>
+              ))}
+            </div>
+            {(wrapped.favourite || wrapped.bestDish) && (
+              <div className="wrap-best">
+                {wrapped.favourite && (
+                  <div className="wrap-best-row">
+                    <Photo
+                      path={placePhoto(wrapped.favourite.place)}
+                      seed={wrapped.favourite.place.name}
+                      emoji={placeEmoji(wrapped.favourite.place)}
+                      alt=""
+                      className="wrap-best-photo"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Favourite of the year
+                      </span>
+                      <span className="block font-serif text-lg leading-tight">{wrapped.favourite.place.name}</span>
+                    </span>
+                  </div>
+                )}
+                {wrapped.bestDish && (
+                  <div className="wrap-best-row">
+                    <Photo
+                      path={wrapped.bestDish.photo}
+                      seed={wrapped.bestDish.name}
+                      emoji={foodEmoji(wrapped.bestDish.name)}
+                      alt=""
+                      className="wrap-best-photo"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Dish of the year
+                      </span>
+                      <span className="block font-serif text-lg leading-tight">
+                        {wrapped.bestDish.name}
+                        <span className="text-sm text-muted-foreground"> at {wrapped.bestDish.place}</span>
+                      </span>
+                    </span>
+                  </div>
+                )}
               </div>
-            ))}
-          </div>
-          {wrapped.favourite && <p className="wrap-line">🏆 {wrapped.favourite.place.name}</p>}
-          {wrapped.bestDish && (
-            <p className="wrap-sub">
-              🥢 {wrapped.bestDish.name} at {wrapped.bestDish.place}
-            </p>
-          )}
-          <div className="wrap-actions">
-            <button className="primary" onClick={share}>
-              <Share2 size={18} /> Share
-            </button>
-            <button
-              className="secondary"
-              onClick={async () => {
-                try {
-                  download(await summaryImage(wrapped, group.name))
-                } catch {
-                  toast.error('Couldn’t make the picture')
-                }
-              }}
-            >
-              <Download size={18} /> Save image
-            </button>
+            )}
+            <div className="wrap-actions">
+              <button className="primary" onClick={share}>
+                <Share2 size={18} /> Share
+              </button>
+              <button
+                className="secondary"
+                onClick={async () => {
+                  try {
+                    download(await summaryImage(wrapped, group.name))
+                  } catch {
+                    toast.error('Couldn’t make the picture')
+                  }
+                }}
+              >
+                <Download size={18} /> Save image
+              </button>
+            </div>
           </div>
         </div>
       )}

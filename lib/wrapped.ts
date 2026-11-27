@@ -66,7 +66,8 @@ export type Wrapped = {
   topCuisine: { name: string; visits: number } | null
   regular: { place: Place; visits: number } | null
   favourite: { place: Place; score: number } | null
-  bestDish: { name: string; place: string; points: number } | null
+  /** Round 114: `photo` is the dish's own photo, for its story card */
+  bestDish: { name: string; place: string; points: number; photo: string | null } | null
   dishesRated: number
   streak: number
   takeout: number
@@ -210,7 +211,12 @@ export function buildWrapped({
     regular: regular && regular.n >= 2 ? { place: regular.item.place, visits: regular.n } : null,
     favourite: favourite ? { place: favourite, score: Math.round(avg(favourite) * 10) / 10 } : null,
     bestDish: bestDish
-      ? { name: bestDish.d.name, place: bestDish.p.name, points: bestDish.points! }
+      ? {
+          name: bestDish.d.name,
+          place: bestDish.p.name,
+          points: bestDish.points!,
+          photo: (bestDish.d as { photo_path?: string | null }).photo_path ?? null,
+        }
       : null,
     dishesRated: dishes.filter((x) => x.points !== null).length,
     streak: bestStreak(visits.map((v) => v.visited_on)),

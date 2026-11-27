@@ -1035,3 +1035,45 @@ button.dn-row:active { opacity: 0.7; }
 .pp-thumb { width: 48px; height: 48px; flex: none; border-radius: 50%; overflow: hidden; position: relative; }
 .pp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .pp-chip { padding: 7px 12px; border-radius: 999px; background: var(--muted); font-size: 0.85rem; font-weight: 600; }
+
+/* Round 114: Wrapped in the photo-first look. Warm colours instead of the dark ones; the
+   regular, favourite and dish of the year fill the card with their photo; the summary is an
+   off-white card with white tiles and plum buttons. */
+.overlay-story { background: #2a1c22; }
+.wrap-stage { color: #fff; }
+.wrap-tone-0 { background: radial-gradient(120% 85% at 15% 0%, #b4567f, #4a1832 78%); }
+.wrap-tone-1 { background: radial-gradient(120% 85% at 85% 10%, #e5885a, #5a2414 78%); }
+.wrap-tone-2 { background: radial-gradient(120% 85% at 20% 90%, #d7a54a, #4d3210 78%); }
+.wrap-tone-3 { background: radial-gradient(120% 85% at 80% 80%, #8fa060, #2c3418 78%); }
+.wrap-tone-4 { background: radial-gradient(120% 85% at 50% 0%, #c77a5c, #3f1f1a 78%); }
+.wrap-tone-5 { background: radial-gradient(120% 85% at 0% 50%, #a0587a, #2f1426 78%); }
+.wrap-photo { position: absolute; inset: 0; z-index: 0; animation: wrap-photo-in 0.7s ease backwards; }
+.wrap-photo-img { position: absolute; inset: 0; }
+.wrap-photo-img .pf-photo-emoji { inset: 8% 0 52% 0; }
+.wrap-photo-img .pf-photo-emoji > span { font-size: 60cqmin; }
+.wrap-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 25%) 0%, transparent 28%, rgb(0 0 0 / 15%) 45%, rgb(0 0 0 / 78%) 100%); }
+.wrap-has-photo { align-items: flex-end; }
+.wrap-has-photo .wrap-card { text-align: left; width: 100%; }
+@keyframes wrap-photo-in { from { opacity: 0; transform: scale(1.06); } }
+.wrap-emoji { width: 104px; height: 104px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 3.2rem; background: rgb(255 255 255 / 16%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%); backdrop-filter: blur(6px); }
+.wrap-kicker { font-size: 0.85rem; letter-spacing: 0.12em; opacity: 0.85; }
+.wrap-big { font-weight: 400; font-family: var(--font-serif), Georgia, serif; }
+.wrap-big-text { font-size: clamp(2.4rem, 11vw, 3.8rem); line-height: 1.05; }
+.wrap-line { font-size: 1.25rem; }
+.wrap-stage-summary { background: radial-gradient(120% 85% at 50% 0%, #e9b98a, #7b2d5b 90%); }
+.wrap-sheet { background: #f3f1ec; color: #1c2a23; border-radius: 30px; padding: 22px 18px 18px; text-align: left; box-shadow: 0 20px 50px rgb(40 10 20 / 35%); }
+.wrap-sheet-kicker { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #5b6b62; }
+.wrap-sheet-title { margin: 4px 0 0; font-family: var(--font-serif), Georgia, serif; font-size: 2.1rem; font-weight: 400; line-height: 1.05; color: #7b2d5b; }
+.wrap-sheet .wrap-grid { margin: 16px 0 12px; gap: 8px; }
+.wrap-sheet .wrap-stat { background: #fff; text-align: center; box-shadow: 0 1px 2px rgb(28 42 35 / 6%); }
+.wrap-sheet .wrap-stat-value { font-weight: 400; font-family: var(--font-serif), Georgia, serif; color: #7b2d5b; }
+.wrap-sheet .wrap-stat-label { color: #5b6b62; opacity: 1; }
+.wrap-sheet .text-muted-foreground { color: #5b6b62; }
+.wrap-best { background: #fff; border-radius: 20px; padding: 0 14px; }
+.wrap-best-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.wrap-best-row + .wrap-best-row { border-top: 1px solid #e7e2d8; }
+.wrap-best-photo { width: 52px; height: 52px; flex: none; border-radius: 50%; overflow: hidden; position: relative; }
+.wrap-sheet .wrap-actions { margin-top: 14px; }
+.wrap-sheet .secondary { background: #fff; color: #1c2a23; }
+.wrap-back-link { color: #fff; }
+html[data-motion='off'] .wrap-photo { animation: none; }
