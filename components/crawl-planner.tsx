@@ -191,7 +191,7 @@ export function CrawlPlanner({
       <div className="surface flex flex-col gap-3">
         <h3 className="font-serif text-2xl font-bold">New crawl</h3>
         <p className="text-sm text-muted-foreground">
-          A few stops in a row — tacos, then dessert, then drinks. Crumbs works out the walk.
+          A few stops in a row: tacos, then dessert, then drinks. Crumbs works out the walk.
         </p>
         <div className="flex gap-2">
           <input

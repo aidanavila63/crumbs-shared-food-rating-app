@@ -141,7 +141,7 @@ export function GoodToKnow({
     if (data?.points)
       toast.success(
         next !== null && shown !== next
-          ? `Thanks! +${data.points} point${data.points === 1 ? '' : 's'} — it shows once someone else agrees`
+          ? `Thanks! +${data.points} point${data.points === 1 ? '' : 's'}. It shows once someone else agrees`
           : `Thanks! +${data.points} point${data.points === 1 ? '' : 's'}`,
       )
   }
@@ -171,7 +171,7 @@ export function GoodToKnow({
       await load()
     }
     haptic('success')
-    toast.success('Thanks — everyone who saves this place will see it')
+    toast.success('Thanks. Everyone who saves this place will see it')
     setAdding(null)
     setText('')
     setPhoto(null)
@@ -246,7 +246,7 @@ export function GoodToKnow({
       ) : (
         !helping && (
           <p className="text-sm text-muted-foreground">
-            Nothing confirmed yet — been here? Tap “Add what you know”.
+            Nothing confirmed yet. Been here? Tap “Add what you know”.
           </p>
         )
       )}
@@ -416,7 +416,7 @@ export function GoodToKnow({
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Your answers are private — only totals show. New info earns points.
+            Your answers are private. Only totals show. New info earns points.
           </p>
         </div>
       )}

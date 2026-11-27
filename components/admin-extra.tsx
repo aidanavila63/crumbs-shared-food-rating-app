@@ -333,7 +333,7 @@ export function JobsCard({ supabase, demo }: { supabase: any; demo: boolean }) {
                       ? `${timeAgo(run.started_at)} · ${
                           run.ok === null ? 'still running or cut off' : run.ok ? 'OK' : 'had a problem'
                         }${run.detail?.failed ? ` (${run.detail.failed.join(', ')})` : ''}${
-                          run.detail?.error ? ` — ${run.detail.error}` : ''
+                          run.detail?.error ? `: ${run.detail.error}` : ''
                         }${run.detail?.r2 ? ` · off-site copy: ${run.detail.r2}` : ''}`
                       : 'No run recorded yet'}
                   </span>
@@ -572,7 +572,7 @@ export function ReportsCard({ supabase, demo }: { supabase: any; demo: boolean }
           <p>
             {r.sensitive && <span className="mr-1 rounded bg-amber-100 px-1 text-xs text-amber-900">hidden until answered</span>}
             <strong>{r.restaurant}</strong> · {r.detail.replace(/_/g, ' ')}
-            {r.note ? ` — “${r.note}”` : ''}
+            {r.note ? `: “${r.note}”` : ''}
             <span className="block text-xs text-muted-foreground">
               {timeAgo(r.created_at)}
               {r.by ? ` by ${r.by}` : ''}

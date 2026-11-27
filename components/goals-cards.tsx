@@ -166,7 +166,7 @@ export function GroupGoalsCard({
       </div>
       {!goals.length && !adding && (
         <p className="text-sm text-muted-foreground">
-          Set something to aim for together this year — like 10 new cuisines.
+          Set something to aim for together this year, like 10 new cuisines.
         </p>
       )}
       {goals.map((goal) => {

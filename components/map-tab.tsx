@@ -249,7 +249,7 @@ export function MapTab({
     // a neighbourhood. Zoomed further out, the map zooms in there first.
     if (view?.zoom != null && view.zoom < EXPLORE_MIN_ZOOM) {
       setLocateTarget({ ...center })
-      toast('Zoomed in — Explore looks about 1 km around the middle of the map')
+      toast('Zoomed in. Explore looks about 1 km around the middle of the map')
     }
     const abort = new AbortController()
     exploreAbort.current = abort

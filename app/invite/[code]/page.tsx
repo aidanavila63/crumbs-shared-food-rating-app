@@ -44,7 +44,7 @@ export async function generateMetadata({
   const title = preview ? `Join ${preview.name} on Crumbs` : 'Crumbs invite'
   return {
     title,
-    description: 'Your group’s shared food map — rate places together and decide where to eat.',
+    description: 'Your group’s shared food map. Rate places together and decide where to eat.',
     openGraph: { title, description: 'You’re invited to a shared food map on Crumbs.' },
     robots: { index: false, follow: false },
   }

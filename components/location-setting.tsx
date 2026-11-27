@@ -11,7 +11,7 @@ import {
 import { Switch } from './switch'
 
 const IPHONE_TIP =
-  'On iPhone, Crumbs updates quietly only when Safari’s website Location is set to Allow: iPhone Settings → Apps → Safari → Settings for Websites → Location → Allow. (Not the Privacy → Location Services screen, where While Using the App is right.) Otherwise it uses your last spot until you tap Locate me or Nearest — it won’t pop up when you open it.'
+  'On iPhone, Crumbs updates quietly only when Safari’s website Location is set to Allow: iPhone Settings → Apps → Safari → Settings for Websites → Location → Allow. (Not the Privacy → Location Services screen, where While Using the App is right.) Otherwise it uses your last spot until you tap Locate me or Nearest, and it won’t pop up when you open it.'
 
 function isIphone() {
   return typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent)

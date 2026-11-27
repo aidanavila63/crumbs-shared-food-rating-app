@@ -42,14 +42,14 @@ const LABEL: Record<FactField, string> = {
 }
 /** Thank-you line after a contribution. Only new info earns points, so most say none. */
 export function thanks(fact: FactField, result: FactResult, differs = false) {
-  if (result.locked) return 'Sent to the restaurant — they keep this page up to date'
+  if (result.locked) return 'Sent to the restaurant. They keep this page up to date'
   const pts = result.points ? ` · +${result.points} points` : ''
   if (result.claimed && result.agree > 1)
     return `Thanks! That’s now checked by ${result.agree} people${pts}`
-  if (result.applied) return `Thanks — ${LABEL[fact].toLowerCase()} saved for everyone${pts}`
+  if (result.applied) return `${LABEL[fact]} saved for everyone${pts}`
   if (differs)
-    return `Thanks — that’s different from what’s shown. It’ll switch once one more person agrees, so check it again next time you’re there${pts}`
-  return `Thanks — saved. One more person agreeing will update it${pts}`
+    return `That’s different from what’s shown. It switches once one more person agrees${pts}`
+  return `Saved. One more person agreeing will update it${pts}`
 }
 
 /** The blue check (like verified accounts on Instagram): an approved owner runs this page. */
@@ -164,7 +164,7 @@ export function RestaurantInfoEditor({
             </p>
           ) : r.owner_verified ? (
             <p className="mb-2 text-sm text-muted-foreground">
-              The restaurant keeps these details up to date. Spot something wrong? Tell them below —
+              The restaurant keeps these details up to date. Spot something wrong? Tell them below and
               they’ll see it.
             </p>
           ) : (
@@ -258,7 +258,7 @@ export function RestaurantInfoEditor({
                         className="text-[#2f7d4f] underline"
                         onClick={() => save(f, valueOf(r, f), 'in_person')}
                       >
-                        {stale ? `${LABEL[f]} look${f === 'hours' ? '' : 's'} old — still right?` : 'Still right'}
+                        {stale ? `${LABEL[f]} look${f === 'hours' ? '' : 's'} old. Still right?` : 'Still right'}
                       </button>
                     )}
                     <button className="text-primary underline" onClick={() => setEditing(f)}>
@@ -376,7 +376,7 @@ export function FactEditor({
             className="secondary self-start !min-h-9 !px-3 text-sm"
             onText={(read) => {
               const parsed = parseHoursText(read, utc)
-              if (!parsed) return toast('Couldn’t make out the hours — type them in')
+              if (!parsed) return toast('Couldn’t make out the hours. Type them in')
               setText(hoursToText(parsed))
               setHow('photo')
             }}
@@ -444,7 +444,7 @@ export function FactEditor({
             const found = field === 'phone' ? findPhone(read) : findWebsite(read)
             if (!found)
               return toast(
-                `Couldn’t spot a ${field === 'phone' ? 'number' : 'website'} — type it in`,
+                `Couldn’t spot a ${field === 'phone' ? 'number' : 'website'}. Type it in`,
               )
             setText(found)
             setHow('photo')

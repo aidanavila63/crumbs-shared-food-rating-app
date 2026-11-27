@@ -219,7 +219,7 @@ export function QuickLogSheet({
       })
       haptic('success')
       track('quick_log', { offline, rated: !!saved, kind: (extra as any).kind ?? null })
-      if (offline) toast(`Saved on your phone — ${picked.name} will sync when you’re back online`)
+      if (offline) toast(`Saved on your phone. ${picked.name} will sync when you’re back online`)
       else toast.success(`Logged ${picked.name}`)
       // What you ordered (from the receipt) → your dishes + the restaurant's shared menu.
       if (items.length && !offline) setOrdered(picked)
@@ -258,7 +258,7 @@ export function QuickLogSheet({
         <div className="stagger mt-4 flex flex-col gap-3">
           <p className="font-semibold">What you ordered</p>
           <p className="text-sm text-muted-foreground">
-            From your receipt. Tick the right ones — they’re added to your dishes so you can rate
+            From your receipt. Tick the right ones. They’re added to your dishes so you can rate
             them.
           </p>
           {items.map((item, i) => (
@@ -404,7 +404,7 @@ export function QuickLogSheet({
             <div className="quick-stars">
               <ScoreInput value={score} scale={scale} onChange={setScore} />
             </div>
-            <p className="text-xs text-muted-foreground">Optional — you can rate later.</p>
+            <p className="text-xs text-muted-foreground">Optional. You can rate later.</p>
           </div>
           <DnCard title="Details">
           <div className="flex flex-col gap-4 pb-4">
@@ -426,9 +426,9 @@ export function QuickLogSheet({
                 onText={(text) => {
                   const total = receiptTotal(text)
                   setItems(receiptItems(text).map((item) => ({ ...item, on: true })))
-                  if (total === null) return toast('Couldn’t find a total — type it in')
+                  if (total === null) return toast('Couldn’t find a total. Type it in')
                   setSpend(total.toFixed(2))
-                  toast(`Read $${total.toFixed(2)} from the receipt — check it’s right`)
+                  toast(`Read $${total.toFixed(2)} from the receipt. Check it’s right`)
                 }}
               />
             </div>
@@ -438,7 +438,7 @@ export function QuickLogSheet({
                 className="secondary self-start !min-h-9 !px-3 text-xs"
                 onClick={() => setSpend(String(usual))}
               >
-                Usually about ${usual} here — tap to fill
+                Usually about ${usual} here. Tap to fill
               </button>
             )}
           </div>
@@ -528,7 +528,7 @@ export function QuickLogSheet({
           </div>
           </DnCard>
           <button className="primary" disabled={busy} onClick={log}>
-            {busy ? 'Logging…' : 'Log it — today'}
+            {busy ? 'Logging…' : 'Log it for today'}
           </button>
           <button
             className="text-sm text-muted-foreground underline"

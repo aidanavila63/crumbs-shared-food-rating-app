@@ -116,7 +116,7 @@ export function OrderForTable({
     }
     try {
       await navigator.clipboard.writeText(text)
-      toast.success('Copied — paste it in your chat')
+      toast.success('Copied. Paste it in your chat')
     } catch {
       toast.error('Could not share from this browser')
     }
@@ -197,7 +197,7 @@ export function OrderForTable({
             </p>
             <p className="text-xs text-muted-foreground">
               Feeds about {totals.feeds} {totals.feeds === 1 ? 'person' : 'people'}
-              {totals.feeds < people ? ` — ${people - totals.feeds} short` : ''}
+              {totals.feeds < people ? `, ${people - totals.feeds} short` : ''}
               {totals.unpriced ? ` · ${totals.unpriced} without a price` : ''}
             </p>
           </div>

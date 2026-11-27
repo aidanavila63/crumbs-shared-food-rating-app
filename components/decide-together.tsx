@@ -252,7 +252,7 @@ function NewSession({
     .filter((p) => !occasion || occasions.find((o) => o.id === occasion)!.test(p))
 
   async function start() {
-    if (pool.length < 2) return toast('Need at least 2 places — try another list or occasion')
+    if (pool.length < 2) return toast('Need at least 2 places. Try another list or occasion')
     setBusy(true)
     // No name given → "Let’s Eat Together!"
     const name = title.trim() || 'Let’s Eat Together!'
@@ -537,12 +537,12 @@ function SessionView({
                   <button
                     aria-label={myVeto === id ? `Take back your veto` : `Veto ${place.name}`}
                     aria-pressed={myVeto === id}
-                    title="One veto each — a vetoed place can’t win"
+                    title="One veto each. A vetoed place can’t win"
                     className={`vote-btn ${myVeto === id ? 'vote-veto' : ''} ${myVeto && myVeto !== id ? 'opacity-30' : ''}`}
                     onClick={() => {
                       haptic('select')
                       if (myVeto && myVeto !== id)
-                        return toast('You’ve used your veto — tap it again to take it back')
+                        return toast('You’ve used your veto. Tap it again to take it back')
                       store.veto(session.id, myVeto === id ? null : id)
                     }}
                   >
@@ -617,7 +617,7 @@ function SessionView({
             <p className="surface-soft text-sm">
               {results.everyoneDone
                 ? 'No place got a yes from everyone. Here’s how the votes landed:'
-                : 'No matches yet — waiting on votes.'}
+                : 'No matches yet. Waiting on votes.'}
             </p>
           )}
           {results.ranked
@@ -984,7 +984,7 @@ function LimitsForm({
         onClick={async () => {
           await store.setLimits(sessionId, { max_price: maxPrice, max_km: maxKm, cravings })
           haptic('success')
-          toast.success('Saved — only the overlap is shown')
+          toast.success('Saved. Only the overlap is shown')
           onSaved()
         }}
       >

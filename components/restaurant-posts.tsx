@@ -95,14 +95,14 @@ export function RestaurantPosts({
         <p key={p.id} className="text-sm">
           <span className="tag mr-1">TODAY</span>
           <strong>{p.title}</strong>
-          {p.body ? ` — ${p.body}` : ''}
+          {p.body ? `: ${p.body}` : ''}
         </p>
       ))}
       {c.limited.map((p) => (
         <p key={p.id} className="text-sm">
           <span className="tag mr-1">LIMITED</span>
           <strong>{p.title}</strong>
-          {p.body ? ` — ${p.body}` : ''}
+          {p.body ? `: ${p.body}` : ''}
           {p.ends_on ? (
             <span className="text-muted-foreground"> · {datesText(null, p.ends_on)}</span>
           ) : null}
@@ -111,13 +111,13 @@ export function RestaurantPosts({
       {c.weekly.map((p) => (
         <p key={p.id} className="text-sm text-muted-foreground">
           📅 {daysText(p.weekdays)}: <strong className="text-foreground">{p.title}</strong>
-          {p.body ? ` — ${p.body}` : ''}
+          {p.body ? `: ${p.body}` : ''}
         </p>
       ))}
       {c.news.map((p) => (
         <p key={p.id} className="text-sm">
           📣 <strong>{p.title}</strong>
-          {p.body ? ` — ${p.body}` : ''}
+          {p.body ? `: ${p.body}` : ''}
         </p>
       ))}
     </div>

@@ -77,7 +77,7 @@ export function GroupLocationsCard({
     if (error) return toast.error(error.message)
     onLocations([...locations, data as GroupLocation])
     setName('')
-    toast.success(`${clean} saved — everyone in ${group.name} can filter by it`)
+    toast.success(`${clean} saved. Everyone in ${group.name} can filter by it`)
   }
 
   async function remove(location: GroupLocation) {
@@ -140,7 +140,7 @@ export function GroupLocationsCard({
     <section className="surface settings-card">
       <h3 className="settings-heading">Group locations</h3>
       <p className="text-sm text-muted-foreground">
-        Spots everyone in {group.name} shares — the office for a lunch group, your neighbourhood,
+        Spots everyone in {group.name} shares: the office for a lunch group, your neighbourhood,
         the campus. Pick one above your places to see just what’s near it. The main one (⭐) is
         where Decide, Tonight, Surprise and Explore measure “near” from; anyone can swap it for
         themselves there. Everyone in the group can see where these are; your own saved areas in
@@ -149,7 +149,7 @@ export function GroupLocationsCard({
       <div className="flex flex-col gap-2">
         {locations.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            None yet{canEdit ? ' — add the first one below.' : '. The owner or an admin can add one.'}
+            None yet{canEdit ? '. Add the first one below.' : '. The owner or an admin can add one.'}
           </p>
         )}
         {locations.map((location) => (

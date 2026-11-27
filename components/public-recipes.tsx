@@ -259,7 +259,7 @@ function RecipeCard({
       if (error && error.code !== '23505') return toast.error(error.message)
     }
     haptic(next ? 'success' : 'tap')
-    toast(next ? 'Saved — find it in Home cooking → Saved' : 'Removed from Saved')
+    toast(next ? 'Saved. It’s in Home cooking → Saved' : 'Removed from Saved')
     onChange({ ...recipe, saved: next })
   }
 
@@ -280,7 +280,7 @@ function RecipeCard({
       reviews: recipe.reviews + (had ? 0 : 1),
       tips: [{ tip: clean, score: nextScore, by: 'You', mine: true }, ...others],
     })
-    toast.success('Thanks — saved')
+    toast.success('Saved')
   }
 
   return (
@@ -370,7 +370,7 @@ function RecipeCard({
                 .filter((t) => t.tip && !t.mine)
                 .map((t, i) => (
                   <p key={i} className="text-sm">
-                    💡 {t.tip} <span className="text-xs text-muted-foreground">— {t.by}</span>
+                    💡 {t.tip} <span className="text-xs text-muted-foreground">· {t.by}</span>
                   </p>
                 ))}
             </div>
@@ -379,7 +379,7 @@ function RecipeCard({
             className="secondary self-start !min-h-10 text-sm"
             onClick={async () => {
               const made = await makeMyVersion(supabase, demo, recipe)
-              if (made) toast.success('Your own version is in My Crumbs — change anything you like there')
+              if (made) toast.success('Your own version is in My Crumbs')
             }}
           >
             <Copy size={14} /> Make my own version

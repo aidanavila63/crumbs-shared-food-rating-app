@@ -92,7 +92,7 @@ const STEPS: Record<Device, Step[]> = {
       body: (
         <>
           Same screen, scroll down to {b('Safari Websites')} → {b('While Using the App')}. That’s
-          the best choice on this screen — there’s no Allow here, and that’s fine. Keep{' '}
+          the best choice on this screen; there’s no Allow here. Keep{' '}
           {b('Precise Location')} on so Nearest and Locate me are spot on. (Crumbs on your home
           screen uses Safari’s settings, even though it looks like its own app.)
         </>
@@ -109,8 +109,8 @@ const STEPS: Record<Device, Step[]> = {
           when iOS closes them; with {b('Allow')}, Crumbs can quietly update where you are each time
           it opens.
           <span className="mt-1 block">
-            Heads up: this lets every website you visit in Safari see your location without asking.
-            Rather not? Leave it on {b('Ask')} — Crumbs won’t pop up when it opens; it uses your last
+            This lets every website you visit in Safari see your location without asking.
+            Rather not? Leave it on {b('Ask')}. Crumbs won’t pop up when it opens; it uses your last
             spot and asks only when you tap Locate me or Nearest.
           </span>
         </>
@@ -196,13 +196,13 @@ const STEPS: Record<Device, Step[]> = {
 }
 
 const PERMISSION_TEXT: Record<Permission, (device: Device) => [string, string]> = {
-  granted: () => ['✅', 'Allowed — no popup needed'],
-  denied: () => ['⛔', 'Blocked — follow the steps below'],
+  granted: () => ['✅', 'Allowed, no popup needed'],
+  denied: () => ['⛔', 'Blocked. Follow the steps below'],
   prompt: (device) =>
     device === 'iphone'
-      ? ['🟡', 'Asks when you tap Locate me or Nearest — step 3 makes it automatic']
-      : ['🟡', 'Not decided yet — tap Test my location'],
-  unknown: () => ['❔', 'Can’t tell from here — tap Test my location'],
+      ? ['🟡', 'Asks when you tap Locate me or Nearest. Step 3 makes it automatic']
+      : ['🟡', 'Not decided yet. Tap Test my location'],
+  unknown: () => ['❔', 'Can’t tell from here. Tap Test my location'],
 }
 
 /** The Location setup page itself. */
@@ -235,7 +235,7 @@ export function LocationSetup({ onClose }: { onClose: () => void }) {
             <span>
               <span className="font-semibold">Update location when Crumbs opens</span>
               <span className="block text-sm text-muted-foreground">
-                {on ? 'On for this phone.' : 'Off — Crumbs only uses location when you tap for it.'}
+                {on ? 'On for this phone.' : 'Off. Crumbs only uses location when you tap for it.'}
               </span>
             </span>
             <Switch
@@ -302,7 +302,7 @@ export function LocationSetup({ onClose }: { onClose: () => void }) {
           </div>
           {device === 'iphone' && !home && (
             <p className="text-sm text-muted-foreground">
-              Tip: add Crumbs to your home screen (Share → {b('Add to Home Screen')}) — it opens
+              Tip: add Crumbs to your home screen (Share → {b('Add to Home Screen')}). It opens
               like an app. The steps are the same (iPad too).
             </p>
           )}

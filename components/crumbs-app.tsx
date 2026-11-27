@@ -615,14 +615,14 @@ function CrumbsShell() {
       setFirstRun('together')
       return toast.error(
         /ensure_my_crumbs|schema cache|PGRST202/i.test(error.message ?? '')
-          ? 'A private space isn’t switched on yet — start or join a group for now'
+          ? 'A private space isn’t switched on yet. Start or join a group for now'
           : error.message,
       )
     }
     haptic('success')
     data.setGroups((current) => orderSpaces([...current.filter((g) => g.id !== mine.id), mine]))
     data.setGroup(mine)
-    toast.success('My Crumbs is ready — only you can see it')
+    toast.success('My Crumbs is ready. Only you can see it')
   }
   async function createGroup() {
     if (!groupName.trim() || !data.user) return
@@ -814,7 +814,7 @@ function CrumbsShell() {
         if (error)
           return toast.error(/copy_shared_list|schema cache|PGRST202/i.test(error.message ?? '') ? 'Saving shared lists isn’t switched on yet' : error.message)
         toast.success(
-          `Saved “${copied?.name ?? 'the list'}” — ${copied?.added ?? 0} new place${copied?.added === 1 ? '' : 's'}${copied?.reused ? `, ${copied.reused} you already had` : ''}`,
+          `Saved “${copied?.name ?? 'the list'}”: ${copied?.added ?? 0} new place${copied?.added === 1 ? '' : 's'}${copied?.reused ? `, ${copied.reused} you already had` : ''}`,
         )
         data.load().catch(() => {})
       })()
@@ -1110,7 +1110,7 @@ function CrumbsShell() {
           <button
             type="button"
             className="app-header-group"
-            aria-label={`${data.group.name} — switch, create or join a group`}
+            aria-label={`${data.group.name}: switch, create or join a group`}
             onClick={() => {
               haptic('tap')
               setSwitching(true)
@@ -1185,7 +1185,7 @@ function CrumbsShell() {
         {askLocation && !touring && <LocationPrompt onDone={() => setAskLocation(false)} />}
         {data.offlineCopy && (
           <p className="next-time-note mb-4 text-sm">
-            📴 No signal — showing the copy saved on this phone (
+            📴 No signal. Showing the copy saved on this phone (
             {new Date(data.offlineCopy).toLocaleString(undefined, {
               weekday: 'short',
               hour: 'numeric',
@@ -1197,7 +1197,7 @@ function CrumbsShell() {
         {!data.demo && <DraftsReview supabase={data.supabase} onApplied={() => data.load().catch(() => {})} />}
         {me?.role === 'guest' && (
           <p className="next-time-note mb-4 text-sm">
-            👀 You’re a guest in {data.group.name} — look around as much as you like. To add or
+            👀 You’re a guest in {data.group.name}. To add or
             rate places, ask them to make you a member.
           </p>
         )}

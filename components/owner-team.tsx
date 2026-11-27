@@ -48,7 +48,7 @@ export function OwnerTeam({
     setBusy(false)
     if (error) return toast.error(notReady(error) ? 'This isn’t switched on yet' : error.message)
     haptic('success')
-    toast.success(`Invited ${data?.name ?? 'them'} — they say yes on their profile`)
+    toast.success(`Invited ${data?.name ?? 'them'} . They say yes on their profile`)
     setHandle('')
     load()
   }
@@ -86,7 +86,7 @@ export function OwnerTeam({
         <div key={p.id} className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="min-w-0 flex-1">
             {p.name}
-            {p.handle ? ` · @${p.handle}` : ''} — invited
+            {p.handle ? ` · @${p.handle}` : ''} · invited
           </span>
           <button className="text-xs font-semibold underline" onClick={() => remove(p)}>
             Cancel
@@ -141,7 +141,7 @@ export function ManagerInvites({ supabase, demo }: { supabase: any; demo: boolea
     setInvites((all) => all.filter((i) => i.restaurant_id !== invite.restaurant_id))
     if (yes) {
       haptic('success')
-      toast.success(`You help run ${invite.name} now — it’s under Your restaurants`)
+      toast.success(`You help run ${invite.name} now. It’s under Your restaurants`)
       setTimeout(() => window.location.reload(), 1200)
     }
   }

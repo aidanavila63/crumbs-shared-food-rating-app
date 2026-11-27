@@ -55,13 +55,13 @@ export function DraftsReview({ supabase, onApplied }: { supabase: any; onApplied
         <strong>
           {list.length} change{list.length === 1 ? '' : 's'} made offline
         </strong>{' '}
-        — tap to review and apply
+        · tap to review and apply
       </button>
       {open && (
         <Overlay label="Offline changes" title="Offline changes" onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-              Made while you had no signal. Apply the ones you still want — others may have changed
+              Made while you had no signal. Apply the ones you still want. Others may have changed
               things since.
             </p>
             {list.map((d) => (

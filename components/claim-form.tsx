@@ -33,7 +33,7 @@ export function ClaimForm({
   if (sent)
     return (
       <p className="mt-3 rounded-xl bg-[var(--card)] px-3 py-2 text-sm">
-        Thanks — we’ll check your claim and let you know. Once confirmed, your changes go live
+        Thanks. We’ll check your claim and let you know. Once confirmed, your changes go live
         straight away.
       </p>
     )

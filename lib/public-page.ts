@@ -283,7 +283,7 @@ export function menuSections(menu: PublicRestaurant['menu']) {
 
 /** Page description for link previews, from public facts only. */
 export function pageDescription(r: PublicRestaurant) {
-  return [metaLine(r), scoreLine(r) && `Rated ${scoreLine(r)} on Crumbs`].filter(Boolean).join(' — ')
+  return [metaLine(r), scoreLine(r) && `Rated ${scoreLine(r)} on Crumbs`].filter(Boolean).join(' · ')
 }
 
 /** Part three: Dish of the week — totals only (average score out of 100, how many groups). */

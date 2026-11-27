@@ -227,7 +227,7 @@ export function QuickCheck({
               onText={(read) => {
                 const found = readFact(field, read, utc)
                 if (!found) {
-                  toast('Couldn’t read that — type it instead')
+                  toast('Couldn’t read that. Type it instead')
                   return setTyping({ initial: null, how: 'photo' })
                 }
                 setTyping({ initial: found, how: 'photo' })

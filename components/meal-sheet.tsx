@@ -219,7 +219,7 @@ export function MealSheet({
         recipe_url: body.url || url,
       })
       haptic('success')
-      toast.success('Filled in from the page — check it over, then Save recipe')
+      toast.success('Filled in from the page. Check it over, then Save recipe')
     } finally {
       setImporting(false)
     }
@@ -656,7 +656,7 @@ export function MealSheet({
               }
             />
             <p className="text-xs text-muted-foreground">
-              Amount, measure (optional — “2 eggs” needs none) and what it is, then +.
+              Amount, measure (optional; “2 eggs” needs none) and what it is, then +.
             </p>
           </div>
 

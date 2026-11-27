@@ -208,6 +208,6 @@ export function seasonalChallenge(places: Place[], today = new Date()): Challeng
     title: rule.title,
     done: Math.min(3, visits.filter(rule.test).length),
     target: 3,
-    note: `Seasonal — until ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+    note: `Seasonal, until ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
   }
 }

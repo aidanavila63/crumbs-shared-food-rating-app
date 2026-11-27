@@ -189,7 +189,7 @@ export function PreferencesCard({
                 checked={understood}
                 onChange={(event) => setUnderstood(event.target.checked)}
               />
-              I understand — I’ll always confirm with the restaurant
+              I understand. I’ll always confirm with the restaurant
             </label>
             <div className="flex gap-2">
               <button className="secondary flex-1" onClick={() => setWaiver(false)}>
@@ -383,7 +383,7 @@ export function PreferencesCard({
                         ],
                       })
                       setAreaName('')
-                      toast.success(`${name} saved — find it above your places`)
+                      toast.success(`${name} saved. It’s above your places`)
                     },
                     () => {
                       setLocating(false)

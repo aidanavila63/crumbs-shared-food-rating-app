@@ -142,7 +142,7 @@ export function PublicProfileSettings({
         })
         if (error) throw error
         refreshPublicPages('profile')
-        toast.success(`Saved — crumbs…${profilePath((data as any).handle)}`)
+        toast.success(`Saved: crumbs…${profilePath((data as any).handle)}`)
       }
       const { data: fresh } = await supabase.rpc('my_public_profile')
       if (fresh) setMine(fresh as Mine)
@@ -173,7 +173,7 @@ export function PublicProfileSettings({
           <div>
             <p className="font-serif text-lg font-bold">Public profile</p>
             <p className="text-sm text-muted-foreground">
-              Off by default. When it&apos;s on, anyone with your link can see what you choose below —
+              Off by default. When it&apos;s on, anyone with your link can see what you choose below,
               never your email, groups or other people&apos;s ratings.
             </p>
           </div>

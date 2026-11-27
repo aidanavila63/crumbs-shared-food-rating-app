@@ -96,7 +96,7 @@ export function OwnerMenuPdf({
       if (rowError) throw rowError
       setFiles((all) => [data, ...all])
       haptic('success')
-      toast.success('Uploaded — members can open it now, and it’s queued to fill your menu')
+      toast.success('Uploaded. Members can open it now, and it’s queued to fill your menu')
     } catch (error: any) {
       toast.error(error?.message || 'Could not upload that')
     } finally {
@@ -124,7 +124,7 @@ export function OwnerMenuPdf({
       <h3 className="font-serif text-xl font-bold">Menu PDF</h3>
       <p className="text-sm text-muted-foreground">
         Upload your menu as a PDF. Members can open it straight away, and Crumbs reads it into your
-        menu for you (no typing) — PDFs are read in the order they were uploaded, near the end of
+        menu for you (no typing). PDFs are read in the order they were uploaded, near the end of
         each month.
       </p>
       <input

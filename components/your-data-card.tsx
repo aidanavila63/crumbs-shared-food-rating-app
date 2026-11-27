@@ -109,8 +109,8 @@ export function YourDataCard({
         <span>
           <span className="font-semibold">Download my data</span>
           <span className="block text-sm text-muted-foreground">
-            Everything you’ve added in all your groups — ratings, visits, dishes, private notes,
-            home cooking, details you gave restaurants and your points — as one file.
+            Everything you’ve added in all your groups (ratings, visits, dishes, private notes,
+            home cooking, details you gave restaurants and your points) as one file.
           </span>
         </span>
         <button
@@ -140,7 +140,7 @@ export function YourDataCard({
             <p>
               <strong>Stays, without your name:</strong> places, lists, plans and visits you
               added, your ratings and scores, and the restaurant details, yes/no answers, prices
-              and menu entries you gave — so your groups’ averages and everyone’s restaurant pages
+              and menu entries you gave, so your groups’ averages and everyone’s restaurant pages
               don’t change.
             </p>
             {isOwner && (

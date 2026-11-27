@@ -22,7 +22,7 @@ export function MenuReview({
   return (
     <div className="surface rise-panel flex flex-col gap-2">
       <p className="font-semibold">
-        Found {rows.length} dish{rows.length === 1 ? '' : 'es'} — tick the right ones and fix any
+        Found {rows.length} dish{rows.length === 1 ? '' : 'es'}. Tick the right ones and fix any
         typos
       </p>
       {rows.map((row, i) => (

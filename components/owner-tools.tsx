@@ -77,7 +77,7 @@ export function OwnerTaps({ tools }: { tools: OwnerTools | null }) {
   return (
     <section className="surface flex flex-col gap-2">
       <h3 className="font-serif text-xl font-bold">Taps on your page</h3>
-      <p className="text-xs text-muted-foreground">Last 30 days. Totals only — never who.</p>
+      <p className="text-xs text-muted-foreground">Last 30 days. Totals only, never who.</p>
       <div className="grid grid-cols-2 gap-2">
         {TAP_KINDS.map((k) => {
           const t = tapText(tools.taps[k.id])
@@ -252,7 +252,7 @@ export function OwnerTableQr({
   return (
     <section className="flex min-w-0 flex-col gap-7">
       <p className="os-note !mt-0">
-        A QR for your tables opens just your menu — no app, no sign-in. Everything on it comes from your Menu; here you pick how it looks.
+        A QR for your tables opens just your menu, with no app or sign-in. Everything on it comes from your Menu; here you pick how it looks.
       </p>
       {restaurant && (
         <div className="flex items-center gap-4">
@@ -367,10 +367,10 @@ export function OwnerSiteBadge({ name, tools }: { name: string; tools: OwnerTool
     navigator.clipboard
       .writeText(code)
       .then(() => toast.success('Code copied'))
-      .catch(() => toast.error('Couldn’t copy — select the code and copy it'))
+      .catch(() => toast.error('Couldn’t copy. Select the code and copy it'))
   const steps = BADGE_STEPS.find(([b]) => b === builder)?.[1] ?? []
   const share = () => {
-    const text = `Could you add this Crumbs badge to our website (${builder})?\n\n${steps.map(([t, sub], i) => `${i + 1}. ${t}${sub ? ` — ${sub}` : ''}`).join('\n')}\n\nThe code:\n${code}`
+    const text = `Could you add this Crumbs badge to our website (${builder})?\n\n${steps.map(([t, sub], i) => `${i + 1}. ${t}${sub ? `: ${sub}` : ''}`).join('\n')}\n\nThe code:\n${code}`
     if (navigator.share) navigator.share({ title: `${name}: Crumbs badge`, text }).catch(() => {})
     else window.open(`mailto:?subject=${encodeURIComponent(`${name}: Crumbs badge for our website`)}&body=${encodeURIComponent(text)}`, '_self')
   }
@@ -402,7 +402,7 @@ export function OwnerSiteBadge({ name, tools }: { name: string; tools: OwnerTool
               ))}
             </div>
             <ol className="m-0 flex list-none flex-col gap-3.5 p-0" role="tabpanel" aria-label={`${builder} steps`}>
-              {[['Copy the code', 'Tap the button below — it’s already filled in for your page'], ...steps].map(([t, sub], i) => (
+              {[['Copy the code', 'Tap the button below. It’s already filled in for your page'], ...steps].map(([t, sub], i) => (
                 <li key={i} className="flex items-start gap-3">
                   <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--primary)_12%,var(--card))] text-sm font-extrabold text-primary">{i + 1}</span>
                   <span className="flex flex-col gap-0.5 pt-0.5">
@@ -459,7 +459,7 @@ export function OwnerTags({
     if (error)
       return toast.error(notReady(error, 'owner_set_tags') ? 'Tags aren’t switched on yet' : error.message)
     haptic('success')
-    toast.success('Saved — they show on your page as “Owner says”')
+    toast.success('Saved. They show on your page as “Owner says”')
     onSaved()
   }
   return (
@@ -562,7 +562,7 @@ export function OwnerBigChange({
       return toast.error(change === 'moved' ? 'Type the new address' : 'Type the new name')
     if (change === 'closed' && !sure) return setSure(true)
     if (demo) {
-      toast.success('Done — your page shows the notice')
+      toast.success('Done. Your page shows the notice')
       return pick(null)
     }
     setBusy(true)
@@ -590,8 +590,8 @@ export function OwnerBigChange({
       haptic('success')
       toast.success(
         change === 'moved' && lat === null
-          ? 'Address changed. We couldn’t place it on the map yet — members’ map checks will fix the pin.'
-          : 'Done — your page shows the notice',
+          ? 'Address changed. We couldn’t place it on the map yet. Members’ map checks will fix the pin.'
+          : 'Done. Your page shows the notice',
       )
       pick(null)
       onSaved()
@@ -659,7 +659,7 @@ export function OwnerBigChange({
             aria-label="A note for your page (optional)"
             placeholder={
               change === 'closed'
-                ? 'A note for your page (optional) — e.g. Thank you for 12 great years'
+                ? 'A note for your page (optional), e.g. Thank you for 12 great years'
                 : 'A note for your page (optional)'
             }
             value={note}

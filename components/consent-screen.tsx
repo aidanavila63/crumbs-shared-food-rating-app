@@ -77,7 +77,7 @@ export function ConsentScreen({ supabase, onDone, onSignOut }: { supabase: any; 
           {busy ? 'Saving…' : 'Agree and continue'}
         </button>
         <button className="text-sm text-muted-foreground underline" onClick={onSignOut}>
-          Not now — sign out
+          Not now, sign out
         </button>
       </div>
     </main>

@@ -28,7 +28,7 @@ export function CravingButton({
     if (!what) return
     if (!demo) notifyMates({ type: 'craving', groupId, text: what })
     haptic('success')
-    toast.success(`Sent “craving ${what}” — they’ll get a nudge.`)
+    toast.success(`Sent “craving ${what}” . They’ll get a nudge.`)
     setText('')
     setOpen(false)
   }

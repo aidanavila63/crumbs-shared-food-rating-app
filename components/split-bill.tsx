@@ -78,7 +78,7 @@ export function SplitBill({
     }
     try {
       await navigator.clipboard.writeText(text)
-      toast.success('Copied — paste it in your chat')
+      toast.success('Copied. Paste it in your chat')
     } catch {
       toast.error('Could not share from this browser')
     }
@@ -167,7 +167,7 @@ export function SplitBill({
               </div>
               {!item.who.length && (
                 <p className="text-xs text-muted-foreground">
-                  Nobody picked — split between everyone
+                  Nobody picked, so it’s split between everyone
                 </p>
               )}
             </div>

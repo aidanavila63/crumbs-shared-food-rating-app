@@ -111,7 +111,7 @@ export function GroupSwitcher({
         }
       }
       haptic('success')
-      toast.success(`${clean} created — invite people from the Group tab`)
+      toast.success(`${clean} created. Invite people from the Group tab`)
       onCreated(made)
     } catch (error: any) {
       toast.error(error?.message || 'Could not create the group')
@@ -140,7 +140,7 @@ export function GroupSwitcher({
         mine = data
       }
       haptic('success')
-      toast.success('My Crumbs is ready — only you can see it')
+      toast.success('My Crumbs is ready. Only you can see it')
       onCreated(mine)
     } catch (error: any) {
       toast.error(
@@ -204,7 +204,7 @@ export function GroupSwitcher({
         const { error } = await supabase.rpc('request_to_join', { target: target.id })
         if (error) throw error
         haptic('success')
-        toast.success('Asked to join — you’ll see it in your groups once they say yes')
+        toast.success('Asked to join. It shows in your groups once they say yes')
         setFound(
           (all) => all?.map((g) => (g.id === target.id ? { ...g, requested: true } : g)) ?? null,
         )
@@ -411,7 +411,7 @@ export function GroupSwitcher({
                     {g.is_member
                       ? 'You’re in it'
                       : g.requested
-                        ? 'Asked — waiting for a yes'
+                        ? 'Asked, waiting for a yes'
                         : g.join_mode === 'open'
                           ? 'Join'
                           : 'Ask to join'}

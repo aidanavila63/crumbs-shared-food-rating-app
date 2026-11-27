@@ -179,7 +179,7 @@ export function OwnerPanel({ supabase, demo }: { supabase: any; demo: boolean })
         <p className="text-sm text-muted-foreground">
           Your pages show <strong>Verified by Owner</strong> to everyone on Crumbs. Only you can
           change their details; members can still send you suggestions. Your profile just says
-          “Restaurant owner” — never which one.
+          “Restaurant owner”, never which one.
         </p>
       </div>
       {list === null && <div className="skeleton h-20" />}
@@ -623,7 +623,7 @@ function OwnerNames({
           : error.message,
       )
     haptic('success')
-    toast.success('Names saved — people can find you by them now')
+    toast.success('Names saved. People can find you by them now')
     onSaved()
   }
   return (

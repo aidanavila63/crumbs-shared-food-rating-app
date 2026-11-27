@@ -16,15 +16,15 @@ export function weatherNudge(weather: Weather | null): Nudge | null {
   if (!weather) return null
   const t = Math.round(weather.temp)
   if (stormy(weather.code))
-    return { emoji: '⛈️', text: 'Stormy out — somewhere close to home tonight?', cuisines: COMFORT }
+    return { emoji: '⛈️', text: 'Stormy out. Somewhere close to home tonight?', cuisines: COMFORT }
   if (snowy(weather.code))
-    return { emoji: '❄️', text: 'Snowy — something warm and cosy?', cuisines: COMFORT }
+    return { emoji: '❄️', text: 'Snowy. Something warm and cosy?', cuisines: COMFORT }
   if (rainy(weather.code))
-    return { emoji: '🌧️', text: 'Rainy tonight — soup or ramen weather.', cuisines: COMFORT }
-  if (t <= 3) return { emoji: '🥶', text: `${t}° out — hot food weather.`, cuisines: COMFORT }
-  if (t >= 26) return { emoji: '☀️', text: `${t}° — patio, tacos or ice cream?`, cuisines: SUMMER }
+    return { emoji: '🌧️', text: 'Rainy tonight. Soup or ramen weather.', cuisines: COMFORT }
+  if (t <= 3) return { emoji: '🥶', text: `${t}° out. Hot food weather.`, cuisines: COMFORT }
+  if (t >= 26) return { emoji: '☀️', text: `${t}°. Patio, tacos or ice cream?`, cuisines: SUMMER }
   if (weather.code <= 1 && t >= 15)
-    return { emoji: '🌤️', text: `${t}° and clear — nice night to walk to dinner.`, cuisines: [] }
+    return { emoji: '🌤️', text: `${t}° and clear. Nice night to walk to dinner.`, cuisines: [] }
   return null
 }
 

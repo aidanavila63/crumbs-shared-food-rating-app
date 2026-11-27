@@ -34,7 +34,7 @@ export async function overDailyLimit(supabase: any, userId: string, kind: keyof 
     if (data.ok) return null
     return data.reason === 'personal'
       ? `That’s today’s limit for you (${data.limit}). Answering quick questions in Crumbs raises it.`
-      : 'Crumbs has used today’s budget for this — try again tomorrow.'
+      : 'Crumbs has used today’s budget for this. Try again tomorrow.'
   }
   const tier = await tierOf(supabase, userId)
   return tooManyRequests(`day:${kind}:${userId}`, tier.limits[kind], DAY)

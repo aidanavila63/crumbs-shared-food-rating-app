@@ -45,7 +45,7 @@ export function MergePlaces({
     if (error)
       return toast.error(/merge_places|schema cache|PGRST202/i.test(error.message ?? '') ? 'Merging isn’t switched on yet' : error.message)
     haptic('success')
-    toast.success(`Merged — “${other.name}” is in Recently deleted if you need it back`)
+    toast.success(`Merged. “${other.name}” is in Recently deleted if you need it back`)
     setOpen(false)
     onMerged(other.id)
   }

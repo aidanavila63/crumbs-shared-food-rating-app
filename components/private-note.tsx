@@ -90,7 +90,7 @@ export function usePrivateNote({
             op: 'delete',
             match: { place_id: placeId, user_id: userId },
           })
-    if (drafted) toast('No signal — saved on this phone as a draft')
+    if (drafted) toast('No signal. Saved on this phone as a draft')
     if (error) toast.error(error.message)
   }
 
@@ -125,7 +125,7 @@ export function PrivateNote({ note }: { note: PrivateNoteState }) {
     <div className="private-note flex flex-col gap-2">
       <label className="flex flex-col gap-1">
         <span className="text-xs font-semibold text-muted-foreground">
-          📌 Next time — shows up when you come back
+          📌 Next time · shows when you come back
         </span>
         <input
           className="field text-base"
@@ -151,7 +151,7 @@ export function PrivateNote({ note }: { note: PrivateNoteState }) {
       </label>
       <label className="flex flex-col gap-1">
         <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-          <Lock size={12} /> Private note — only you can see this
+          <Lock size={12} /> Private note · only you can see this
         </span>
         <textarea
           className="field min-h-16 text-base"

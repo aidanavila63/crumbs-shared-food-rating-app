@@ -37,7 +37,7 @@ export function LegalPage({ children, draft = LEGAL_DRAFT }: { children: React.R
         </header>
         {draft && (
           <p role="note" className="site-notice site-notice-warn mb-0">
-            Draft — Crumbs is invite-only while this is finished. Text in [square brackets] is still
+            Draft. Crumbs is invite-only while this is finished. Text in [square brackets] is still
             being decided. Questions: crumbs.foodapp@gmail.com
           </p>
         )}

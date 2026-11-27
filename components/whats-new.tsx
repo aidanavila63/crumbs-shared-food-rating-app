@@ -9,7 +9,7 @@ export const WHATS_NEW = {
   lines: [
     'A fresh look: a warm off-white page, big titles, and a tab bar that floats',
     'Want to try is a row of photo cards; places you’ve been show “4.5 /5” with a round photo',
-    'A place opens on a big photo with its name over it, round buttons (Menu where Share was — Share is under More) and your group’s scores as tiles',
+    'A place opens on a big photo with its name over it, round buttons (Menu where Share was; Share is under More) and your group’s scores as tiles',
     'Lists show a few photos from the places in them',
     'Tonight? is a big photo card; Decide together, the group feed, Memories, Log a visit, the map and recipes all show photos too',
     'Home cooking: search with a + to add a meal, Surprise me and Shopping list, Want to cook as photo cards',

@@ -96,6 +96,6 @@ test('saved table order: totals before tip, split per person, how many it feeds'
   assert.deepEqual(orderTotals(items, dishes, 4), { total: 46, each: 11.5, unpriced: 1, feeds: 9 })
   const text = orderText('Pub', 4, items, dishes)
   assert.match(text, /2× Wings \(\$28\)/)
-  assert.match(text, /Nachos \(\$18\) — shares 4/)
+  assert.match(text, /Nachos \(\$18\), shares 4/)
   assert.match(text, /About \$46 before tax and tip · ~\$12 each/)
 })

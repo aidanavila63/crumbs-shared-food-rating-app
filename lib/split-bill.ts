@@ -52,6 +52,6 @@ export function billText(
   paidBy?: string | null,
 ) {
   const lines = result.shares.map((s) => `• ${name(s.person)}: $${s.owes.toFixed(2)}`)
-  const who = paidBy ? `\n${name(paidBy)} paid — everyone else sends their share.` : ''
-  return `🧾 ${placeName} — $${result.total.toFixed(2)} total (food $${result.subtotal.toFixed(2)}, tax $${result.tax.toFixed(2)}, tip $${result.tip.toFixed(2)})\n${lines.join('\n')}${who}\n— from Crumbs`
+  const who = paidBy ? `\n${name(paidBy)} paid. Everyone else sends their share.` : ''
+  return `🧾 ${placeName}: $${result.total.toFixed(2)} total (food $${result.subtotal.toFixed(2)}, tax $${result.tax.toFixed(2)}, tip $${result.tip.toFixed(2)})\n${lines.join('\n')}${who}\nSent from Crumbs`
 }

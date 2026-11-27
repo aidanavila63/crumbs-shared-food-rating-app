@@ -26,7 +26,7 @@ export function allowanceMessage(a: Allowance, what: string) {
   if (a.reason === 'personal')
     return `That’s your ${what} for today (${a.limit}). Answering quick questions raises it.`
   if (a.reason === 'budget_day' || a.reason === 'budget_month')
-    return `Crumbs has used today’s ${what} budget — try again tomorrow.`
-  if (a.reason === 'unavailable') return 'Couldn’t check the budget just now — try again in a moment.'
+    return `Crumbs has used today’s ${what} budget. Try again tomorrow.`
+  if (a.reason === 'unavailable') return 'Couldn’t check the budget just now. Try again in a moment.'
   return 'Please sign in first'
 }

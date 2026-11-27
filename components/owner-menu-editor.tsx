@@ -196,7 +196,7 @@ export function OwnerMenu({
         </label>
         <ReadPhotoButton iconOnly label="Read a photo of your menu" className="os-icon-btn" onText={(text) => {
           const got = menuDishes(text)
-          if (!got.length) return toast('Couldn’t read dishes there — try a closer photo')
+          if (!got.length) return toast('Couldn’t read dishes there. Try a closer photo')
           add(got, 'photo')
         }} />
         {ordered.length > 1 && (

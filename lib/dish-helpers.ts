@@ -144,7 +144,7 @@ export function tableText(
     order.total !== null
       ? `\nAbout $${order.total} before tax and tip (~$${order.perHead} each)${order.missingPrices ? `, ${order.missingPrices} without a price` : ''}`
       : ''
-  return `🍽️ Order for the table at ${placeName} (${people} ${people === 1 ? 'person' : 'people'})\n${lines.join('\n')}${cost}\n— from Crumbs`
+  return `🍽️ Order for the table at ${placeName} (${people} ${people === 1 ? 'person' : 'people'})\n${lines.join('\n')}${cost}\nSent from Crumbs`
 }
 
 // ---------- #119 v2: the saved table order (shareables) ----------
@@ -184,10 +184,10 @@ export function orderText(placeName: string, people: number, items: OrderItem[],
     .filter((x) => x.dish && x.item.qty > 0)
     .map(
       ({ item, dish }) =>
-        `• ${item.qty > 1 ? `${item.qty}× ` : ''}${dish!.name}${dish!.price != null ? ` ($${(Number(dish!.price) * item.qty).toFixed(0)})` : ''}${dish!.shares && dish!.shares > 1 ? ` — shares ${dish!.shares}` : ''}`,
+        `• ${item.qty > 1 ? `${item.qty}× ` : ''}${dish!.name}${dish!.price != null ? ` ($${(Number(dish!.price) * item.qty).toFixed(0)})` : ''}${dish!.shares && dish!.shares > 1 ? `, shares ${dish!.shares}` : ''}`,
     )
   const cost = t.total
     ? `\nAbout $${t.total.toFixed(0)} before tax and tip · ~$${t.each.toFixed(0)} each${t.unpriced ? ` (+${t.unpriced} without a price)` : ''}`
     : ''
-  return `🍽️ Our order at ${placeName} (${people} ${people === 1 ? 'person' : 'people'})\n${lines.join('\n')}${cost}\n— from Crumbs`
+  return `🍽️ Our order at ${placeName} (${people} ${people === 1 ? 'person' : 'people'})\n${lines.join('\n')}${cost}\nSent from Crumbs`
 }

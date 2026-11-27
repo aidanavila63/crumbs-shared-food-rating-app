@@ -75,7 +75,7 @@ export function DishFinder({ supabase, demo }: { supabase: any; demo: boolean })
     haptic('tap')
     const spot = await locate({ maxAge: ROUGH })
     if (!spot)
-      return toast('Location isn’t available — results are sorted by how many confirmed them')
+      return toast('Location isn’t available, so results are sorted by how many confirmed them')
     setNear(spot)
     if (q.trim().length >= 3) search(spot)
   }

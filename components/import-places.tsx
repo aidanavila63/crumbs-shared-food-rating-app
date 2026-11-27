@@ -108,8 +108,8 @@ export function ImportPlaces({
 
   async function start(found: ImportItem[]) {
     const list = mergeDuplicates(found).slice(0, MAX_ITEMS)
-    if (!list.length) return toast('Didn’t find any places in that — see “Where do I get my file?”')
-    if (found.length > MAX_ITEMS) toast(`Importing the first ${MAX_ITEMS} — do the rest after`)
+    if (!list.length) return toast('Didn’t find any places in that. See “Where do I get my file?”')
+    if (found.length > MAX_ITEMS) toast(`Importing the first ${MAX_ITEMS}. Do the rest after`)
     track('import_start', { items: list.length })
     setItems(list)
     setStage('matching')
@@ -179,7 +179,7 @@ export function ImportPlaces({
       onImported(out.added, out.newLists)
       setStage('done')
     } catch (error: any) {
-      toast.error(error?.message || 'Import stopped — what was added stays')
+      toast.error(error?.message || 'Import stopped. What was added stays')
       setStage('review')
     }
   }
@@ -377,7 +377,7 @@ export function ImportPlaces({
                 <p className="font-semibold leading-5">{m.item.name}</p>
                 <p className="text-xs text-muted-foreground">
                   {m.state === 'missing'
-                    ? 'Not found — add it later with search'
+                    ? 'Not found. Add it later with search'
                     : (chosen[i] ?? m.found ?? m.options[0])?.formatted_address ||
                       'Address unknown'}
                   {m.item.rating ? ` · ★${m.item.rating}` : ''}

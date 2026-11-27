@@ -67,7 +67,7 @@ export function WebsiteCheck({
         className="chip chip-sm"
         onClick={() => {
           dismiss()
-          toast('Thanks — fix it under Info → Website')
+          toast('Fix it under Hours & info → Website')
         }}
       >
         No

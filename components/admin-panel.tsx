@@ -320,7 +320,7 @@ function ReservationsCard({ supabase, demo }: { supabase: any; demo: boolean }) 
                   {row.url}
                 </a>
               ) : (
-                <p className="text-xs text-muted-foreground">No link — the owner turned booking off.</p>
+                <p className="text-xs text-muted-foreground">No link. The owner turned booking off.</p>
               )}
               <div className="mt-2 flex items-center gap-2">
                 <input
@@ -427,7 +427,7 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
     if (body.sent) return toast.success(`Invitation emailed to ${item.email}`)
     // No email sender yet: the message to send yourself.
     await navigator.clipboard?.writeText(`${body.subject}\n\n${body.body}`).catch(() => {})
-    toast.success(`${item.email} will be let in on arrival. The invitation is copied — paste it into an email to them.`, { duration: 8000 })
+    toast.success(`${item.email} will be let in on arrival. The invitation is copied. Paste it into an email to them.`, { duration: 8000 })
   }
 
   async function remove(table: string, id: string | number, after: () => void) {
@@ -512,7 +512,7 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          Counts only — no personal data. Supabase and Vercel dashboards show storage and bandwidth.
+          Counts only, no personal data. Supabase and Vercel dashboards show storage and bandwidth.
           This is Crumbs version {buildLabel()}.
         </p>
         <p className="text-xs text-muted-foreground">
@@ -530,7 +530,7 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
               .
             </>
           ) : (
-            'PostHog analytics is off — add NEXT_PUBLIC_POSTHOG_KEY in Vercel to turn it on.'
+            'PostHog analytics is off. Add NEXT_PUBLIC_POSTHOG_KEY in Vercel to turn it on.'
           )}
         </p>
       </section>
@@ -839,7 +839,7 @@ function BudgetsCard({ supabase, demo }: { supabase: any; demo: boolean }) {
                     className={`mt-1 block ${monthPace(b.month) > b.monthly_total ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}
                   >
                     At this pace ~{monthPace(b.month)} by month end
-                    {monthPace(b.month) > b.monthly_total ? ' — it will stop at the limit' : ''}
+                    {monthPace(b.month) > b.monthly_total ? '. It will stop at the limit' : ''}
                   </span>
                 )}
               </div>
@@ -1004,7 +1004,7 @@ function PointsCard({ supabase, demo }: { supabase: any; demo: boolean }) {
     <section className="surface settings-card">
       <h3 className="settings-heading">Points</h3>
       <p className="text-sm text-muted-foreground">
-        Only new info earns points, with no daily cap — points expire instead, so tiers have to be
+        Only new info earns points, with no daily cap. Points expire instead, so tiers have to be
         kept up. Tiers decide the per-person allowances in the Spending guard.
       </p>
       <div className="grid grid-cols-2 gap-2 text-xs">
@@ -1212,7 +1212,7 @@ function ClaimsCard({ supabase, demo }: { supabase: any; demo: boolean }) {
         ? current.map((c) => (c.id === id ? { ...c, status: 'approved' } : c))
         : current.filter((c) => c.id !== id),
     )
-    toast.success(approve ? 'Approved — the page is now Verified by Owner' : 'Claim declined')
+    toast.success(approve ? 'Approved. The page is now Verified by Owner' : 'Claim declined')
   }
   async function removeOwner(c: Claim) {
     if (

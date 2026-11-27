@@ -40,7 +40,7 @@ export function ReportDetail({
     if (!detail) return
     if (demo) {
       setOpen(false)
-      return toast.success('Thanks — reported')
+      return toast.success('Reported')
     }
     setBusy(true)
     const { error } = await supabase.from('detail_reports').insert({
@@ -52,7 +52,7 @@ export function ReportDetail({
     setBusy(false)
     if (error) return toast.error(/detail_reports/.test(error.message) ? 'Reporting isn’t switched on yet' : error.message)
     haptic('success')
-    toast.success(isSensitive(detail) ? 'Thanks — it’s hidden until it’s checked' : 'Thanks — it’ll be checked')
+    toast.success(isSensitive(detail) ? 'Hidden until it’s checked' : 'Sent. It’ll be checked')
     setOpen(false)
     setDetail('')
     setNote('')

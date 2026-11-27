@@ -38,7 +38,7 @@ export function PlanHeadsUp({ plan, restaurantId, supabase, demo }: { plan: Plan
     <div className="settings-row !py-1">
       <span className="text-sm">
         <span className="font-semibold">Let the restaurant know we’re coming</span>
-        <span className="block text-xs text-muted-foreground">They see the day, time and how many — never who.</span>
+        <span className="block text-xs text-muted-foreground">They see the day, time and how many, never who.</span>
       </span>
       <Switch label="Let the restaurant know we’re coming" checked={!!on} onChange={set} />
     </div>
@@ -77,7 +77,7 @@ export function OwnerHeadsUps({ restaurantId, supabase, demo }: { restaurantId: 
         <p className="text-sm text-muted-foreground">No heads-ups yet.</p>
       )}
       <p className="text-xs text-muted-foreground">
-        Groups planning to come who chose to let you know. Never who — and not a booking.
+        Groups planning to come who chose to let you know. Never who, and not a booking.
       </p>
     </section>
   )

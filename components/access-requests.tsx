@@ -75,9 +75,9 @@ export function AccessRequestsCard({
     if (!accept) return toast(`Said no to ${person.display_name}`)
     toast(
       data?.status === 'joined'
-        ? `${person.display_name} is in — and joined ${data.group}`
+        ? `${person.display_name} is in and joined ${data.group}`
         : data?.status === 'requested'
-          ? `${person.display_name} is in — now waiting for ${data.group}’s owner`
+          ? `${person.display_name} is in. Now waiting for ${data.group}’s owner`
           : `${person.display_name} is in Crumbs`,
     )
     onReload?.()

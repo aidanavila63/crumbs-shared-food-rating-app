@@ -108,7 +108,7 @@ export function PlansCard({
                   onWent?.(plan, place)
                 }}
               >
-                Yes — log it
+                Yes, log it
               </button>
               <button
                 className="secondary !min-h-9 flex-1 text-sm"
@@ -451,7 +451,7 @@ function PlanForm({
     // A vote that ended in this plan is finished.
     if (!draft.id && draft.session_id) store.closeSession(draft.session_id)
     haptic('success')
-    toast.success(draft.id ? 'Plan updated' : 'Plan made — everyone can say if they’re in')
+    toast.success(draft.id ? 'Plan updated' : 'Plan made. Everyone can say if they’re in')
     onDone()
   }
   return (

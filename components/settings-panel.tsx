@@ -256,7 +256,7 @@ export function SettingsPanel({
           <span>
             <span className="font-semibold">Weather nudges</span>
             <span className="block text-sm text-muted-foreground">
-              “Rainy tonight — soup weather” on Decide &amp; Plan. Uses your Home or allowed
+              “Rainy tonight, soup weather” on Decide &amp; Plan. Uses your Home or allowed
               location.
             </span>
           </span>

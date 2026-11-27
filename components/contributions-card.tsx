@@ -130,7 +130,7 @@ export function ContributionsCard({
         </span>
       )}
       <p className="text-sm">
-        <strong>Your perks:</strong> {tier.perk} — {c.allowances?.ai ?? tier.limits.ai} AI ideas,{' '}
+        <strong>Your perks:</strong> {tier.perk}: {c.allowances?.ai ?? tier.limits.ai} AI ideas,{' '}
         {c.allowances?.explore ?? tier.limits.explore} Explore searches and{' '}
         {c.allowances?.menu_import ?? tier.limits.menuImport} menu imports a day, and{' '}
         {c.caps
@@ -148,7 +148,7 @@ export function ContributionsCard({
       )}
       {!!c.expiring && (
         <p className="text-sm font-semibold text-primary">
-          {c.expiring} point{c.expiring === 1 ? '' : 's'} stop counting this month — keep your tier
+          {c.expiring} point{c.expiring === 1 ? '' : 's'} stop counting this month. Keep your tier
           by adding something new.
         </p>
       )}
@@ -171,7 +171,7 @@ export function ContributionsCard({
           <li>
             Menu dishes you add (photo or typed): <strong>{rules.menu_try}</strong> for every{' '}
             {rules.menu_set}, and <strong>+{rules.menu_ok}</strong> for every {rules.menu_set} that
-            2 other people (or the restaurant) confirm — dish and price. Up to {rules.menu_queue}{' '}
+            2 other people (or the restaurant) confirm, dish and price. Up to {rules.menu_queue}{' '}
             dishes sit in your queue; extra ones wait in line and move in as spots free up
             {c.menu_active || c.menu_waiting
               ? ` (now: ${c.menu_active ?? 0} in your queue${c.menu_waiting ? `, ${c.menu_waiting} in line` : ''})`
@@ -186,7 +186,7 @@ export function ContributionsCard({
             months.
           </li>
           <li>
-            Daily limits on new details grow with your tier and are gone at the top —{' '}
+            Daily limits on new details grow with your tier and are gone at the top:{' '}
             {c.caps
               ? `today you've added ${c.caps.used.fact}${c.caps.fact === null ? '' : ` of ${c.caps.fact}`}`
               : 'more trust, more room'}

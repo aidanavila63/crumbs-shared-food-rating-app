@@ -195,7 +195,7 @@ function DishRow({
           <span className="tag text-destructive">🌶️ Hotter than {tooHot.join(', ')} likes</span>
         )}
         {fit === 'fits' && (
-          <span className="tag fit-tag" title="From what people reported — check with the restaurant">
+          <span className="tag fit-tag" title="From what people reported. Check with the restaurant">
             ✅ Fits you
           </span>
         )}
@@ -292,7 +292,7 @@ function DishRow({
       {others.map((rating) => (
         <p className="text-sm" key={rating.user_id}>
           <strong>{names[rating.user_id] ?? 'Someone'}</strong>: {dishPoints(rating)}/100
-          {rating.notes ? ` — ${rating.notes}` : ''}
+          {rating.notes ? `: ${rating.notes}` : ''}
         </p>
       ))}
       {open && (
@@ -535,7 +535,7 @@ export function PlaceSheet({
       shared = (await restaurant.share(lines, 'photo')) > 0
     } catch {}
     toast.success(
-      `Added ${added} dish${added === 1 ? '' : 'es'} from the menu photo${shared ? ` — and to ${place.name}’s menu on Crumbs` : ''}`,
+      `Added ${added} dish${added === 1 ? '' : 'es'} from the menu photo${shared ? `, and to ${place.name}’s menu on Crumbs` : ''}`,
     )
   }
   // Pick up a partner's dishes/ratings when the data reloads (skipping ones mid-undo).
@@ -568,7 +568,7 @@ export function PlaceSheet({
       CATEGORIES.some(({ key }) => next[key] !== mine?.[key])
     if (demo) {
       if (shareNow && !next.draft) setRated((prev) => ({ rating: next, at: (prev?.at ?? 0) + 1 }))
-      if (posted) toast.success('Posted — your group can see it now')
+      if (posted) toast.success('Posted. Your group can see it now')
       return
     }
     const row: Record<string, unknown> = {
@@ -595,13 +595,13 @@ export function PlaceSheet({
       op: 'upsert',
       values: row,
     })
-    if (drafted) return toast('No signal — your rating is saved on this phone as a draft')
+    if (drafted) return toast('No signal. Your rating is saved on this phone as a draft')
     if (!error && shareNow && !next.draft)
       setRated((prev) => ({ rating: v4 ? next : { score: next.score }, at: (prev?.at ?? 0) + 1 }))
     if (error) toast.error(error.message)
     else if (next.draft) return
     else if (posted || next.score !== mine?.score) {
-      if (posted) toast.success('Posted — your group can see it now')
+      if (posted) toast.success('Posted. Your group can see it now')
       track('rated', { scale, categories: CATEGORIES.some(({ key }) => next[key] != null) })
       notifyMates({ type: 'place_rating', placeId: place.id, value: next.score })
     }
@@ -828,7 +828,7 @@ export function PlaceSheet({
       values: { dish_id: dishId, user_id: userId, score: stars, points },
     })
     if (error) return toast.error(error.message)
-    if (drafted) return toast('No signal — saved on this phone as a draft')
+    if (drafted) return toast('No signal. Saved on this phone as a draft')
     if (dish)
       notifyMates({ type: 'dish_rating', placeId: place.id, dishName: dish.name, value: points })
   }
@@ -850,7 +850,7 @@ export function PlaceSheet({
       match: { dish_id: dishId, user_id: userId },
     })
     if (error) return toast.error(error.message)
-    toast(drafted ? 'No signal — saved on this phone as a draft' : 'Score removed')
+    toast(drafted ? 'No signal. Saved on this phone as a draft' : 'Score removed')
   }
   async function setDishPhoto(dishId: string, path: string | null) {
     const before = dishes
@@ -1165,7 +1165,7 @@ export function PlaceSheet({
                   {(ratingFromVisits(place.place_visits ?? [], userId)?.count ?? 0) >= 2 && (
                     <p className="text-xs text-muted-foreground">
                       Your rating comes from your {ratingFromVisits(place.place_visits ?? [], userId)!.count}{' '}
-                      visits — recent ones count most
+                      visits. Recent ones count most.
                     </p>
                   )}
                   {balanced !== null && (
@@ -1210,7 +1210,7 @@ export function PlaceSheet({
                         onClick={() => {
                           const now = mine.reasons ?? []
                           if (!on && now.length >= MAX_REASONS)
-                            return toast(`Up to ${MAX_REASONS} — tap one to swap it out`)
+                            return toast(`Up to ${MAX_REASONS}. Tap one to swap it out`)
                           haptic('select')
                           saveMine({
                             reasons: on ? now.filter((r) => r !== reason) : [...now, reason],
@@ -1226,7 +1226,7 @@ export function PlaceSheet({
               {v4 && mine?.draft ? (
                 <div className="draft-note rise-panel">
                   <span className="text-sm">
-                    <strong>📝 Draft</strong> — only you can see your rating.
+                    <strong>📝 Draft.</strong> Only you can see your rating.
                   </span>
                   <button className="primary !min-h-9 !px-4 text-sm" onClick={() => saveMine({ draft: false })}>
                     Post it
@@ -1445,7 +1445,7 @@ export function PlaceSheet({
               {me?.safe_for_me && (
                 <p className="text-xs text-muted-foreground">
                   ✅ Fits you = matches your diet with none of your allergies reported. From people’s
-                  reports only — always confirm with the restaurant.
+                  reports only. Always confirm with the restaurant.
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -1455,7 +1455,7 @@ export function PlaceSheet({
                   onText={(text) => {
                     const found = menuDishes(text)
                     if (!found.length)
-                      return toast('Couldn’t spot dishes with prices — try a closer photo')
+                      return toast('Couldn’t spot dishes with prices. Try a closer photo')
                     setMenuDraft(found)
                   }}
                 />

@@ -326,7 +326,7 @@ export function DecideTab({
                     starts_at: at.toISOString(),
                     place_id: place.id,
                   })
-                  if (id) toast.success('Plan made — everyone can say if they’re in')
+                  if (id) toast.success('Plan made. Everyone can say if they’re in')
                   setQuick(false)
                 }
               : undefined
@@ -414,7 +414,7 @@ export function DecideTab({
               place_visits: [...(place.place_visits ?? []), visit],
             }
             onPlaceUpdated(updated)
-            toast.success(`Logged ${place.name} — how was it?`)
+            toast.success(`Logged ${place.name}. How was it?`)
             onSelect?.(updated)
           }}
         />
@@ -477,7 +477,7 @@ export function DecideTab({
               <span className="min-w-0">
                 <span className="block font-semibold">{place.name}</span>
                 <span className="block text-sm text-muted-foreground">
-                  Last time {sinceText(last!)} — you loved it
+                  Last time {sinceText(last!)}. You loved it
                 </span>
               </span>
               <span className="font-serif text-xl text-primary">{show(placeAverage(place))}</span>

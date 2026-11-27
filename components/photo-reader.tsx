@@ -59,7 +59,7 @@ export function ReadPhotoButton({
     try {
       const text = await readPhotoText(file, setProgress)
       track('photo_read', { what: label, chars: text.length })
-      if (!text.trim()) toast('Couldn’t read any text — try a sharper, closer photo')
+      if (!text.trim()) toast('Couldn’t read any text. Try a sharper, closer photo')
       else onText(text)
     } catch (error: any) {
       toast.error(error?.message || 'Couldn’t read that photo')
@@ -159,7 +159,7 @@ export function AiMenuPhotoButton({
       }
       track('menu_ai', { dishes: all.length, photos: files.length })
       if (failed) toast(`Couldn’t read ${failed} of the photos`)
-      if (!all.length) toast('No dishes found — try a straighter, closer photo')
+      if (!all.length) toast('No dishes found. Try a straighter, closer photo')
       else onDishes(all)
     } catch (error: any) {
       toast.error(error?.message || 'AI reading failed')

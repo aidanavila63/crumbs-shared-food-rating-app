@@ -1,6 +1,6 @@
 'use client'
 // Round 77: the line Admin can show everyone (third pass #16), "Crumbs is read-only" while the
-// pause is on, and "Update ready — tap to refresh" when a newer version is live (#5). Looks again
+// pause is on, and "Update ready. Tap to refresh" when a newer version is live (#5). Looks again
 // when Crumbs comes back to the screen (at most every few minutes).
 import { useEffect, useState } from 'react'
 import { haptic } from '@/lib/motion'

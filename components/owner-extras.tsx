@@ -13,8 +13,8 @@ import { coveredBySpecialHours, holidaysAhead, torontoToday } from '@/lib/holida
 import { siteOrigin } from '@/lib/site'
 
 const KINDS: { id: PostKind; label: string; hint: string }[] = [
-  { id: 'special', label: '📅 Weekly special', hint: 'e.g. Half-price wings — Tue & Thu' },
-  { id: 'limited', label: '⏳ Limited time', hint: 'e.g. Pumpkin ramen — until Nov 30' },
+  { id: 'special', label: '📅 Weekly special', hint: 'e.g. Half-price wings, Tue & Thu' },
+  { id: 'limited', label: '⏳ Limited time', hint: 'e.g. Pumpkin ramen until Nov 30' },
   { id: 'closure', label: '🚫 Closed / holiday hours', hint: 'e.g. Closed Dec 24–26' },
   { id: 'news', label: '📣 News', hint: 'e.g. New patio is open' },
 ]
@@ -76,7 +76,7 @@ export function OwnerPosts({
       saved = data
     }
     haptic('success')
-    toast.success('Posted — everyone who saves your restaurant sees it')
+    toast.success('Posted. Everyone who saves your restaurant sees it')
     setPosts((all) => [saved, ...all])
     setKind(null)
     setTitle('')
@@ -121,7 +121,7 @@ export function OwnerPosts({
             className="field"
             placeholder={
               kind === 'closure'
-                ? 'Special hours instead? (e.g. Open 12–4) — optional'
+                ? 'Special hours instead? (e.g. Open 12–4, optional)'
                 : 'Details (optional)'
             }
             maxLength={400}
@@ -175,7 +175,7 @@ export function OwnerPosts({
         <div key={p.id} className="surface-soft flex items-start justify-between gap-2 text-sm">
           <span className="min-w-0">
             <strong>{p.title}</strong>
-            {p.body ? ` — ${p.body}` : ''}
+            {p.body ? `: ${p.body}` : ''}
             <span className="block text-xs text-muted-foreground">
               {KINDS.find((k) => k.id === p.kind)?.label}
               {p.kind === 'special' ? ` · ${daysText(p.weekdays)}` : ''}
@@ -305,7 +305,7 @@ export function OwnerInsights({
           Most confirmed dishes: {s.top_dishes.map((d) => `${d.name} (${d.confirms})`).join(', ')}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">Totals from everyone on Crumbs — never who.</p>
+      <p className="text-xs text-muted-foreground">Totals from everyone on Crumbs, never who.</p>
     </section>
   )
 }
@@ -542,7 +542,7 @@ export function OwnerSpecialHours({
       })
       if (error) throw error
       haptic('success')
-      toast.success('Saved — your page shows it')
+      toast.success('Saved. Your page shows it')
       onChanged()
     } catch (error: any) {
       toast.error(error?.message || 'Could not save that')
@@ -597,7 +597,7 @@ export function OwnerSpecialHours({
           <p>
             🗓 <strong>{holiday.name}</strong> is{' '}
             {new Date(`${holiday.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-            {' — '}different hours that day?
+            {'. '}Different hours that day?
           </p>
           <div className="flex flex-wrap gap-2">
             <button className="secondary !min-h-9 text-sm" disabled={busy} onClick={() => setDay(holiday.date, [])}>

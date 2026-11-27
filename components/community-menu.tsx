@@ -40,10 +40,10 @@ export function CommunityMenu({
       haptic('success')
       toast.success(
         result.sent
-          ? 'Sent to the restaurant — they keep their menu prices'
+          ? 'Sent to the restaurant. They keep their menu prices'
           : result.applied
             ? 'Price updated for everyone'
-            : 'Thanks — one more person saying the same price will update it',
+            : 'Thanks. One more person saying the same price will update it',
       )
       setPricing(null)
     } catch (error: any) {
@@ -70,13 +70,13 @@ export function CommunityMenu({
       {(menuAgeMonths(store.menu) ?? 0) >= 6 && (
         // #203 nudge for an old menu (the Menu photo button sits just above)
         <p className="next-time-note text-sm">
-          📸 This menu is {menuAgeMonths(store.menu)}+ months old — snap a{' '}
+          📸 This menu is {menuAgeMonths(store.menu)}+ months old. Snap a{' '}
           <strong>Menu photo</strong> next time you’re there to keep it right.
         </p>
       )}
       {!store.loading && !store.menu.length && (
         <p className="text-sm text-muted-foreground">
-          No menu yet. Take a <strong>Menu photo</strong> — the dishes you confirm build {placeName}
+          No menu yet. Take a <strong>Menu photo</strong>; the dishes you confirm build {placeName}
           ’s menu for everyone who saves it (just the menu, never your ratings).
         </p>
       )}
@@ -105,7 +105,7 @@ export function CommunityMenu({
                   {dish.price !== null ? (
                     <button
                       className="menu-price ml-2 font-normal text-muted-foreground"
-                      aria-label={`${dish.name} price $${dish.price} — tap if it’s different`}
+                      aria-label={`${dish.name} price $${dish.price}. Tap if it’s different`}
                       onClick={() => setPricing({ id: dish.id, text: String(dish.price) })}
                     >
                       ${Number(dish.price).toFixed(Number(dish.price) % 1 ? 2 : 0)}

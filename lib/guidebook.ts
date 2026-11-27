@@ -19,7 +19,7 @@ export const TOUR = [
   {
     emoji: '✅',
     title: 'Log visits in seconds',
-    text: 'Tap Log when you’re out: what it cost, who came, how it was. Snap the receipt to fill in what you ordered — and split the bill.',
+    text: 'Tap Log when you’re out: what it cost, who came, how it was. Snap the receipt to fill in what you ordered and split the bill.',
   },
   {
     emoji: '🎲',
@@ -54,7 +54,7 @@ export const GUIDE: { title: string; emoji: string; points: string[] }[] = [
     emoji: '⭐',
     points: [
       'Rate the place, then food, service, vibe and value if you like. “Why?” chips explain a score in one tap.',
-      'Score each visit and your rating follows your visits — recent ones count most.',
+      'Score each visit and your rating follows your visits. Recent ones count most.',
       'Blind ratings (Settings) hide others’ scores until you’ve rated.',
       'Draft ratings stay private until you post them.',
     ],
@@ -76,7 +76,7 @@ export const GUIDE: { title: string; emoji: string; points: string[] }[] = [
       'Surprise us spins the wheel over your want-to-try list.',
       'Decide together: everyone swipes; one veto each; private limits show only the overlap.',
       'Plans have RSVPs, reservation details, a calendar file and a reminder the day before.',
-      'After a plan, say if you went and if it was a good pick — suggestions learn from it.',
+      'After a plan, say if you went and if it was a good pick. Suggestions learn from it.',
     ],
   },
   {
@@ -92,7 +92,7 @@ export const GUIDE: { title: string; emoji: string; points: string[] }[] = [
     emoji: '🏗️',
     points: [
       'New details you add (hours, phone, Good to know…) earn points; points raise your tier and your daily limits.',
-      'Quick questions ask about things Crumbs doesn’t know yet — Yes, No or Snap a picture.',
+      'Quick questions ask about things Crumbs doesn’t know yet: Yes, No or Snap a picture.',
       'Own a restaurant? Claim it to get Verified by Owner, post specials and see your insights.',
     ],
   },
@@ -113,7 +113,7 @@ export const GUIDE: { title: string; emoji: string; points: string[] }[] = [
     points: [
       'Settings → Sign out on every device if you lost a phone or used a shared computer.',
       'Settings → Your data downloads everything you’ve added; you can delete your account there too.',
-      'An expired sign-in link just asks you for a new one — links work once, for about an hour.',
+      'An expired sign-in link asks you for a new one. Links work once, for an hour.',
       'When a newer Crumbs is out, “Update ready” appears at the bottom: tap it to refresh.',
     ],
   },
@@ -122,7 +122,7 @@ export const GUIDE: { title: string; emoji: string; points: string[] }[] = [
     emoji: '📴',
     points: [
       'With no signal you see the copy saved on your phone. Quick logs send themselves later.',
-      'Other changes wait as drafts — review and apply them when you’re back online.',
+      'Other changes wait as drafts. Review and apply them when you’re back online.',
     ],
   },
 ]
@@ -132,9 +132,9 @@ export const TIPS = [
   'Type @Name in a comment to notify someone.',
   'Hold the phone over a receipt in Quick log to fill in what you ordered.',
   '“Closed or full?” on a place finds a Plan B nearby.',
-  'Wrapped (Profile) is your year in food — great to share in January.',
+  'Wrapped (Profile) is your year in food. It opens in December.',
   'Settings → Remember my last choices pre-fills how you usually log.',
-  'Safe for me (Settings) marks dishes that fit your diet — always confirm allergies with the restaurant.',
+  'Safe for me (Settings) marks dishes that fit your diet. Always confirm allergies with the restaurant.',
   'Guests (Group settings) can look around your group without changing anything.',
   'A line at the top of Crumbs is a notice from Aidan (planned work or a known problem).',
 ]

@@ -161,7 +161,7 @@ export function StatsPanel({
             ))
           ) : (
             <p className="text-sm text-muted-foreground">
-              Nothing yet — tag dishes with their diet (Vegan, Gluten-free…) and allergens and
+              Nothing yet. Tag dishes with their diet (Vegan, Gluten-free…) and allergens and
               they’ll show here.
             </p>
           )}

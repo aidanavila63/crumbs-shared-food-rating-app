@@ -24,8 +24,8 @@ const fredoka = Fredoka({
 export const metadata: Metadata = {
   // Round 77: link previews use the site's real address (NEXT_PUBLIC_SITE_URL, lib/site.ts).
   metadataBase: new URL(siteUrl()),
-  title: 'Crumbs — your food map, for you and your people',
-  description: 'A food map for the places you love and the ones you want to try — yours, and shared with the people you eat with.',
+  title: 'Crumbs · your food map, for you and your people',
+  description: 'A food map for the places you love and the ones you want to try, for you and the people you eat with.',
   openGraph: {
     title: 'Crumbs',
     description: 'Save places, rate dishes, decide where to eat. For you, and the people you eat with.',

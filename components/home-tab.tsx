@@ -526,9 +526,9 @@ export function HomeTab({
             if (made.group_id === groupId) {
               setMeals((current) => [made, ...current.filter((m) => m.id !== made.id)])
               setOpenId(made.id)
-              toast.success('Your own version — change anything in Edit')
+              toast.success('Your own version. Change anything in Edit')
             } else {
-              toast.success('Your own version is in My Crumbs — change anything you like there')
+              toast.success('Your own version is in My Crumbs')
             }
           }}
           onRemoved={() => {
@@ -543,7 +543,7 @@ export function HomeTab({
             const cook = await logCook(open)
             if (!cook) return
             haptic('success')
-            toast.success('Logged — nice cooking!')
+            toast.success('Logged')
             setMeals((current) =>
               current.map((m) =>
                 m.id === open.id

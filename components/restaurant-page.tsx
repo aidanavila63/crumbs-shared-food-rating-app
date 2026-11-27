@@ -645,7 +645,7 @@ function InfoTab({
       {!data.claimed && claim && (
         <Card>
           <p className="text-sm">
-            <strong>Do you own {data.name}?</strong> Claim this page to add your hours, menu and news — it&apos;s free.
+            <strong>Do you own {data.name}?</strong> Claim this page to add your hours, menu and news. It&apos;s free.
           </p>
           {claim}
         </Card>
@@ -696,7 +696,7 @@ function ReportBox({ onReport }: { onReport: (text: string) => Promise<void> | v
           setBusy(true)
           try {
             await onReport(text.trim())
-            toast.success('Thanks — we’ll take a look')
+            toast.success('Sent. We’ll take a look')
             setOpen(false)
             setText('')
           } catch (error: any) {
@@ -738,12 +738,12 @@ function MoreSheet({
         <button type="button" className={row} onClick={onShare}>🔗 Share or copy link</button>
         <a className={row} href={directionsUrl(data)} target="_blank" rel="noopener noreferrer">📍 Directions</a>
         {onReport ? (
-          <p className={`${row} text-muted-foreground`}>🚩 Report a problem — on the Info tab</p>
+          <p className={`${row} text-muted-foreground`}>🚩 Report a problem in Hours &amp; info</p>
         ) : (
           <p className={`${row} font-normal text-muted-foreground`}>🚩 Sign in to report a problem</p>
         )}
         <p className="pt-2 text-xs text-muted-foreground">
-          {priceText(data.price_level) ? `${priceText(data.price_level)} · ` : ''}Totals come from groups on Crumbs — never names.
+          {priceText(data.price_level) ? `${priceText(data.price_level)} · ` : ''}Totals come from groups on Crumbs, never names.
         </p>
       </div>
     </Sheet>

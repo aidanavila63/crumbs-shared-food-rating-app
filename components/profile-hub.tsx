@@ -236,7 +236,7 @@ export function ProfileHub({
                 <button
                   type="button"
                   className="group-switch-chip"
-                  aria-label={`${group.name} — switch, create or join a group`}
+                  aria-label={`${group.name}: switch, create or join a group`}
                   onClick={onGroups}
                 >
                   {listEmoji(group.emoji) ? `${listEmoji(group.emoji)} ` : ''}
@@ -372,7 +372,7 @@ export function ProfileHub({
             <p className="text-sm opacity-90">
               Wrapped is an event: your year in food opens every December (until the end of
               January), and a first-half look opens every July. Keep logging visits and home
-              cooking — it builds itself.
+              cooking and it builds itself.
             </p>
           </div>
         </Overlay>

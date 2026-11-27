@@ -312,7 +312,7 @@ export function GroupSettingsCard({
               ['turns', 'Whose turn to pick', 'Crumbs tracks who chose last and who’s next.'],
               ['trips', 'Trips', 'Turn a list into a trip: city, dates, spend and its own map.'],
               ['home', 'Home cooking', 'The Home area for meals you cook yourselves.'],
-              ['weather', 'Weather nudges', '“Rainy tonight — soup weather” for everyone.'],
+              ['weather', 'Weather nudges', '“Rainy tonight, soup weather” for everyone.'],
             ] as const
           ).map(([key, label, hint]) => (
             <div className="settings-row" key={key}>
