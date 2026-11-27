@@ -111,6 +111,7 @@ export const GUIDE: { title: string; emoji: string; points: string[] }[] = [
     title: 'Your account',
     emoji: '🔐',
     points: [
+      'Settings → Accessibility has text size, bold text, higher contrast, solid backgrounds, underlined links and animations.',
       'Settings → Sign out on every device if you lost a phone or used a shared computer.',
       'Settings → Your data downloads everything you’ve added; you can delete your account there too.',
       'An expired sign-in link asks you for a new one. Links work once, for an hour.',

@@ -31,7 +31,7 @@
   --card: #ffffff;
   --card-foreground: #1c2a23;
   --muted: #e4ebe3;
-  --muted-foreground: #5f6e65;
+  --muted-foreground: #525f57; /* Round 120: was #5f6e65, too faint on the warm greys */
   --border: #d6e0d5;
   --primary: var(--accent-l);
   --primary-foreground: #ffffff;

@@ -5,7 +5,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { Sparkles, X } from 'lucide-react'
 
 export const WHATS_NEW = {
-  id: '2026-11-r113',
+  id: '2026-11-r120',
   lines: [
     'A fresh look: a warm off-white page, big titles, and a tab bar that floats',
     'Want to try is a row of photo cards; places you’ve been show “4.5 /5” with a round photo',
@@ -20,6 +20,8 @@ export const WHATS_NEW = {
     'Dark mode looks right in the new design',
     'New welcome, sign-in and first-run screens, and a Getting started card on Places for new groups',
     'Shared restaurant pages and public profiles match the rest of the app',
+    'Wrapped has a new look for this year',
+    'Settings › Accessibility: text size, bold text, higher contrast, solid backgrounds and underlined links',
   ],
 }
 

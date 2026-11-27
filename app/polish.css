@@ -1084,3 +1084,16 @@ html[data-motion='off'] .wrap-photo { animation: none; }
 .empty-card-text { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
 .empty-card-text h2, .empty-card-text p { margin: 0; }
 .map-empty .empty-art { height: 104px; }
+
+/* Round 120: Accessibility settings (Settings › Accessibility) */
+html[data-bold] body, html[data-bold] button, html[data-bold] input, html[data-bold] textarea, html[data-bold] select { font-weight: 600; }
+html[data-bold] .font-semibold, html[data-bold] .font-bold, html[data-bold] b, html[data-bold] strong { font-weight: 800; }
+:root[data-contrast][data-contrast] { --muted-foreground: #2f3a34; --border: #8c968f; --muted: #e3ddd2; }
+@media (prefers-color-scheme: dark) { :root[data-contrast][data-contrast]:not([data-theme='light']) { --muted-foreground: #dbe5de; --border: #7d8f84; --muted: #2c4134; } }
+:root[data-contrast][data-contrast][data-theme='dark'] { --muted-foreground: #dbe5de; --border: #7d8f84; --muted: #2c4134; }
+html[data-contrast] .pf-group, html[data-contrast] .dn-card, html[data-contrast] .onboard-group, html[data-contrast] .start-card, html[data-contrast] .empty-card, html[data-contrast] .rp-section { box-shadow: 0 0 0 1.5px var(--border); }
+html[data-contrast] :focus-visible { outline-width: 3px !important; }
+html[data-solid] * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html[data-solid] .app-main .tab-bar { background: var(--card) !important; }
+html[data-solid] .pf-photo-emoji > span, html[data-solid] .wrap-emoji { filter: none; }
+html[data-underline] a:not(.primary):not(.secondary):not(.onboard-pill):not(.pp-row):not(.pf-act):not(.inspection-line) { text-decoration: underline; text-underline-offset: 3px; }

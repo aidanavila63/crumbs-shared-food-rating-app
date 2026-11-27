@@ -1,11 +1,21 @@
 'use client'
 // #79 Theme (Auto / Light / Dark), accent colour and #84 text size, saved on this phone.
+// Round 120: Accessibility settings (bold text, higher contrast, solid backgrounds, underlined
+// links) live here too, applied as data attributes on <html>.
 import { useSyncExternalStore } from 'react'
 
 export type ThemeMode = 'auto' | 'light' | 'dark'
 export type Accent = 'plum' | 'tomato' | 'ocean' | 'forest' | 'saffron'
 export type TextSize = 'small' | 'default' | 'large' | 'xl'
-export type ThemePrefs = { theme: ThemeMode; accent: Accent; text: TextSize }
+export type ThemePrefs = {
+  theme: ThemeMode
+  accent: Accent
+  text: TextSize
+  bold: boolean
+  contrast: boolean
+  solid: boolean
+  underline: boolean
+}
 
 export const TEXT_SIZES: { id: TextSize; label: string }[] = [
   { id: 'small', label: 'Small' },
@@ -23,7 +33,17 @@ export const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
 ]
 
 export const THEME_KEY = 'crumbs-theme'
-const DEFAULTS: ThemePrefs = { theme: 'auto', accent: 'plum', text: 'default' }
+const DEFAULTS: ThemePrefs = {
+  theme: 'auto',
+  accent: 'plum',
+  text: 'default',
+  bold: false,
+  contrast: false,
+  solid: false,
+  underline: false,
+}
+/** Round 120: the on/off accessibility settings and the <html> attribute each one sets. */
+export const A11Y_FLAGS = ['bold', 'contrast', 'solid', 'underline'] as const
 let current = DEFAULTS
 let loaded = false
 const listeners = new Set<() => void>()
@@ -45,6 +65,10 @@ function apply() {
   else root.dataset.accent = current.accent
   if (current.text === 'default') delete root.dataset.text
   else root.dataset.text = current.text
+  for (const flag of A11Y_FLAGS) {
+    if (current[flag]) root.dataset[flag] = 'on'
+    else delete root.dataset[flag]
+  }
 }
 
 export function setThemePrefs(changes: Partial<ThemePrefs>) {

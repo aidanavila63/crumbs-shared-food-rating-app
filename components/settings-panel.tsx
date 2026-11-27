@@ -197,6 +197,32 @@ export function SettingsPanel({
             ))}
           </div>
         </div>
+        <div className="settings-row">
+          <span>
+            <span className="font-semibold">Weather nudges</span>
+            <span className="block text-sm text-muted-foreground">
+              “Rainy tonight, soup weather” on Decide &amp; Plan. Uses your Home or allowed
+              location.
+            </span>
+          </span>
+          <Switch
+            label="Weather nudges"
+            checked={weatherOn}
+            onChange={(on) => {
+              setWeatherOn(on)
+              try {
+                localStorage.setItem(WEATHER_KEY, on ? 'on' : 'off')
+              } catch {}
+            }}
+          />
+        </div>
+        <LocationSwitchRow />
+      </section>
+      {/* Round 120: Accessibility (text size, animations and vibration moved here from Look & feel) */}
+      <section className="surface settings-card" aria-labelledby="a11y-heading">
+        <h3 id="a11y-heading" className="settings-heading">
+          Accessibility
+        </h3>
         <div className="flex flex-col gap-2">
           <span className="font-semibold">Text size</span>
           <div className="segmented segmented-4" role="radiogroup" aria-label="Text size">
@@ -222,6 +248,50 @@ export function SettingsPanel({
               </button>
             ))}
           </div>
+        </div>
+        <div className="settings-row">
+          <span>
+            <span className="font-semibold">Bold text</span>
+            <span className="block text-sm text-muted-foreground">Thicker letters everywhere.</span>
+          </span>
+          <Switch
+            label="Bold text"
+            checked={!!theme.bold}
+            onChange={(on) => setThemePrefs({ bold: on })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>
+            <span className="font-semibold">Higher contrast</span>
+            <span className="block text-sm text-muted-foreground">Darker grey text and clear outlines around cards.</span>
+          </span>
+          <Switch
+            label="Higher contrast"
+            checked={!!theme.contrast}
+            onChange={(on) => setThemePrefs({ contrast: on })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>
+            <span className="font-semibold">Reduce transparency</span>
+            <span className="block text-sm text-muted-foreground">Solid backgrounds instead of see-through, frosted ones.</span>
+          </span>
+          <Switch
+            label="Reduce transparency"
+            checked={!!theme.solid}
+            onChange={(on) => setThemePrefs({ solid: on })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>
+            <span className="font-semibold">Underline links</span>
+            <span className="block text-sm text-muted-foreground">Links stand out without relying on colour.</span>
+          </span>
+          <Switch
+            label="Underline links"
+            checked={!!theme.underline}
+            onChange={(on) => setThemePrefs({ underline: on })}
+          />
         </div>
         <div className="settings-row">
           <span>
@@ -252,26 +322,6 @@ export function SettingsPanel({
             onChange={(on) => setMotionPrefs({ haptics: on })}
           />
         </div>
-        <div className="settings-row">
-          <span>
-            <span className="font-semibold">Weather nudges</span>
-            <span className="block text-sm text-muted-foreground">
-              “Rainy tonight, soup weather” on Decide &amp; Plan. Uses your Home or allowed
-              location.
-            </span>
-          </span>
-          <Switch
-            label="Weather nudges"
-            checked={weatherOn}
-            onChange={(on) => {
-              setWeatherOn(on)
-              try {
-                localStorage.setItem(WEATHER_KEY, on ? 'on' : 'off')
-              } catch {}
-            }}
-          />
-        </div>
-        <LocationSwitchRow />
       </section>
 
       <section className="surface settings-card">
