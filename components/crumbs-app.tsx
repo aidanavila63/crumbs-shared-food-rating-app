@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Wordmark } from './wordmark'
-import { useCrumbsData, type Place } from '@/hooks/use-crumbs-data'
+import { useCrumbsData, type List, type Place } from '@/hooks/use-crumbs-data'
 import { PlaceCard, placeAverage } from './place-card'
 import { EmptyMap, GettingStarted } from './getting-started'
 import { MapsProvider } from './maps-provider'
@@ -35,7 +35,7 @@ import { notifyMates } from '@/lib/push'
 import { takePendingAdd, takePendingList } from '@/lib/pending-add'
 import { askConfirm } from '@/lib/ask'
 import { HoursRefresher } from './place-hours'
-import { maskRatings, mergeMasked } from '@/lib/place-info'
+import { maskRatings, mergeMasked, openStatus } from '@/lib/place-info'
 import { haptic, motionAllowed, useMotionPrefs } from '@/lib/motion'
 import { distanceKm } from '@/lib/stats'
 import { useUserLocation } from '@/lib/use-user-location'
@@ -52,6 +52,9 @@ import { ChevronRight } from 'lucide-react'
 import { NotifyWhenIn } from './notify-when-in'
 import { StorageWarning } from './storage-warning'
 import { WrappedCard } from './wrapped-card'
+import { PickBar } from './pick-bar'
+import { headGuess } from '@/lib/value'
+import { undoableDelete } from '@/lib/undoable'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
 import { WhatsNew } from './whats-new'
@@ -338,6 +341,71 @@ function CrumbsShell() {
     [blind, data.places, userId],
   )
   const selected = view.find((place) => place.id === selectedId) ?? null
+  // #318 (Round 126): choosing several places at once (null = not choosing)
+  // #320 (Round 126): "~$22 each" on Want to try cards, from your group's visits
+  const wantCost = (place: Place) => {
+    const guess = headGuess(place, data.places, Math.max(1, data.members.length || 2))
+    return guess ? `~$${guess} each` : place.price_level ? '$'.repeat(place.price_level) : null
+  }
+  const [picking, setPicking] = useState<Set<string> | null>(null)
+  const togglePick = useCallback(
+    (place: Place) =>
+      setPicking((current) => {
+        if (!current) return current
+        const next = new Set(current)
+        if (next.has(place.id)) next.delete(place.id)
+        else next.add(place.id)
+        return next
+      }),
+    [],
+  )
+  async function pickedToList(list: List) {
+    const ids = [...(picking ?? [])].filter((id) => !list.list_places?.some((item) => item.place_id === id))
+    if (ids.length && !data.demo) {
+      const { error } = await data.supabase
+        .from('list_places')
+        .insert(ids.map((place_id) => ({ list_id: list.id, place_id, added_by: userId })))
+      if (error) return toast.error(error.message)
+    }
+    data.setLists((current) =>
+      current.map((item) =>
+        item.id === list.id
+          ? { ...item, list_places: [...(item.list_places ?? []), ...ids.map((place_id) => ({ place_id }))] }
+          : item,
+      ),
+    )
+    toast.success(ids.length ? `Added ${ids.length} to ${list.name}` : `Already in ${list.name}`)
+    setPicking(null)
+  }
+  async function pickedBeen() {
+    const ids = data.places.filter((place) => picking?.has(place.id) && place.status !== 'Been').map((place) => place.id)
+    if (ids.length && !data.demo) {
+      const { error } = await data.supabase.from('places').update({ status: 'Been' }).in('id', ids)
+      if (error) return toast.error(error.message)
+    }
+    data.setPlaces((current) => current.map((place) => (ids.includes(place.id) ? { ...place, status: 'Been' } : place)))
+    toast.success(ids.length ? `Marked ${ids.length} as Been` : 'Already marked Been')
+    setPicking(null)
+  }
+  function pickedDelete() {
+    const removed = data.places.filter((place) => picking?.has(place.id))
+    if (!removed.length) return
+    const ids = removed.map((place) => place.id)
+    undoableDelete({
+      id: `places:${ids.join(',')}`,
+      ids,
+      message: `Deleted ${removed.length} place${removed.length === 1 ? '' : 's'}`,
+      hide: () => data.setPlaces((current) => current.filter((place) => !ids.includes(place.id))),
+      restore: () =>
+        data.setPlaces((current) => [...removed.filter((place) => !current.some((item) => item.id === place.id)), ...current]),
+      commit: async () => {
+        if (data.demo) return null
+        const { error } = await data.supabase.from('places').delete().in('id', ids)
+        return error
+      },
+    })
+    setPicking(null)
+  }
   const [home, setHomeState] = useState<{ lat: number; lng: number } | null>(null)
   useEffect(() => {
     try {
@@ -430,7 +498,7 @@ function CrumbsShell() {
     }
   }, [tripList, data.places])
   const setSelected = useCallback((place: Place | null) => setSelectedId(place?.id ?? null), [])
-  const [sort, setSort] = useState<'Newest' | 'Top rated' | 'Nearest' | 'A–Z'>('Newest')
+  const [sort, setSort] = useState<(typeof SORTS)[number]>('Newest')
   const [filtering, setFiltering] = useState(false)
   // U3 / U16 (Round 87): filter by Good to know details and by "open at"
   const [factKeys, setFactKeys] = useState<string[]>([])
@@ -455,7 +523,7 @@ function CrumbsShell() {
     setQuickLog(true)
   }
   // Only asks for location once you pick "Nearest"; falls back to the Home saved in Settings.
-  const here = useUserLocation(sort === 'Nearest', { ask: true })
+  const here = useUserLocation(sort === 'Nearest' || sort === 'Open now, closest', { ask: true })
   const origin = here ?? home
   const [adding, setAdding] = useState(false)
   // Round 105: the + asks what you're adding
@@ -580,12 +648,20 @@ function CrumbsShell() {
       return [...list].sort((a, b) => score.get(b.id)! - score.get(a.id)!)
     }
     if (sort === 'A–Z') return [...list].sort((a, b) => a.name.localeCompare(b.name))
-    if (sort === 'Nearest' && origin) {
+    if ((sort === 'Nearest' || sort === 'Open now, closest') && origin) {
       const km = (place: Place) =>
         place.latitude !== null && place.longitude !== null
           ? distanceKm(origin, { lat: place.latitude, lng: place.longitude })
           : Infinity
-      return [...list].sort((a, b) => km(a) - km(b))
+      // #321 (Round 126): places open right now first (then ones with unknown hours, then
+      // closed), each closest first
+      const now = new Date()
+      const rank = (place: Place) => {
+        if (sort !== 'Open now, closest') return 0
+        const status = openStatus(place.opening_hours, now)
+        return status ? (status.open ? 0 : 2) : 1
+      }
+      return [...list].sort((a, b) => rank(a) - rank(b) || km(a) - km(b))
     }
     return list
   }, [view, filter, deferredQuery, sort, origin, area, haystacks, inFilter, factKeys, spaceFacts, openAt])
@@ -1474,7 +1550,7 @@ function CrumbsShell() {
                       }}
                     />
                   )}
-                  {sort === 'Nearest' && !origin && (
+                  {(sort === 'Nearest' || sort === 'Open now, closest') && !origin && (
                     <p className="text-xs text-muted-foreground">
                       Finding you… If location is blocked, see{' '}
                       <button
@@ -1486,6 +1562,22 @@ function CrumbsShell() {
                       </button>{' '}
                       or set Home in Settings to sort by distance.
                     </p>
+                  )}
+                  {/* #318 choose several places */}
+                  {!data.loading && filtered.length > 1 && !picking && (
+                    <button className="pick-start" onClick={() => setPicking(new Set())}>
+                      Select
+                    </button>
+                  )}
+                  {picking && (
+                    <PickBar
+                      count={picking.size}
+                      lists={plainLists}
+                      onList={pickedToList}
+                      onBeen={pickedBeen}
+                      onDelete={pickedDelete}
+                      onDone={() => setPicking(null)}
+                    />
                   )}
                   {data.loading ? (
                     <div
@@ -1499,7 +1591,7 @@ function CrumbsShell() {
                     </div>
                   ) : filtered.length ? (
                     <>
-                      {placeSections(shownPlaces, filtered, filter === 'All' && sort === 'Newest' && !deferredQuery.trim()).map(
+                      {placeSections(shownPlaces, filtered, !picking && filter === 'All' && sort === 'Newest' && !deferredQuery.trim()).map(
                         (part) =>
                           part.key === 'want' ? (
                             // Round 107: Want to try as photo cards you swipe sideways
@@ -1514,7 +1606,7 @@ function CrumbsShell() {
                                   <PhotoCard
                                     key={place.id}
                                     title={place.name}
-                                    sub={[place.cuisine, place.price_level ? '$'.repeat(place.price_level) : null]
+                                    sub={(wantCost(place)?.startsWith('~') ? [wantCost(place), place.cuisine] : [place.cuisine, wantCost(place)])
                                       .filter(Boolean)
                                       .join(' · ')}
                                     path={placePhoto(place)}
@@ -1539,7 +1631,8 @@ function CrumbsShell() {
                                       members={data.members}
                                       home={home}
                                       hidden={!!hiddenIds?.has(place.id)}
-                                      onSelect={setSelected}
+                                      onSelect={picking ? togglePick : setSelected}
+                                      picked={picking ? picking.has(place.id) : undefined}
                                       quiet={!!part.title}
                                     />
                                   ))}
@@ -1955,7 +2048,7 @@ function CrumbsShell() {
 
 /** All · Been · Want to try · Pinned (the bar itself lives in status-filter.tsx). */
 const STATUSES = ['All', 'Been', 'Want to try', 'Pinned'] as const
-const SORTS = ['Newest', 'Top rated', 'Nearest', 'A–Z'] as const
+const SORTS = ['Newest', 'Top rated', 'Nearest', 'Open now, closest', 'A–Z'] as const
 
 /** Round 105: with nothing narrowing the list, places split into "Want to try" and "Been" cards;
  *  otherwise one card. `shown` is what's drawn so far, `all` gives the counts. */

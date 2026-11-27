@@ -14,7 +14,10 @@ export function undoableDelete({
   restore,
   commit,
   delay = 6000,
+  ids = [id],
 }: {
+  /** #318: several things deleted together (all hidden from reloads until it's done) */
+  ids?: string[]
   id: string
   message: string
   hide: () => void
@@ -23,12 +26,12 @@ export function undoableDelete({
   delay?: number
 }) {
   let undone = false
-  pendingDeletes.add(id)
+  ids.forEach((one) => pendingDeletes.add(one))
   hide()
   const timer = setTimeout(async () => {
     if (undone) return
     const error = await commit()
-    pendingDeletes.delete(id)
+    ids.forEach((one) => pendingDeletes.delete(one))
     if (error) {
       restore()
       toast.error(`Couldn't delete: ${error.message}`)
@@ -41,7 +44,7 @@ export function undoableDelete({
       onClick: () => {
         undone = true
         clearTimeout(timer)
-        pendingDeletes.delete(id)
+        ids.forEach((one) => pendingDeletes.delete(one))
         restore()
       },
     },

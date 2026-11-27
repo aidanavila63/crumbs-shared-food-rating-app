@@ -51,3 +51,26 @@ export function valueScore(place: Place, usual: number | null, people = 2): Valu
           : 'Pricey for what it is'
   return { score, perHead, usual, label }
 }
+
+/**
+ * #320 (Round 126): roughly what a place will cost a person, for Want to try cards. Its own visits
+ * if it has any; otherwise the middle of what your group paid at places with the same $ level
+ * (2 or more of them). Rounded to the dollar. Null when there's nothing to go on.
+ */
+export function headGuess(
+  place: Pick<Place, 'id' | 'place_visits' | 'price_level'>,
+  all: Pick<Place, 'id' | 'place_visits' | 'price_level'>[],
+  people = 2,
+): number | null {
+  const own = costPerHead(place, people)
+  if (own !== null) return Math.round(own)
+  if (!place.price_level) return null
+  const costs = all
+    .filter((other) => other.id !== place.id && other.price_level === place.price_level)
+    .map((other) => costPerHead(other, people))
+    .filter((cost): cost is number => cost !== null)
+    .sort((a, b) => a - b)
+  if (costs.length < 2) return null
+  const mid = Math.floor(costs.length / 2)
+  return Math.round(costs.length % 2 ? costs[mid] : (costs[mid - 1] + costs[mid]) / 2)
+}

@@ -1,4 +1,5 @@
 'use client'
+import { FoodCalendar } from './food-calendar'
 import { useMemo, useState } from 'react'
 import { useCountUp } from '@/lib/motion'
 import type { Place, Profile } from '@/hooks/use-crumbs-data'
@@ -59,6 +60,8 @@ export function StatsPanel({
 
   return (
     <>
+      {/* #319 (Round 126): the month in photos */}
+      <FoodCalendar places={places} onSelect={onSelect} />
       {stats.memories.length > 0 && (
         <div className="surface flex flex-col gap-2">
           <span className="tag w-fit">On this day</span>

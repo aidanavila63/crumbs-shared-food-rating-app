@@ -1330,3 +1330,13 @@ No SQL.
 - Fix: Decide › For you's Wrapped card showed in February too, when Wrapped had already closed (tapping it said "back in July"). It now follows the same dates.
 - `lib/season.ts` + `tests/season.test.ts` (2).
 **Checks:** unit tests; typecheck; eslint 0 errors. Screens checked with the later rounds' screenshot pass.
+
+## Round 126 - Everyday: choose several places, list order, cost a head, open now sort, calendar (Nov 27, Claude)
+#318, #322, #320, #321, #319. No SQL.
+- **#318 Select** (above the Places list): tap places to choose them; a dark bar above the tab bar says "2 chosen" with **List** (add them all to a list), **Been** (mark them all Been) and **Delete** (one Undo for all of them; `undoableDelete` now holds several ids so a reload during the Undo can't bring them back). ✕ ends choosing. While choosing, the list shows as rows with tick circles.
+- **#322 In order**: an open list with 2+ places shows them numbered. Drag a row by its handle, or use the ↑ ↓ arrows (these work with VoiceOver and a keyboard). Saved as `list_places.position` (the column food crawls already use); new places go to the end. `components/reorder-list.tsx`, `lib/list-order.ts` (+ test). Crawls keep their own planner.
+- **#320** Want to try cards say "~$28 each": the place's own visits if any, otherwise the middle of what your group paid at places with the same $ level (2+ of them). Otherwise the $ signs as before. `headGuess` in `lib/value.ts` (+ test).
+- **#321** New sort, **Open now, closest**: open places first (then unknown hours, then closed), each closest first. Uses your location like Nearest, or Home from Settings.
+- **#319** Stats & memories starts with a **calendar**: a month grid where each day out shows that visit's photo (or the place's food emoji) and a count when there were several; tap a day to open the place; ‹ › for other months. `lib/food-calendar.ts` (+ test).
+- The sample group has a list now ("Date night", 3 places in order).
+**Checks:** unit tests; typecheck; eslint 0 errors; demo build in headless Chrome: Select → tick two places → the bar shows "2 chosen"; the Want to try cards show the cost.

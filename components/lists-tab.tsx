@@ -6,6 +6,8 @@ import { useShowScore } from './score-input'
 import { Photo, placePhoto, placeEmoji } from './photo-first'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { ReorderList } from './reorder-list'
+import { moved, orderedIds } from '@/lib/list-order'
 import { undoableDelete } from '@/lib/undoable'
 import type { Group, List, Place } from '@/hooks/use-crumbs-data'
 import { ShareList } from './share-list'
@@ -108,6 +110,27 @@ export function ListsTab({
         return error
       },
     })
+  }
+  // #322 (Round 126): put a list in order
+  async function reorder(list: List, from: number, to: number) {
+    const ids = moved(orderedIds(list.list_places), from, to)
+    const before = new Map((list.list_places ?? []).map((entry) => [entry.place_id, entry.position]))
+    const changed = ids.filter((id, index) => before.get(id) !== index)
+    onLists(
+      lists.map((item) =>
+        item.id === list.id
+          ? { ...item, list_places: ids.map((place_id, position) => ({ place_id, position })) }
+          : item,
+      ),
+    )
+    if (demo || !changed.length) return
+    const results = await Promise.all(
+      changed.map((place_id) =>
+        supabase.from('list_places').update({ position: ids.indexOf(place_id) }).match({ list_id: list.id, place_id }),
+      ),
+    )
+    const failed = results.find((result: any) => result.error)
+    if (failed) toast.error(`Couldn’t save the order: ${failed.error.message}`)
   }
   async function toggle(list: List, place: Place) {
     const has = list.list_places?.some((item) => item.place_id === place.id)
@@ -237,6 +260,24 @@ export function ListsTab({
               onLists={onLists}
               onShowOnMap={onShowOnMap ?? (() => {})}
             />
+          )}
+          {(active.list_places?.length ?? 0) > 1 && active.kind !== 'crawl' && (
+            <div className="mt-4 flex flex-col gap-2">
+              <h3 className="card-heading">In order</h3>
+              <ReorderList
+                items={orderedIds(active.list_places)
+                  .map((id) => places.find((place) => place.id === id))
+                  .filter((place): place is Place => !!place)}
+                label={(place) => place.name}
+                onMove={(from, to) => reorder(active, from, to)}
+                render={(place, index) => (
+                  <button className="flex w-full min-w-0 items-center gap-2 text-left" onClick={() => onSelect?.(place)}>
+                    <span className="reorder-num">{index + 1}</span>
+                    <span className="min-w-0 truncate font-semibold">{place.name}</span>
+                  </button>
+                )}
+              />
+            </div>
           )}
           <div className="mt-4 flex gap-2">
             <input

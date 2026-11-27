@@ -417,6 +417,21 @@ const demoMeals: HomeMeal[] = [
     home_meal_cooks: [],
   },
 ]
+// Round 126: a list in the sample group, so lists (and putting one in order) can be tried
+const demoLists: List[] = [
+  {
+    id: 'demo-list',
+    group_id: demoGroup.id,
+    name: 'Date night',
+    emoji: '🕯️',
+    kind: 'list',
+    list_places: [
+      { place_id: 'demo-place', position: 0 },
+      { place_id: 'demo-ramen', position: 1 },
+      { place_id: 'demo-thai', position: 2 },
+    ],
+  },
+]
 const demoMembers: Profile[] = [
   {
     id: 'demo-user',
@@ -446,7 +461,7 @@ export function useCrumbsData() {
   const [groups, setGroups] = useState<Group[]>(demo ? [demoGroup] : [])
   const [group, setGroup] = useState<Group | null>(demo ? demoGroup : null)
   const [places, setPlaces] = useState<Place[]>(demo ? demoPlaces : [])
-  const [lists, setLists] = useState<List[]>([])
+  const [lists, setLists] = useState<List[]>(demo ? demoLists : [])
   const [members, setMembers] = useState<Profile[]>(demo ? demoMembers : [])
   const [homeMeals, setHomeMeals] = useState<HomeMeal[]>(demo ? demoMeals : [])
   const [groupLocations, setGroupLocations] = useState<GroupLocation[]>([])

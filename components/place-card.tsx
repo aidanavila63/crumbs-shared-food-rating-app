@@ -2,7 +2,7 @@
 import { memo } from 'react'
 import { useShowScore } from './score-input'
 import { OutOf, Photo, placePhoto, placeEmoji } from './photo-first'
-import { ChevronRight, Pin } from 'lucide-react'
+import { Check, ChevronRight, Pin } from 'lucide-react'
 import { average5 } from '@/lib/ratings'
 import { basedOn } from '@/lib/based-on'
 import type { Place } from '@/hooks/use-crumbs-data'
@@ -20,8 +20,11 @@ export const PlaceCard = memo(function PlaceCard({
   home = null,
   hidden = false,
   quiet = false,
+  picked,
   onSelect,
 }: {
+  /** #318 (Round 126): choosing several places; true/false shows a tick circle */
+  picked?: boolean
   place: Place
   names?: Record<string, string>
   members?: Profile[]
@@ -53,9 +56,15 @@ export const PlaceCard = memo(function PlaceCard({
     <button
       type="button"
       onClick={() => onSelect(place)}
-      className="place-row text-left"
-      aria-label={`Open ${place.name}`}
+      className={`place-row text-left ${picked ? 'place-row-picked' : ''}`}
+      aria-label={picked === undefined ? `Open ${place.name}` : place.name}
+      aria-pressed={picked}
     >
+      {picked !== undefined && (
+        <span className={`pick-tick ${picked ? 'pick-tick-on' : ''}`} aria-hidden="true">
+          {picked && <Check size={14} strokeWidth={3} />}
+        </span>
+      )}
       {/* Round 107: a round photo (or a warm colour block) on the left */}
       <Photo path={placePhoto(place)} seed={place.name} emoji={placeEmoji(place)} alt="" className="place-thumb" />
       <span className="min-w-0 flex-1">
