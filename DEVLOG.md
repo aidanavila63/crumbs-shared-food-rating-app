@@ -1313,3 +1313,12 @@ No SQL. Most of #316 was already built in Round 87 (U2: a card on Places when yo
 - `tests/youre-here-today.test.ts` (2).
 **Checks:** unit tests; typecheck; eslint 0 errors.
 **Not verified:** standing in a real restaurant with location allowed.
+
+## Round 124 - Next-morning "How was …?", #317 (Nov 27, Claude)
+**SQL: `20261206_round124`** (new file; the rounds after this one add to the same file, so it's run once at the end). Admin's "newest" check now looks for it.
+- The daily job sends one notification per visit logged yesterday with no score: "How was Hana Ramen?" / "Tap to give it a score." Tapping opens the place. Only to the person who logged the visit; one per place even if they logged it twice.
+- Settings › Notifications has a new switch, **Rate yesterday's visit** (on unless switched off).
+- **The daily job moved from 2:17 am to 9:17 am Toronto time** (`vercel.json`, 14:17 UTC; 10:17 am in summer), so this and the "Coming up" plan reminders arrive in the morning. The other chores don't care what time they run.
+- `visits_to_rate(day)` (service role only); `lib/rate-nudge.ts` + test; `supabase/tests/round124_test.sql`.
+**Checks:** unit tests; typecheck; database tests on Postgres 16 (all migrations twice, every test file passes, including the new one).
+**Not verified:** a real morning notification (needs the VAPID keys and `CRON_SECRET` on Vercel, as before).

@@ -5,7 +5,10 @@
 //  #214 in the last 3 days of a month, reads queued menu PDFs with leftover AI allowance,
 //  Part three: puts the usual hours back where special (holiday/seasonal) hours have ended,
 //  Round 77: empties "Recently deleted" of anything older than 30 days,
-//  Round 78: hibernation (see the chore at the end).
+//  Round 78: hibernation (see the chore at the end),
+//  #317 (Round 124): one "How was …?" for each visit logged yesterday without a score.
+// Round 124 moved the run from 2 am to about 9 am Toronto time, so the notifications come at a
+// sensible hour (vercel.json).
 // Round 77 (E23): one chore failing no longer stops the rest (each has its own try), the run is
 // recorded (Admin → Last runs), and the weekly backup has its own scheduled job (vercel.json →
 // /api/backup, Mondays) so a slow day can't squeeze it out.
@@ -16,6 +19,7 @@ import { limitAlerts, type LimitReport } from '@/lib/limits'
 import { isMonthEnd, leftoverAi, processMenuQueue } from '@/lib/menu-queue'
 import { recordJob } from '@/lib/jobs'
 import { keepErrors } from '@/lib/server-errors'
+import { yesterdayInToronto } from '@/lib/rate-nudge'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -80,6 +84,9 @@ async function handleGET(request: Request) {
 
     // #141 Plan reminders (the day before).
     await chore('reminders', () => remindPlans(db))
+
+    // #317 Yesterday's visits with no score: one nudge each, opening the place.
+    await chore('rate_nudges', () => nudgeRatings(db))
 
     // Round 77: Recently deleted keeps things 30 days.
     await chore('deleted_purged', async () => {
@@ -153,6 +160,22 @@ async function remindPlans(db: any) {
       },
     )
     await db.from('plans').update({ reminded_at: new Date().toISOString() }).eq('id', plan.id)
+  }
+  return sent
+}
+
+/** #317 "How was Hana Ramen?" the morning after a visit logged without a score. */
+async function nudgeRatings(db: any) {
+  const { data, error } = await db.rpc('visits_to_rate', { day: yesterdayInToronto() })
+  if (error) throw new Error(error.message)
+  let sent = 0
+  for (const visit of (data ?? []) as { user_id: string; place_id: string; place: string }[]) {
+    if (!visit.place) continue
+    sent += await pushTo(db, [visit.user_id], {
+      title: `How was ${visit.place}?`,
+      body: 'Tap to give it a score.',
+      tag: `crumbs-${visit.place_id}`, // opens the place (public/sw.js)
+    })
   }
   return sent
 }

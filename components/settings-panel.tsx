@@ -28,6 +28,7 @@ const NOTIFY_TYPES = [
   ['mention', 'Mentions', 'Maya mentioned you in a comment'],
   ['reaction', 'Reactions', 'Maya reacted ❤️ to your rating of Hana Ramen'],
   ['plan', 'Plan reminders', 'Coming up: Friday dinner at Hana Ramen'],
+  ['rate', 'Rate yesterday’s visit', 'How was Hana Ramen?'],
   ['join', 'Joining', 'Sam asked to join · Maya let you in'],
 ] as const
 
