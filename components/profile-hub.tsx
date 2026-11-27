@@ -6,6 +6,8 @@ import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
 import { BarChart3, Camera, Gift, Globe2, Link2, Settings, ShieldCheck, Store, Trophy } from 'lucide-react'
 import type { Group, HomeMeal, Place, Profile } from '@/hooks/use-crumbs-data'
+import { favouritePlace } from '@/lib/banner'
+import { Photo, placeEmoji, placePhoto } from './photo-first'
 import { badges } from '@/lib/badges'
 import { haptic } from '@/lib/motion'
 import { Overlay } from './overlay'
@@ -110,6 +112,8 @@ export function ProfileHub({
   }
   const closeTop = () => onPages(pages.slice(0, -1))
   const earned = useMemo(() => badges(allPlaces, userId), [allPlaces, userId])
+  // #336 (Round 129): your favourite place behind your profile picture
+  const fav = useMemo(() => favouritePlace(allPlaces, userId), [allPlaces, userId])
   const earnedCount = earned.filter((badge) => badge.earned).length
   // #61 Wrapped is an event (Dec–Jan for the year, July for the first half); admins can peek.
   const season = wrappedSeason()
@@ -191,7 +195,12 @@ export function ProfileHub({
           }
         >
           <div className="hub">
-            <div className="hub-me">
+            <div className={`hub-me ${fav ? 'hub-me-banner' : ''}`}>
+              {fav && (
+                <div className="hub-banner" aria-hidden="true">
+                  <Photo path={placePhoto(fav)} seed={fav.name} emoji={placeEmoji(fav)} alt="" className="hub-banner-img" />
+                </div>
+              )}
               <button
                 type="button"
                 className="avatar-btn avatar-lg avatar-edit"

@@ -32,11 +32,16 @@ const WARM = [
   ['#f0c987', '#c46a3b'],
   ['#bfd8a7', '#6e9a4e'],
 ]
-/** A warm colour block picked from the name, so the same place always gets the same one. */
-export function swatch(seed: string) {
+/** The two colours of the warm block for a name (also used when drawing share pictures). */
+export function warmPair(seed: string): [string, string] {
   let hash = 0
   for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) | 0
   const [a, b] = WARM[Math.abs(hash) % WARM.length]
+  return [a, b]
+}
+/** A warm colour block picked from the name, so the same place always gets the same one. */
+export function swatch(seed: string) {
+  const [a, b] = warmPair(seed)
   return `linear-gradient(135deg, ${a}, ${b})`
 }
 

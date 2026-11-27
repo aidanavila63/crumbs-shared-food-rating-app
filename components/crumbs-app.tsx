@@ -52,6 +52,8 @@ import { ChevronRight } from 'lucide-react'
 import { NotifyWhenIn } from './notify-when-in'
 import { StorageWarning } from './storage-warning'
 import { WrappedCard } from './wrapped-card'
+// #334: the picture loads only when "Nothing matches" shows
+const PlateArt = dynamic(() => import('./empty-art').then((m) => m.PlateArt), { ssr: false })
 import { PickBar } from './pick-bar'
 import { headGuess } from '@/lib/value'
 import { undoableDelete } from '@/lib/undoable'
@@ -1651,7 +1653,10 @@ function CrumbsShell() {
                     </>
                   ) : data.places.length > 0 && filtersOn ? (
                     <div className="empty pop-in">
-                      <p className="text-4xl" aria-hidden="true">🔍</p>
+                      {/* #334 (Round 129) */}
+                      <div className="mx-auto mb-2 max-w-xs overflow-hidden rounded-[20px]">
+                        <PlateArt />
+                      </div>
                       <p className="mt-2 font-serif text-xl font-bold">Nothing matches</p>
                       <p className="mt-1 text-sm text-muted-foreground">
                         {query.trim()

@@ -24,6 +24,7 @@ import { Overlay } from './overlay'
 import { GroupSettingsCard } from './group-settings'
 import { GroupLocationsCard } from './group-locations'
 import { SharePosterCard } from './share-poster'
+import { InviteCardButton } from './invite-card-button'
 import { LeaveGroup } from './group-ownership'
 import { exportName, placesCsv, placesKml } from '@/lib/place-export'
 
@@ -254,6 +255,8 @@ export function GroupActions({
                 </div>
               )}
             </div>
+            {/* #331 (Round 129) */}
+            <InviteCardButton group={group} />
             <SharePosterCard group={group} />
           </div>
         </Overlay>

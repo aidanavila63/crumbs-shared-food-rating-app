@@ -1357,3 +1357,16 @@ No SQL.
 - **#329** After "🍳 We made it today" on a recipe with no photo: "How did it turn out? [Add a photo]", like visits.
 - `addMealsToShoppingList` (several recipes, one toast); `lib/week-plan.ts` (+ test); `round124_test` now also checks the week and the pantry (5 refusals).
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests (new SQL applied twice; the test passes).
+
+## Round 129 - Sharing pictures and notes, a new picture, profile banner (Nov 27, Claude)
+#330, #331, #332, #334, #336. No SQL. (#335 app icon: a mock only, see below.)
+- **Share** on a place (More › Share or copy link, or Share in the group section) now offers **Link**, **With a note** and **As a picture**.
+  - **#330 As a picture:** a 1080 × 1350 card drawn on the phone (nothing uploaded): the place's photo (or its colour and food emoji), name, your score (or the group's) "/5", "Ramen · $$", and "get the tonkotsu" from the top dish, with "made with Crumbs". Goes to the phone's share sheet, or downloads where pictures can't be shared. `lib/story-card.ts` (+ test).
+  - **#332 With a note:** type a line; the link opens a small page (`/n`) with the place, your note, Directions and "What's Crumbs?", and the link preview (iMessage, WhatsApp) shows the note and your first name. The note is signed by the server (`/api/share-note`, signed-in only), so nobody can make a Crumbs link that says something a member didn't write; a changed link shows "This link doesn't work". The signing key comes from `SHARE_SECRET`, or from the service role key that's already on Vercel. `lib/share-note.ts` (+ test).
+- **#331 Send an invite picture** (Group menu › Invite people): the friends picture, "Come eat with us on Crumbs", the group's emoji and name, and the code in big letters.
+- **#334** A new picture in the same style: an empty plate with crumbs, cutlery and a candle. It's on "Nothing on this plate" (page not found) and on Places' "Nothing matches"; the error page uses the cooking picture. Loaded only when shown.
+- **#336** Your favourite place (your top score; a photo, then the newest visit, break ties) is a banner behind your profile picture in the profile menu. Public profiles show their top place the same way. `lib/banner.ts` (+ test).
+- **#335 not changed:** I made a light version of the app icon to match the photo-first look and compared them; the cream one loses the cookie's white outline and stands out less on a home screen, so the plum icon stays unless Aidan prefers the light one.
+- Fix to Round 128: `home_week` added to the backup list (the backup test caught it).
+**Checks:** unit tests (308); typecheck; eslint 0 errors; demo build in headless Chrome: Share sheet with the three choices; As a picture and the invite picture drawn and downloaded (looked at both); the banner in the profile menu; page not found with the plate.
+**Not verified:** a note link's preview in iMessage (needs the live site); sharing a picture to Instagram from an iPhone.

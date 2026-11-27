@@ -1,5 +1,6 @@
 'use client'
 import { useEffect } from 'react'
+import { HomeArt } from '@/components/empty-art'
 
 export default function ErrorPage({ error, reset }: { error: Error; reset: () => void }) {
   useEffect(() => {
@@ -8,8 +9,11 @@ export default function ErrorPage({ error, reset }: { error: Error; reset: () =>
   return (
     <main className="grid min-h-screen place-items-center p-6">
       <div className="surface w-full max-w-sm text-center">
-        <p className="text-4xl">🍞</p>
-        <h1 className="mt-3 font-serif text-2xl font-bold">Something crumbled</h1>
+        {/* #334 (Round 129) */}
+        <div className="overflow-hidden rounded-[20px]">
+          <HomeArt />
+        </div>
+        <h1 className="mt-4 font-serif text-2xl font-bold">Something crumbled</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Your places are safe. Try again, and if it keeps happening, reload the app.
         </p>

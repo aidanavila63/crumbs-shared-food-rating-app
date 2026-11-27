@@ -1163,3 +1163,12 @@ html[data-motion='off'] .reorder-row { transition: none; }
 .week-day-label b { color: var(--foreground); }
 .week-meal { display: flex; align-items: center; gap: 4px; font-size: 0.82rem; font-weight: 700; line-height: 1.2; }
 .week-add { margin-top: auto; display: grid; place-items: center; height: 30px; border-radius: 12px; color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+
+/* #336 (Round 129): your favourite place behind your profile picture */
+.hub-me-banner { position: relative; align-self: stretch; padding-top: 92px; }
+.hub-banner { position: absolute; top: 0; left: 0; right: 0; height: 140px; border-radius: 24px; overflow: hidden; }
+.hub-banner-img { position: absolute; inset: 0; }
+.hub-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgb(0 0 0 / 22%)); }
+.hub-me-banner > .avatar-btn { position: relative; z-index: 1; box-shadow: 0 0 0 4px var(--background), 0 6px 18px rgb(28 42 35 / 18%); }
+.pp-head-banner { position: relative; padding-top: 92px; }
+.pp-head-banner > .pp-avatar { position: relative; z-index: 1; box-shadow: 0 0 0 4px var(--background), 0 6px 18px rgb(28 42 35 / 18%); }

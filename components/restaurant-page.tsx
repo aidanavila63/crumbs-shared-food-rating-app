@@ -63,6 +63,7 @@ const COURSE: Record<string, string> = {
 }
 
 export function RestaurantPage({
+  onShareChoices,
   data,
   ourGroup,
   ourSub,
@@ -98,6 +99,8 @@ export function RestaurantPage({
   onLog?: () => void
   /** "Report a problem" from the More sheet (signed-in people only) */
   onReport?: (text: string) => Promise<void> | void
+  /** #330/#332 (Round 129): in a group, Share opens the choices (link, with a note, as a picture) */
+  onShareChoices?: () => void
   /** public page only: the owner's claim box (shown only while claims are open) */
   claim?: React.ReactNode
   /** already on this group's list */
@@ -379,7 +382,7 @@ export function RestaurantPage({
         <MoreSheet
           data={data}
           site={site}
-          onShare={share}
+          onShare={onShareChoices ?? share}
           onClose={() => setMore(false)}
           onReport={onReport}
         />
@@ -735,7 +738,16 @@ function MoreSheet({
             🌐 Website <span className="ml-auto text-sm font-normal text-muted-foreground">{siteLabel(site)}</span>
           </a>
         )}
-        <button type="button" className={row} onClick={onShare}>🔗 Share or copy link</button>
+        <button
+          type="button"
+          className={row}
+          onClick={() => {
+            onClose()
+            onShare()
+          }}
+        >
+          🔗 Share or copy link
+        </button>
         <a className={row} href={directionsUrl(data)} target="_blank" rel="noopener noreferrer">📍 Directions</a>
         {onReport ? (
           <p className={`${row} text-muted-foreground`}>🚩 Report a problem in Hours &amp; info</p>

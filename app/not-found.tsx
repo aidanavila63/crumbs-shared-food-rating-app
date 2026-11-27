@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Wordmark } from '@/components/wordmark'
+import { PlateArt } from '@/components/empty-art'
 
 // Third pass #8: a Crumbs page for links that go nowhere (an old restaurant address, a typo),
 // instead of the plain framework page.
@@ -10,9 +11,9 @@ export default function NotFound() {
         <div className="flex justify-center">
           <Wordmark height={34} />
         </div>
-        <p className="mt-8 text-5xl" aria-hidden="true">
-          🍽️
-        </p>
+        <div className="mt-6 overflow-hidden rounded-[20px]">
+          <PlateArt />
+        </div>
         <h1 className="mt-4 font-serif text-3xl font-bold">Nothing on this plate</h1>
         <p className="mt-3 leading-6 text-muted-foreground">
           That page doesn’t exist (or moved). A restaurant’s page may have a new address.

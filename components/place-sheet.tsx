@@ -1,5 +1,5 @@
 'use client'
-import { House, RefreshCw, Star, ThumbsDown, ThumbsUp, UtensilsCrossed } from 'lucide-react'
+import { House, Image as ImageIcon, Link2, MessageSquareQuote, RefreshCw, Star, ThumbsDown, ThumbsUp, UtensilsCrossed } from 'lucide-react'
 import { track } from '@/lib/analytics'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -16,7 +16,10 @@ import type {
 } from '@/hooks/use-crumbs-data'
 import { RatingStars } from './rating-stars'
 import { ScoreDisplay, ScoreInput, useShowScore } from './score-input'
-import { OutOf, PfHead, PfStrip, placePhoto } from './photo-first'
+import { OutOf, PfHead, PfStrip, placeEmoji, placePhoto, warmPair } from './photo-first'
+import { DnCard, DnRow } from './diner-ui'
+import { askText } from '@/lib/ask'
+import { photoUrl } from '@/lib/photos'
 import { InspectionLine } from './inspection-line'
 import { ReactionBar } from './social'
 import {
@@ -962,7 +965,53 @@ export function PlaceSheet({
       },
     })
   }
+  // #330 / #332 (Round 129): share as a link, with your own note, or as a picture
+  const [sharing, setSharing] = useState(false)
+  async function shareWithNote() {
+    setSharing(false)
+    const note = await askText('Your note on the link', '', 'Share')
+    if (!note?.trim()) return
+    try {
+      const response = await fetch('/api/share-note', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ n: place.name, a: place.formatted_address ?? '', c: place.cuisine ?? '', t: note }),
+      })
+      const answer = await response.json().catch(() => ({}))
+      if (!response.ok || !answer.url) throw new Error(answer.error || 'Couldn’t make the link')
+      if (navigator.share) await navigator.share({ title: place.name, text: note.trim(), url: answer.url })
+      else {
+        await navigator.clipboard.writeText(`${note.trim()}\n${answer.url}`)
+        toast.success('Link copied')
+      }
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') toast.error(demo ? 'Not in the sample group' : error.message)
+    }
+  }
+  async function sharePicture() {
+    setSharing(false)
+    const mine = place.place_ratings.find((rating) => rating.user_id === userId)?.score
+    const shown = mine ?? (place.place_ratings.length ? average5(place.place_ratings) : null)
+    const best = mustTry(dishes)[0]
+    try {
+      const { ratingCard, sharePicture: send } = await import('@/lib/story-card')
+      const blob = await ratingCard({
+        name: place.name,
+        score: shown ? shown.toFixed(1) : null,
+        line: best ? `get the ${best.name.toLowerCase()}` : null,
+        sub: [place.cuisine, place.price_level ? '$'.repeat(place.price_level) : null].filter(Boolean).join(' · ') || null,
+        photo: photoUrl(placePhoto(place)),
+        emoji: placeEmoji(place),
+        warm: warmPair(place.name),
+      })
+      const how = await send(blob, `${place.name.replace(/[^\w -]/g, '').slice(0, 40) || 'crumbs'}.png`)
+      if (how === 'saved') toast.success('Picture saved')
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') toast.error('Couldn’t make the picture')
+    }
+  }
   async function sharePlace() {
+    setSharing(false)
     const url =
       place.google_maps_url ||
       `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name} ${place.formatted_address || ''}`)}`
@@ -1689,7 +1738,7 @@ export function PlaceSheet({
           >
             Directions
           </a>
-          <button className="secondary" onClick={sharePlace}>
+          <button className="secondary" onClick={() => setSharing(true)}>
             Share
           </button>
           {mayDeletePlace(group, place, userId, me?.role) && (
@@ -1752,6 +1801,7 @@ export function PlaceSheet({
               <ClaimForm restaurantId={place.restaurant_id} name={place.name} supabase={supabase} />
             ) : undefined
           }
+          onShareChoices={() => setSharing(true)}
           onReport={async (text) => {
             if (demo) return
             const { error } = await supabase
@@ -1769,6 +1819,16 @@ export function PlaceSheet({
       ) : (
         groupBody
       )}
+        {sharing && (
+          <Sheet label="Share" onClose={() => setSharing(false)}>
+            <h2 className="mb-3 font-serif text-2xl font-bold">Share {place.name}</h2>
+            <DnCard>
+              <DnRow icon={<Link2 size={18} />} title="Link" sub="Where it is, for anyone" onClick={sharePlace} />
+              <DnRow icon={<MessageSquareQuote size={18} />} title="With a note" sub="Your words show on the link preview" onClick={shareWithNote} />
+              <DnRow icon={<ImageIcon size={18} />} title="As a picture" sub="Photo, score and what to order" onClick={sharePicture} />
+            </DnCard>
+          </Sheet>
+        )}
       {planBOpen && onOpenPlace && (
         <PlanB
           place={place}

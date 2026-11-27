@@ -64,7 +64,13 @@ export function PublicProfileView({ profile }: { profile: PublicProfile | null }
     : { lat: 43.65, lng: -79.38 }
   return (
     <OnboardPage right={open}>
-      <header className="flex flex-col items-center gap-2 text-center">
+      <header className={`flex flex-col items-center gap-2 text-center ${profile.places[0] ? 'pp-head-banner' : ''}`}>
+        {/* #336 (Round 129): their top place behind the picture */}
+        {profile.places[0] && (
+          <div className="hub-banner" aria-hidden="true">
+            <Photo path={null} seed={profile.places[0].name} emoji={placeEmoji(profile.places[0])} alt="" className="hub-banner-img" />
+          </div>
+        )}
         <div className="pp-avatar">
           {profile.avatar_url ? (
             // eslint-disable-next-line @next/next/no-img-element
