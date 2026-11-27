@@ -1077,3 +1077,10 @@ button.dn-row:active { opacity: 0.7; }
 .wrap-sheet .secondary { background: #fff; color: #1c2a23; }
 .wrap-back-link { color: #fff; }
 html[data-motion='off'] .wrap-photo { animation: none; }
+
+/* Round 117: empty screens get a picture, a title, a line and one button */
+.empty-card { background: var(--card); border-radius: 24px; overflow: hidden; box-shadow: 0 1px 2px rgb(28 42 35 / 5%); }
+.empty-art { height: 150px; }
+.empty-card-text { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+.empty-card-text h2, .empty-card-text p { margin: 0; }
+.map-empty .empty-art { height: 104px; }

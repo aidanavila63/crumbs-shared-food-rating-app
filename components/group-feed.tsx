@@ -1,4 +1,6 @@
 'use client'
+import { EmptyCard } from './empty-art'
+import { FriendsArt } from './first-run-art'
 import { useState } from 'react'
 import { Bookmark, CalendarDays, CookingPot, House, Star, UserPlus, UtensilsCrossed } from 'lucide-react'
 import { DnCard } from './diner-ui'
@@ -134,11 +136,9 @@ export function ActivityFeed({
   return (
     <>
       {items.length === 0 && (
-        <DnCard title="What’s new">
-          <p className="pb-4 text-sm text-muted-foreground">
-            Nothing yet. Adds, ratings, visits and home cooking show up here.
-          </p>
-        </DnCard>
+        <EmptyCard art={<FriendsArt />} title="Nothing new yet">
+          Adds, ratings, visits and home cooking from your group show up here.
+        </EmptyCard>
       )}
       {thisWeek.length > 0 && (
         <DnCard title="This week" className="feed-card">

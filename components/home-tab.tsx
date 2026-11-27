@@ -1,5 +1,6 @@
 'use client'
 // #77 Home cooking: meals you make yourselves, kept apart from restaurants.
+import { EmptyCard, HomeArt } from './empty-art'
 import { track } from '@/lib/analytics'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -497,15 +498,13 @@ export function HomeTab({
               )
             })()
           ) : (
-            <div className="surface flex flex-col items-center gap-2 text-center">
-              <ChefHat size={36} className="text-primary" />
-              <p className="font-semibold">
-                {meals.length ? 'Nothing here yet.' : 'No home meals yet.'}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Add the things you cook together and the ones you want to try making.
-              </p>
-            </div>
+            <EmptyCard
+              art={<HomeArt />}
+              title={meals.length ? 'Nothing here yet' : 'No home meals yet'}
+              action={meals.length ? undefined : { label: 'Add a meal', onClick: () => setAdding(true) }}
+            >
+              Add what you cook together and what you want to try making.
+            </EmptyCard>
           )}
         </div>
       )}

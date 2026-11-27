@@ -1,4 +1,5 @@
 'use client'
+import { EmptyCard, ListsArt } from './empty-art'
 import { NearbyOffList, centreOf } from './nearby-off-list'
 import { listEmoji } from '@/lib/group-look'
 import { useShowScore } from './score-input'
@@ -386,12 +387,16 @@ export function ListsTab({
         </div>
       )}
       {!lists.length && !active && (
-        <div className="empty">
-          <p className="font-serif text-xl font-bold">Make a list for your next craving</p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Keep date nights, cheap eats, and brunch spots together.
-          </p>
-        </div>
+        <EmptyCard
+          art={<ListsArt />}
+          title="Make a list for your next craving"
+          action={{
+            label: 'Name your first list',
+            onClick: () => document.querySelector<HTMLInputElement>('[aria-label="New list name"]')?.focus(),
+          }}
+        >
+          Keep date nights, cheap eats and brunch spots together.
+        </EmptyCard>
       )}
     </section>
   )

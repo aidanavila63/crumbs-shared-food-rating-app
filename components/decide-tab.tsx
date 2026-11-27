@@ -1,7 +1,9 @@
 'use client'
+import { EmptyCard } from './empty-art'
+import { CriticArt } from './first-run-art'
 import { useShowScore } from './score-input'
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Dices, Footprints, Heart, Search, Sparkles, Telescope, Timer } from 'lucide-react'
+import { ChevronRight, Dices, Footprints, Heart, Search, Telescope, Timer } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Place, PlaceVisit, Profile } from '@/hooks/use-crumbs-data'
 import { placeAverage } from './place-card'
@@ -444,13 +446,9 @@ export function DecideTab({
       {section === 'foryou' && (
       <>
       {!places.length && (
-        <div className="empty">
-          <Sparkles className="mx-auto text-primary" />
-          <h2 className="mt-3 font-serif text-2xl font-bold">Your ideas are waiting</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Add and rate a few places and Crumbs will learn what you both like.
-          </p>
-        </div>
+        <EmptyCard art={<CriticArt />} title="Your ideas are waiting">
+          Add and rate a few places and Crumbs learns what you like.
+        </EmptyCard>
       )}
 
       {wrapYear && onWrapped && (

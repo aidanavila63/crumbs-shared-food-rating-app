@@ -1,4 +1,5 @@
 'use client'
+import { EmptyCard, MapArt } from './empty-art'
 import { OutOf, Photo, placePhoto, placeEmoji } from './photo-first'
 import { useShowScore } from './score-input'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -385,6 +386,13 @@ export function MapTab({
   }, [])
   return (
     <div className="flex flex-col gap-3">
+      {!places.length && (
+        <div className="map-empty">
+          <EmptyCard art={<MapArt />} title="Your map is empty">
+            Places you add show up here as pins. Explore shows spots nearby; tap one to save it.
+          </EmptyCard>
+        </div>
+      )}
       {places.some((place) => place.latitude === null) && (
         <p className="surface-soft text-sm">
           📍 {places.filter((place) => place.latitude === null).length} saved place(s) have no map
