@@ -191,7 +191,6 @@ export function InviteLanding({
     )
 
   const owner = preview.owner || 'The owner'
-  const keeper = preview.gatekeeper || 'The Crumbs team'
   const asks = preview.approval || needsOk
   const action = asks ? 'Ask to join' : `Join ${preview.name}`
   const after = preview.approval
@@ -237,11 +236,10 @@ export function InviteLanding({
           <div className="mt-6 flex flex-col gap-3" role="status">
             <p className="invite-waiting">
               <span className="invite-dot" aria-hidden="true" />
-              Waiting for {keeper} to let you into Crumbs
+              You’re on the list
             </p>
             <p className="text-sm text-muted-foreground">
-              Everyone new to Crumbs gets a quick OK first. Once {keeper} says yes, {after}. Keep
-              this page open, or come back to this link later.
+              Your request is in. Once you’re approved, {after}.
             </p>
             <button className="secondary w-full" disabled={busy} onClick={cancel}>
               Cancel request
@@ -251,7 +249,7 @@ export function InviteLanding({
           <div className="mt-6 flex flex-col gap-3" role="status">
             <p className="font-semibold">Crumbs isn’t open to this account right now</p>
             <p className="text-sm text-muted-foreground">
-              If you think that’s a mistake, ask whoever sent the link to check with {keeper}.
+              If you think that’s a mistake, ask whoever sent the link.
             </p>
           </div>
         ) : needsOk && preview.closed ? (
@@ -268,8 +266,7 @@ export function InviteLanding({
               Waiting for {owner} to let you in
             </p>
             <p className="text-sm text-muted-foreground">
-              You’ll go straight into Crumbs once they say yes. Keep this page open, or come back to
-              this link later.
+              You’ll go straight in once they say yes.
             </p>
             <button className="secondary w-full" disabled={busy} onClick={cancel}>
               Cancel request
@@ -279,7 +276,8 @@ export function InviteLanding({
           <div className="mt-6 flex flex-col gap-3">
             {needsOk ? (
               <p className="text-sm text-muted-foreground">
-                {keeper} lets each new person into Crumbs. Ask, and once they say yes, {after}.
+                Until full release, everyone new is approved by hand. Ask, and once you’re approved,{' '}
+                {after}.
               </p>
             ) : (
               preview.approval && (
@@ -298,9 +296,9 @@ export function InviteLanding({
               Sign in to {preview.approval || preview.gate ? 'ask to join' : 'join'}
             </p>
             <p className="text-sm text-muted-foreground">
-              New to Crumbs? Use any email — it makes your account.
+              New to Crumbs? Any email makes an account.
               {preview.gate
-                ? ` This invite doesn’t let you straight in: ${keeper} approves every new person first, then you’ll land in ${preview.name}.`
+                ? ` Until full release, everyone new is approved by hand. Then you’ll land in ${preview.name}.`
                 : ''}
             </p>
             <SignInForm supabase={supabase} next={invitePath(code)} />

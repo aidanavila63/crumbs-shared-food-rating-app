@@ -29,7 +29,7 @@ import { toast } from 'sonner'
 import { Wordmark } from './wordmark'
 import { useCrumbsData, type Place } from '@/hooks/use-crumbs-data'
 import { PlaceCard, placeAverage } from './place-card'
-import { WelcomeCard } from './welcome-card'
+import { EmptyMap, GettingStarted } from './getting-started'
 import { MapsProvider } from './maps-provider'
 import { notifyMates } from '@/lib/push'
 import { takePendingAdd, takePendingList } from '@/lib/pending-add'
@@ -47,6 +47,9 @@ import { useGrow } from '@/lib/use-grow'
 import { resolveFrom, saveFrom, savedFrom, type FromChoice } from '@/lib/anchor'
 import { SignInForm } from './sign-in-form'
 import { Landing } from './landing'
+import { Collage, OnGroup, OnboardPage, TopPill } from './onboarding'
+import { CriticArt, FriendsArt } from './first-run-art'
+import { ChevronRight } from 'lucide-react'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
 import { WhatsNew } from './whats-new'
@@ -150,6 +153,7 @@ function CrumbsShell() {
   const data = useCrumbsData()
   // Round 76: signed-out visitors see the landing page first; "Sign in" (or /?signin=1) shows the box.
   // (Read once on the phone; while the first screen is still "Loading…" so nothing flickers.)
+  const [emailSent, setEmailSent] = useState(false)
   const [signingIn, setSigningIn] = useState(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('signin'),
   )
@@ -835,29 +839,13 @@ function CrumbsShell() {
   // Round 76: someone who isn't signed in sees what Crumbs is first; the sign-in box is one tap
   // away (or straight there from a "Sign in" link: /?signin=1).
   if (!data.user && !signingIn && !linkExpired) return <Landing onSignIn={() => setSigningIn(true)} />
+  // Round 112: sign in on the off-white page; "Check your email" takes over the screen once sent.
   if (!data.user)
     return (
-      <main className="grid min-h-screen place-items-center bg-background p-5">
-        <div className="surface w-full max-w-sm">
-          <Wordmark height={38} />
-          <h1 className="mt-8 font-serif text-4xl font-bold">Sign in to Crumbs</h1>
-          {linkExpired && (
-            <p role="alert" className="site-notice site-notice-warn mt-4 mb-0">
-              That sign-in link expired or was already used. Send yourself a new one below (links
-              work once, for about an hour).
-            </p>
-          )}
-          <p className="mt-3 leading-6 text-muted-foreground">
-            New here? Sign in and ask to join. For now every new person is approved by hand before
-            they can use Crumbs — you’ll see a waiting screen until then.
-          </p>
-          <SignInForm supabase={data.supabase} />
-          <p className="mt-5 text-center text-xs text-muted-foreground">
-            An invite link doesn’t skip this. It only decides which group you land in once you’re
-            approved.
-          </p>
+      <OnboardPage
+        right={
           <button
-            className="mx-auto mt-3 block text-xs font-semibold text-primary underline"
+            className="onboard-link"
             onClick={() => {
               setSigningIn(false)
               setLinkExpired(false)
@@ -865,9 +853,33 @@ function CrumbsShell() {
           >
             What is Crumbs?
           </button>
-          <LegalLinks className="mt-4" />
-        </div>
-      </main>
+        }
+      >
+        {!emailSent && (
+          <>
+            <Collage small />
+            <div className="flex flex-col gap-3">
+              <h1 className="onboard-title">Sign in to Crumbs</h1>
+              {linkExpired && (
+                <p role="alert" className="site-notice site-notice-warn m-0">
+                  That sign-in link expired or was already used. Links work once, for an hour. Send
+                  yourself a new one below.
+                </p>
+              )}
+              <p className="onboard-lead">
+                New here? Sign in and ask to join. Until full release, everyone is approved by hand.
+              </p>
+            </div>
+          </>
+        )}
+        <SignInForm supabase={data.supabase} onSent={setEmailSent} />
+        {!emailSent && (
+          <p className="onboard-fine">
+            An invite link doesn’t skip approval. It only decides which group you land in.
+          </p>
+        )}
+        <LegalLinks />
+      </OnboardPage>
     )
   if (consent.needed)
     return (
@@ -883,231 +895,201 @@ function CrumbsShell() {
         <p className="text-muted-foreground">Loading Crumbs…</p>
       </main>
     )
+  // Round 112: Almost there / You're on the list / Start your food map in the onboarding look.
+  // No approver's name anywhere (Aidan), and plain wording.
   if (!data.group) {
+    const signOut = <TopPill onClick={() => data.supabase.auth.signOut()}>Sign out</TopPill>
     const codeBox = (
-      <section className="surface">
-        <h2 className="font-serif text-2xl font-bold">Have a code?</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          The 6-letter code from your invite, or just open the invite link.
-        </p>
-        <input
-          aria-label="Join code"
-          onKeyDown={(event) => event.key === 'Enter' && openInvite()}
-          className="field mt-4 uppercase tracking-widest"
-          maxLength={8}
-          placeholder="ABC123"
-          value={joinCode}
-          onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
-        />
-        <button
-          className="secondary mt-3 w-full"
-          disabled={!isJoinCode(joinCode)}
-          onClick={() => openInvite()}
-        >
-          Open invite
-        </button>
-      </section>
+      <OnGroup label="Have a code?">
+        <p className="m-0 text-sm text-muted-foreground">Enter the 6-letter code from your invite.</p>
+        <div className="flex gap-2">
+          <input
+            aria-label="Join code"
+            onKeyDown={(event) => event.key === 'Enter' && openInvite()}
+            className="field min-w-0 flex-1 uppercase tracking-widest"
+            maxLength={8}
+            placeholder="ABC123"
+            value={joinCode}
+            onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+          />
+          <button className="secondary !px-5" disabled={!isJoinCode(joinCode)} onClick={() => openInvite()}>
+            Open
+          </button>
+        </div>
+      </OnGroup>
     )
     const waiting = gate?.waiting ?? []
     const access = gate?.access
     if (access && access.status !== 'approved') {
-      const keeper = access.gatekeeper || 'The Crumbs team'
       return (
-        <main className="min-h-screen bg-background p-5">
-          <div className="mx-auto flex max-w-xl flex-col gap-4 pt-8">
-            <div className="flex items-center justify-between gap-3">
-              <h1 className="font-serif text-4xl font-bold">Almost there</h1>
-              <button
-                className="secondary !min-h-10 !px-3 text-xs"
-                onClick={() => data.supabase.auth.signOut()}
-              >
-                Sign out
+        <OnboardPage right={signOut}>
+          {access.status === 'declined' ? (
+            <div className="flex flex-col gap-4">
+              <h1 className="onboard-title">Crumbs isn’t open to you right now</h1>
+              <p className="onboard-lead">
+                You’re signed in as {data.user.email}. If you think that’s a mistake, ask whoever
+                invited you.
+              </p>
+              <a href="/welcome#waitlist" className="secondary w-full text-center">
+                Join the waitlist
+              </a>
+            </div>
+          ) : access.asked ? (
+            <div className="flex flex-col gap-3 text-center" role="status">
+              <div className="onboard-wait" aria-hidden="true">
+                <span />
+                <span />
+                <span>⏳</span>
+              </div>
+              <h1 className="onboard-title !text-3xl">You’re on the list</h1>
+              <p className="onboard-lead">
+                Your request is in.{' '}
+                {access.group ? (
+                  <>
+                    Once you’re approved you’ll head straight to{' '}
+                    <strong className="text-foreground">{access.group}</strong>.
+                  </>
+                ) : (
+                  'Once you’re approved you can start or join a group.'
+                )}
+              </p>
+              <button className="onboard-link self-center !text-muted-foreground" disabled={busy} onClick={cancelAsk}>
+                Cancel request
               </button>
             </div>
-            {access.status === 'declined' ? (
-              <section className="surface">
-                <h2 className="font-serif text-2xl font-bold">Crumbs isn’t open to you right now</h2>
-                <p className="mt-2 leading-6 text-muted-foreground">
-                  You’re signed in as {data.user.email}. If you think that’s a mistake, ask whoever
-                  invited you to check with {keeper}.
-                </p>
-                <a href="/welcome#waitlist" className="secondary mt-4 block w-full text-center">
-                  Join the waitlist
-                </a>
-              </section>
-            ) : access.asked ? (
-              <section className="surface flex flex-col gap-3" role="status">
-                <p className="invite-waiting">
-                  <span className="invite-dot" aria-hidden="true" />
-                  Waiting for {keeper} to let you into Crumbs
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {access.group
-                    ? `Once they say yes you’ll head to ${access.group}. `
-                    : 'Once they say yes you can start or join a group. '}
-                  Keep this open, or come back later.
-                </p>
-                <button className="secondary w-full" disabled={busy} onClick={cancelAsk}>
-                  Cancel request
-                </button>
-              </section>
-            ) : access.mode === 'off' ? (
-              <section className="surface">
-                <h2 className="font-serif text-2xl font-bold">Crumbs isn’t taking new people right now</h2>
-                <p className="mt-2 leading-6 text-muted-foreground">
-                  Join the waitlist and you’ll hear when it opens up.
-                </p>
-                <a href="/welcome#waitlist" className="primary mt-4 block w-full text-center">
-                  Join the waitlist
-                </a>
-              </section>
-            ) : (
-              <>
-                <section className="surface">
-                  <h2 className="font-serif text-2xl font-bold">Crumbs lets people in one by one</h2>
-                  <p className="mt-2 leading-6 text-muted-foreground">
-                    {keeper} approves everyone who joins, invite link or not. Got a link? Open it and
-                    ask from there, so you head to that group once you’re approved. No link? Ask here.
-                  </p>
-                  <textarea
-                    aria-label="Who are you? (optional)"
-                    className="field mt-4 min-h-20"
-                    maxLength={300}
-                    placeholder="Who are you, or who sent you? (optional)"
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                  <button className="primary mt-3 w-full" disabled={busy} onClick={askIn}>
-                    {busy ? 'One moment…' : 'Ask to join Crumbs'}
-                  </button>
-                </section>
-                {codeBox}
-              </>
-            )}
-          </div>
-        </main>
-      )
-    }
-    return (
-      <main className="min-h-screen bg-background p-5">
-        <div className="mx-auto flex max-w-xl flex-col gap-4 pt-8">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="font-serif text-4xl font-bold">
-              Start your food map
-            </h1>
-            <button
-              className="secondary !min-h-10 !px-3 text-xs"
-              onClick={() => data.supabase.auth.signOut()}
-            >
-              Sign out
-            </button>
-          </div>
-          {waiting.map((w) => (
-            <section key={w.group_id} className="surface" role="status">
-              <p className="invite-waiting">
-                <span className="invite-dot" aria-hidden="true" />
-                Waiting to be let into {listEmoji(w.emoji) ? `${listEmoji(w.emoji)} ` : ''}
-                {w.name}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                You’ll get in as soon as the owner says yes — open Crumbs again, or your invite link.
-              </p>
-            </section>
-          ))}
-          {!gate ? (
-            <p className="text-muted-foreground">Loading…</p>
-          ) : firstRun === 'ask' && !waiting.length ? (
-            <section className="surface flex flex-col gap-3">
-              <h2 className="font-serif text-2xl font-bold">Who’s this for?</h2>
-              <p className="text-sm text-muted-foreground">
-                You can change your mind any time: share places with a group later, or keep a
-                private space next to your groups.
-              </p>
-              <button
-                className="first-run-choice"
-                disabled={busy}
-                onClick={() => {
-                  haptic('tap')
-                  startSolo()
-                }}
-              >
-                <span className="text-3xl" aria-hidden="true">
-                  🍞
-                </span>
-                <span>
-                  <span className="block font-serif text-xl font-bold">
-                    {busy ? 'Making your space…' : 'Just me for now'}
-                  </span>
-                  <span className="block text-sm text-muted-foreground">
-                    Your own food map. Only you can see it.
-                  </span>
-                </span>
-              </button>
-              <button
-                className="first-run-choice"
-                disabled={busy}
-                onClick={() => {
-                  haptic('tap')
-                  setFirstRun('together')
-                }}
-              >
-                <span className="text-3xl" aria-hidden="true">
-                  🍽️
-                </span>
-                <span>
-                  <span className="block font-serif text-xl font-bold">With other people</span>
-                  <span className="block text-sm text-muted-foreground">
-                    Start a group, or join one with an invite.
-                  </span>
-                </span>
-              </button>
-            </section>
-          ) : gate.canStart ? (
-            <>
-              <section className="surface">
-                <h2 className="font-serif text-2xl font-bold">Create a group</h2>
-                <input
-                  aria-label="Group name"
-                  onKeyDown={(event) => event.key === 'Enter' && createGroup()}
-                  className="field mt-4"
-                  placeholder="Maya & Jordan"
-                  value={groupName}
-                  onChange={(event) => setGroupName(event.target.value)}
-                />
-                <button className="primary mt-3 w-full" disabled={busy} onClick={createGroup}>
-                  {busy ? 'Creating…' : 'Create group'}
-                </button>
-              </section>
-              {codeBox}
-            </>
+          ) : access.mode === 'off' ? (
+            <div className="flex flex-col gap-4">
+              <h1 className="onboard-title">Crumbs isn’t taking new people right now</h1>
+              <p className="onboard-lead">Join the waitlist to hear when it opens.</p>
+              <a href="/welcome#waitlist" className="primary w-full text-center">
+                Join the waitlist
+              </a>
+            </div>
           ) : (
             <>
-              <section className="surface">
-                <h2 className="font-serif text-2xl font-bold">Groups are invite-only for now</h2>
-                <p className="mt-2 leading-6 text-muted-foreground">
-                  You’re signed in as {data.user.email}. To join a group, open the invite link
-                  someone in it sent you — it shows the group and lets you join from there.
+              <div className="flex flex-col gap-3">
+                <h1 className="onboard-title">Almost there</h1>
+                <p className="onboard-lead">
+                  Until full release, Crumbs lets people in one by one. Everyone who joins is approved
+                  by hand, invite link or not.
                 </p>
-                <p className="mt-2 leading-6 text-muted-foreground">
-                  Or keep your own private food map while you wait for one.
-                </p>
-                <button className="primary mt-4 w-full" disabled={busy} onClick={startSolo}>
-                  {busy ? 'Making your space…' : 'Just me for now'}
+              </div>
+              <OnGroup label="Ask to join">
+                <textarea
+                  aria-label="Who are you? (optional)"
+                  className="field min-h-20"
+                  maxLength={300}
+                  placeholder="Who are you, or who sent you? (optional)"
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                <button className="primary w-full" disabled={busy} onClick={askIn}>
+                  {busy ? 'One moment…' : 'Ask to join Crumbs'}
                 </button>
-              </section>
+              </OnGroup>
               {codeBox}
             </>
           )}
-          {gate && firstRun === 'together' && (
-            <button
-              className="self-center text-sm text-muted-foreground underline"
-              onClick={() => setFirstRun('ask')}
-            >
-              ← Back
-            </button>
-          )}
-        </div>
-      </main>
+        </OnboardPage>
+      )
+    }
+    const choice = (art: React.ReactNode, title: string, sub: string, onClick: () => void) => (
+      <button
+        className="first-run-card"
+        disabled={busy}
+        onClick={() => {
+          haptic('tap')
+          onClick()
+        }}
+      >
+        {art}
+        <span className="first-run-card-text">
+          <span className="min-w-0 flex-1">
+            <span className="block font-serif text-xl">{title}</span>
+            <span className="block text-sm text-muted-foreground">{sub}</span>
+          </span>
+          <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
+        </span>
+      </button>
+    )
+    return (
+      <OnboardPage right={signOut}>
+        {gate && firstRun === 'together' && (
+          <button className="onboard-link -mb-2 self-start" onClick={() => setFirstRun('ask')}>
+            ‹ Back
+          </button>
+        )}
+        {waiting.map((w) => (
+          <div key={w.group_id} className="onboard-group" role="status">
+            <p className="invite-waiting m-0">
+              <span className="invite-dot" aria-hidden="true" />
+              Waiting to be let into {listEmoji(w.emoji) ? `${listEmoji(w.emoji)} ` : ''}
+              {w.name}
+            </p>
+            <p className="m-0 text-sm text-muted-foreground">
+              You’ll get in as soon as the owner says yes.
+            </p>
+          </div>
+        ))}
+        {!gate ? (
+          <p className="text-muted-foreground">Loading…</p>
+        ) : firstRun === 'ask' && !waiting.length ? (
+          <>
+            <div className="flex flex-col gap-3">
+              <h1 className="onboard-title">Start your food map</h1>
+              <p className="onboard-lead">Who’s it for? You can change this later.</p>
+            </div>
+            {choice(
+              <CriticArt />,
+              busy ? 'Making your space…' : 'Just me for now',
+              'Your own food map. Only you can see it.',
+              startSolo,
+            )}
+            {choice(<FriendsArt />, 'With other people', 'Start a group, or join one with an invite.', () =>
+              setFirstRun('together'),
+            )}
+          </>
+        ) : gate.canStart ? (
+          <>
+            <div className="flex flex-col gap-3">
+              <h1 className="onboard-title">With other people</h1>
+              <p className="onboard-lead">
+                Start a group and invite people, or join one you’ve been invited to.
+              </p>
+            </div>
+            <OnGroup label="Create a group">
+              <input
+                aria-label="Group name"
+                onKeyDown={(event) => event.key === 'Enter' && createGroup()}
+                className="field"
+                placeholder="Maya & Jordan"
+                value={groupName}
+                onChange={(event) => setGroupName(event.target.value)}
+              />
+              <button className="primary w-full" disabled={busy} onClick={createGroup}>
+                {busy ? 'Creating…' : 'Create group'}
+              </button>
+            </OnGroup>
+            {codeBox}
+          </>
+        ) : (
+          <>
+            <div className="flex flex-col gap-3">
+              <h1 className="onboard-title">Groups are invite-only for now</h1>
+              <p className="onboard-lead">
+                You’re signed in as {data.user.email}. To join a group, open the invite link someone
+                in it sent you.
+              </p>
+            </div>
+            <OnGroup label="Or keep your own food map while you wait">
+              <button className="primary w-full" disabled={busy} onClick={startSolo}>
+                {busy ? 'Making your space…' : 'Just me for now'}
+              </button>
+            </OnGroup>
+            {codeBox}
+          </>
+        )}
+      </OnboardPage>
     )
   }
   // Food crawls (#26) live in Decide & Plan, not in the Lists view.
@@ -1287,6 +1269,17 @@ function CrumbsShell() {
                   {/* U2 (Round 87): you're standing at a saved place */}
                   {!data.loading && (
                     <YoureHere places={data.places} onOpen={setSelected} onLog={() => setQuickLog(true)} />
+                  )}
+                  {/* Round 112: Getting started (replaces the welcome card) */}
+                  {!data.loading && (
+                    <GettingStarted
+                      key={data.group.id}
+                      group={data.group}
+                      places={data.places}
+                      members={data.members.length}
+                      onAdd={() => setAdding(true)}
+                      onLog={() => setQuickLog(true)}
+                    />
                   )}
                   {!data.loading && data.places.length > 0 && <WhatsNew />}
                   <div className="flex gap-2">
@@ -1548,11 +1541,7 @@ function CrumbsShell() {
                       </button>
                     </div>
                   ) : (
-                    <WelcomeCard
-                      group={data.group}
-                      hasPlaces={data.places.length > 0}
-                      onAdd={() => setAdding(true)}
-                    />
+                    <EmptyMap hasPlaces={data.places.length > 0} />
                   )}
                 </div>
               )}
