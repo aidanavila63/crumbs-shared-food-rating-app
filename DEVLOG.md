@@ -1349,3 +1349,11 @@ No SQL.
 - **#326 Leave alert:** Add to calendar now puts a second alert in the event: "Leave in 15 minutes for Hana Ramen", 15 minutes plus the trip before the plan (walking under 1.5 km, else about 22 km/h, from where you last were or your Home; 45 minutes when unknown; 20 to 120). Done through the calendar because a web app can't schedule its own notification for an exact time without a paid timer service. `leaveLead` in `lib/decide.ts` (+ test).
 **Checks:** unit tests; typecheck; eslint 0 errors.
 **Not verified:** the buttons on a real Android notification; a real forecast with rain.
+
+## Round 128 - Home cooking: this week's meals, pantry staples, a photo after cooking (Nov 27, Claude)
+#327, #328, #329. **SQL: added to `20261206_round124`** (`profiles.pantry`, table `home_week`).
+- **#327 This week** on Home › Our kitchen: the next 7 days as tiles ("Today", "Sat 28"…). + puts a recipe on a day (Want to cook ones first); tap a recipe's name to open it, ✕ to take it off. **Shopping list for the week** adds every planned recipe's ingredients in one go. Shared by the group, like the meals. The table only takes meals you can see (yours, the group's, or shared into it), from members of the group.
+- **#328 Always in the pantry** at the bottom of the Shopping list: add staples ("salt", "olive oil"); recipes going on the list skip them, matching whole words and plurals ("olive oil" skips "extra virgin olive oil", "salt" doesn't skip "salted butter"). The toast says what was skipped. Yours only, up to 100. `lib/pantry.ts` (+ test).
+- **#329** After "🍳 We made it today" on a recipe with no photo: "How did it turn out? [Add a photo]", like visits.
+- `addMealsToShoppingList` (several recipes, one toast); `lib/week-plan.ts` (+ test); `round124_test` now also checks the week and the pantry (5 refusals).
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests (new SQL applied twice; the test passes).

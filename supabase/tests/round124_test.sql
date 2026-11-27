@@ -1,6 +1,10 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 1
+-- Expected refusals: 5
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
+--   2 someone outside the group puts a meal on its week
+--   3 a member puts another group's meal on their week
+--   4 a pantry of 101 staples
+--   5 a pantry staple over 4000 characters altogether
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -15,6 +19,7 @@ begin
   insert into public.places (id, group_id, name, google_place_id, created_by) values (p, g, 'Hana 124', 'r124-a', '99999999-0000-0000-0000-000000000124'), (q, g, 'Sol 124', 'r124-b', '99999999-0000-0000-0000-000000000124');
   insert into public.place_visits (place_id, visited_on, created_by) values (p, date '2031-03-03', '99999999-0000-0000-0000-000000000124');
   insert into public.place_visits (place_id, visited_on, created_by, score) values (q, date '2031-03-03', '99999999-0000-0000-0000-000000000124', 4);
+  update public.profiles set notify = '{}' where id = '99999999-0000-0000-0000-000000000124';
   got := public.visits_to_rate(date '2031-03-03');
   if jsonb_array_length(got) <> 1 or got->0->>'place' <> 'Hana 124' then raise exception 'visits_to_rate: %', got; end if;
   insert into public.profiles (id, display_name) values ('99999999-0000-0000-0000-000000000124', 'R124') on conflict (id) do nothing;
@@ -22,3 +27,39 @@ begin
   if jsonb_array_length(public.visits_to_rate(date '2031-03-03')) <> 0 then raise exception 'rate switched off still nudged'; end if;
   delete from public.groups where id = g;
 end $$;
+
+-- #327 / #328 (Round 128): the week's meals and the pantry
+\set wa '99999999-0000-0000-0000-0000000001a1'
+\set wb '99999999-0000-0000-0000-0000000001a2'
+\set wg '99999999-0000-0000-0000-0000000001b1'
+\set wh '99999999-0000-0000-0000-0000000001b2'
+\set m1 '99999999-0000-0000-0000-0000000001c1'
+\set m2 '99999999-0000-0000-0000-0000000001c2'
+insert into auth.users (id, email) values (:'wa', 'wa124@example.com'), (:'wb', 'wb124@example.com') on conflict do nothing;
+insert into profiles (id, display_name) values (:'wa', 'Wa'), (:'wb', 'Wb') on conflict do nothing;
+update profiles set access = 'approved' where id in (:'wa', :'wb');
+delete from home_meals where id in (:'m1', :'m2');
+delete from groups where id in (:'wg', :'wh');
+insert into groups (id, name, created_by, join_code) values (:'wg', 'r124 kitchen', :'wa', 'WKPLAN'), (:'wh', 'r124 other', :'wb', 'WKPLAM');
+insert into group_members (group_id, user_id, role) values (:'wg', :'wa', 'owner'), (:'wh', :'wb', 'owner') on conflict do nothing;
+insert into home_meals (id, group_id, name, status, created_by) values (:'m1', :'wg', 'r124 stew', 'Want to cook', :'wa'), (:'m2', :'wh', 'r124 pie', 'Cooked', :'wb');
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wa';
+insert into home_week (group_id, day, meal_id) values (:'wg', current_date, :'m1');
+select 1 / (case when (select count(*) from home_week where group_id = :'wg') = 1 then 1 else 0 end);
+commit;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into home_week (group_id, day, meal_id) values (:'wg', current_date + 1, :'m1');  -- [refusal 2]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wa';
+insert into home_week (group_id, day, meal_id) values (:'wg', current_date + 1, :'m2');  -- [refusal 3]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select 1 / (case when (select count(*) from home_week where group_id = :'wg') = 0 then 1 else 0 end);  -- outsiders see nothing
+update profiles set pantry = array['salt', 'olive oil'] where id = :'wb';
+select 1 / (case when (select pantry from profiles where id = :'wb') = array['salt', 'olive oil'] then 1 else 0 end);
+update profiles set pantry = (select array_agg('s' || i) from generate_series(1, 101) i) where id = :'wb';  -- [refusal 4]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+update profiles set pantry = array[repeat('x', 4001)] where id = :'wb';  -- [refusal 5]
+rollback;
+delete from groups where id in (:'wg', :'wh');

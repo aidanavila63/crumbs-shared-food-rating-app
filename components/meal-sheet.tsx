@@ -179,6 +179,7 @@ export function MealSheet({
     (draft.notes.trim() || null) !== (meal.notes ?? null) ||
     ingredientReady(draft.next)
 
+  const [cooked, setCooked] = useState(false)
   async function save(changes: Partial<HomeMeal>) {
     const before = meal
     onUpdate({ ...meal, ...changes })
@@ -459,9 +460,30 @@ export function MealSheet({
 
       {mode === 'log' && (
         <div key="log" className="rise-panel mt-5 flex flex-col gap-5">
-          <button className="primary" onClick={onCook}>
+          <button
+            className="primary"
+            onClick={() => {
+              onCook()
+              setCooked(true)
+            }}
+          >
             🍳 We made it today
           </button>
+          {/* #329 (Round 128): like a visit, ask for a photo once it's made (if it has none) */}
+          {cooked && !meal.photo_path && editable && (
+            <div className="surface-soft flex items-center gap-3">
+              <span className="min-w-0 flex-1 text-sm font-semibold">How did it turn out?</span>
+              <PhotoButton
+                hero
+                label={meal.name}
+                path={meal.photo_path}
+                folder={groupId}
+                supabase={supabase}
+                demo={demo}
+                onChange={(path) => save({ photo_path: path })}
+              />
+            </div>
+          )}
           {editable && (
             <div className="chip-row">
               {(['Cooked', 'Want to cook'] as const).map((item) => (

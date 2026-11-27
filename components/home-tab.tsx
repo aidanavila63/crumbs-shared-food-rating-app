@@ -1,5 +1,6 @@
 'use client'
 // #77 Home cooking: meals you make yourselves, kept apart from restaurants.
+import { WeekPlan } from './week-plan'
 import { EmptyCard, HomeArt } from './empty-art'
 import { track } from '@/lib/analytics'
 import { useEffect, useMemo, useState } from 'react'
@@ -294,6 +295,10 @@ export function HomeTab({
               <ShoppingCart size={18} className="text-primary" /> Shopping list
             </button>
           </div>
+          {/* #327 (Round 128): this week's meals */}
+          {!query.trim() && groupId && (
+            <WeekPlan meals={meals} groupId={groupId} supabase={supabase} demo={demo} onOpen={(meal) => setOpenId(meal.id)} />
+          )}
           {adding && (
             <Sheet label="Add a meal" onClose={() => setAdding(false)}>
               <div className="flex flex-col gap-4">

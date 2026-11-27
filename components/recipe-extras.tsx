@@ -1,11 +1,12 @@
 'use client'
 // U9 (Round 88): servings and scaling, cook mode (screen stays on), shopping list.
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Ingredient } from '@/hooks/use-crumbs-data'
 import { ingredientText } from '@/lib/meals'
 import { haptic } from '@/lib/motion'
+import { inPantry, tidyStaple } from '@/lib/pantry'
 import { Overlay } from './overlay'
 
 export function ServingsStepper({
@@ -150,22 +151,54 @@ export function CookMode({
   )
 }
 
-export async function addToShoppingList(
+/** #328 (Round 128): your pantry staples (empty before the Round 124 SQL is run). */
+export async function readPantry(supabase: any, demo: boolean): Promise<string[]> {
+  if (demo) return [...DEMO_PANTRY]
+  const { data: session } = await supabase.auth.getSession()
+  const id = session?.session?.user?.id
+  if (!id) return []
+  const { data, error } = await supabase.from('profiles').select('pantry').eq('id', id).maybeSingle()
+  return error ? [] : (data?.pantry ?? [])
+}
+const DEMO_PANTRY = ['salt', 'pepper', 'olive oil']
+
+export function addToShoppingList(
   supabase: any,
   demo: boolean,
   mealId: string,
   ingredients: Ingredient[],
+  pantry?: string[],
 ) {
-  const rows = ingredients
+  return addMealsToShoppingList(supabase, demo, [{ mealId, ingredients }], pantry)
+}
+
+/** #327 (Round 128): several recipes at once (the week's), one toast. */
+export async function addMealsToShoppingList(
+  supabase: any,
+  demo: boolean,
+  meals: { mealId: string; ingredients: Ingredient[] }[],
+  pantry?: string[],
+) {
+  // #328 skip what's always in the pantry
+  const staples = pantry ?? (await readPantry(supabase, demo))
+  const skipped = new Set<string>()
+  const rows = meals
+    .flatMap(({ mealId, ingredients }) => ingredients.map((i) => ({ ...i, mealId })))
     .filter((i) => i.item.trim())
+    .filter((i) => {
+      const staple = inPantry(i.item, staples)
+      if (staple) skipped.add(staple)
+      return !staple
+    })
     .map((i) => ({
       item: i.item.trim().slice(0, 160),
       qty: i.qty.trim() || null,
       unit: i.unit || null,
-      meal_id: mealId,
+      meal_id: i.mealId,
     }))
-  if (!rows.length) return toast('No ingredients to add')
-  if (demo) return toast.success(`Added ${rows.length} to your shopping list`)
+  const also = skipped.size ? ` (${[...skipped].join(', ')} ${skipped.size === 1 ? 'is' : 'are'} in your pantry)` : ''
+  if (!rows.length) return toast(skipped.size ? `Everything’s in your pantry` : 'No ingredients to add')
+  if (demo) return toast.success(`Added ${rows.length} to your shopping list${also}`)
   const { error } = await supabase.from('shopping_items').insert(rows)
   if (error)
     return toast.error(
@@ -174,7 +207,78 @@ export async function addToShoppingList(
         : error.message,
     )
   haptic('success')
-  toast.success(`Added ${rows.length} to your shopping list`)
+  toast.success(`Added ${rows.length} to your shopping list${also}`)
+}
+
+/** #328 Things you always have, at the bottom of the shopping list. */
+function PantryCard({ supabase, demo }: { supabase: any; demo: boolean }) {
+  const [staples, setStaples] = useState<string[] | null>(null)
+  const [text, setText] = useState('')
+  useEffect(() => {
+    let live = true
+    readPantry(supabase, demo).then((list) => live && setStaples(list))
+    return () => {
+      live = false
+    }
+  }, [supabase, demo])
+  async function store(next: string[]) {
+    const before = staples
+    setStaples(next)
+    if (demo) {
+      DEMO_PANTRY.splice(0, DEMO_PANTRY.length, ...next)
+      return
+    }
+    const { data: session } = await supabase.auth.getSession()
+    const id = session?.session?.user?.id
+    const { error } = id ? await supabase.from('profiles').update({ pantry: next }).eq('id', id) : { error: null }
+    if (error) {
+      setStaples(before)
+      toast.error(/pantry|schema cache/i.test(error.message ?? '') ? 'The pantry isn’t switched on yet' : error.message)
+    }
+  }
+  if (!staples) return null
+  return (
+    <section className="surface flex flex-col gap-2">
+      <h3 className="card-heading">Always in the pantry</h3>
+      <p className="text-sm text-muted-foreground">These are skipped when a recipe goes on the list.</p>
+      {staples.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {staples.map((staple) => (
+            <button
+              key={staple}
+              className="chip chip-sm"
+              aria-label={`Remove ${staple}`}
+              onClick={() => store(staples.filter((x) => x !== staple))}
+            >
+              {staple} <X size={12} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const staple = tidyStaple(text)
+          if (!staple || staples.includes(staple) || staples.length >= 100) return
+          store([...staples, staple])
+          setText('')
+        }}
+      >
+        <input
+          className="field !min-h-10 !py-2 text-sm"
+          aria-label="Add a pantry staple"
+          placeholder="Salt, olive oil, rice…"
+          maxLength={40}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button className="secondary !min-h-10 !px-3 text-sm" disabled={!text.trim()}>
+          Add
+        </button>
+      </form>
+    </section>
+  )
 }
 
 type Item = { id: string; item: string; qty: string | null; unit: string | null; done: boolean }
@@ -265,6 +369,7 @@ export function ShoppingList({
             </button>
           </div>
         )}
+        <PantryCard supabase={supabase} demo={demo} />
       </div>
     </Overlay>
   )

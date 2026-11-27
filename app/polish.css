@@ -1154,3 +1154,12 @@ html[data-motion='off'] .reorder-row { transition: none; }
 .cal-num { position: relative; font-size: 0.75rem; font-weight: 600; color: var(--muted-foreground); }
 .cal-num-on { position: absolute; left: 4px; top: 2px; color: #fff; font-weight: 800; text-shadow: 0 1px 3px rgb(0 0 0 / 60%); }
 .cal-more { position: absolute; right: 3px; bottom: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: rgb(0 0 0 / 55%); color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 16px; }
+
+/* #327 (Round 128): this week's meals */
+.week-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 6px; scroll-snap-type: x proximity; }
+.week-day { flex: none; width: 112px; min-height: 104px; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 18px; background: var(--card); box-shadow: 0 1px 2px rgb(28 42 35 / 6%); scroll-snap-align: start; }
+.week-day-on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent); }
+.week-day-label { font-size: 0.78rem; font-weight: 600; color: var(--muted-foreground); }
+.week-day-label b { color: var(--foreground); }
+.week-meal { display: flex; align-items: center; gap: 4px; font-size: 0.82rem; font-weight: 700; line-height: 1.2; }
+.week-add { margin-top: auto; display: grid; place-items: center; height: 30px; border-radius: 12px; color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }

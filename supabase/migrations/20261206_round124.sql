@@ -23,5 +23,43 @@ do $$ begin
   end if;
 end $$;
 
+-- ============================================================================================
+-- #328 (Round 128): pantry staples. Things you always have; the shopping list skips them. Yours
+-- only (profiles' own-row rules already apply). Up to 100, each up to 40 characters.
+-- ============================================================================================
+alter table public.profiles add column if not exists pantry text[] not null default '{}';
+alter table public.profiles drop constraint if exists profiles_pantry_ok;
+alter table public.profiles add constraint profiles_pantry_ok
+  check (cardinality(pantry) <= 100 and coalesce(length(array_to_string(pantry, '')), 0) <= 4000);
+
+-- ============================================================================================
+-- #327 (Round 128): the week's meals. A home meal put on a day, shared by the group (like the
+-- meals themselves). One row per meal per day.
+-- ============================================================================================
+create table if not exists public.home_week (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  day date not null,
+  meal_id uuid not null references public.home_meals(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now(),
+  unique (group_id, day, meal_id)
+);
+create index if not exists home_week_group_day_idx on public.home_week (group_id, day);
+create index if not exists home_week_meal_idx on public.home_week (meal_id);
+alter table public.home_week enable row level security;
+drop policy if exists home_week_read on public.home_week;
+drop policy if exists home_week_insert on public.home_week;
+drop policy if exists home_week_delete on public.home_week;
+create policy home_week_read on public.home_week for select to authenticated
+  using (public.is_group_member(group_id));
+-- a meal you can see (yours, this group's, or shared into it: meals live in their owner's own
+-- space since Round 81 and are shared into groups)
+create policy home_week_insert on public.home_week for insert to authenticated
+  with check (public.is_group_member(group_id)
+    and exists (select 1 from public.home_meals m where m.id = meal_id));
+create policy home_week_delete on public.home_week for delete to authenticated
+  using (public.is_group_member(group_id));
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;
