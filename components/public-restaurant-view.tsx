@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Toaster } from 'sonner'
 import { RestaurantPage } from './restaurant-page'
-import { Wordmark } from './wordmark'
+import { OnboardPage } from './onboarding'
 import { createClient } from '@/lib/supabase'
 import { addLink, rememberPendingAdd } from '@/lib/pending-add'
 import { claimsOpen } from '@/lib/restaurants'
@@ -41,10 +41,14 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
     if (error) throw error
   }
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 p-4 pb-16">
-      <Link href="/" aria-label="Crumbs home" className="self-start">
-        <Wordmark height={26} />
-      </Link>
+    // Round 113: the app's look (off-white page, photo on top, round buttons, sections that open).
+    <OnboardPage
+      right={
+        <Link href="/" className="onboard-pill">
+          Open Crumbs
+        </Link>
+      }
+    >
       <RestaurantPage data={data} onSave={join} onLog={join} onReport={uid ? report : undefined}
         claim={
           !canClaim ? undefined : uid ? (
@@ -61,19 +65,25 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
           )
         }
       />
-      <footer className="mt-2 rounded-3xl bg-muted p-4 text-center text-sm">
-        <p className="font-semibold">Crumbs is a shared food map for you and your people.</p>
-        <p className="mt-1 text-muted-foreground">Rate places together, keep a want-to-try list, decide where to eat.</p>
-        <Link className="primary mt-3 w-full" href="/">Open Crumbs</Link>
+      <footer className="flex flex-col gap-4">
+        <div className="onboard-group text-center">
+          <p className="m-0 font-serif text-xl">Crumbs is a shared food map for you and your people.</p>
+          <p className="m-0 text-sm text-muted-foreground">
+            Rate places together, keep a want-to-try list and decide where to eat.
+          </p>
+          <Link className="primary w-full" href="/">
+            Open Crumbs
+          </Link>
+        </div>
         {/* Aidan, Nov 17: say plainly that Crumbs is a go-between, not the restaurant. */}
-        <p className="mt-3 text-xs text-muted-foreground">
-          Crumbs isn’t connected to this restaurant. Details and scores come from members and the
-          owner (where it says so) and aren’t checked — always check with the restaurant, especially
-          for allergies.
+        <p className="onboard-fine">
+          Crumbs isn’t connected to this restaurant. Details and scores come from members and, where
+          it says so, the owner. They aren’t checked, so check with the restaurant, especially for
+          allergies.
         </p>
-        <LegalLinks className="mt-3" />
+        <LegalLinks className="justify-center" />
       </footer>
       <Toaster position="top-center" richColors />
-    </main>
+    </OnboardPage>
   )
 }

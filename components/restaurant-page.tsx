@@ -19,17 +19,14 @@ import {
   MapPin,
   MoreHorizontal,
   Phone,
-  Share2,
   Sparkles,
   Star,
   Users,
 } from 'lucide-react'
-import { StatusFilter } from './status-filter'
 import { PfHead, PfStrip, Photo } from './photo-first'
 import { Sheet } from './sheet'
 import { openStatus, specialHoursNote } from '@/lib/place-info'
 import { maybeClosedText } from '@/lib/maybe-closed'
-import { photoUrl } from '@/lib/photos'
 import { ThumbImg } from './thumb-img'
 import {
   busyLine,
@@ -56,7 +53,6 @@ import { siteOrigin } from '@/lib/site'
 import { countTap } from '@/lib/taps'
 import { noticeHeadline, readNotice, type TapKind } from '@/lib/owner-tools'
 
-const TABS = ['Overview', 'Menu', 'Photos', 'Info'] as const
 const COURSE: Record<string, string> = {
   starter: 'Starters',
   main: 'Mains',
@@ -107,10 +103,8 @@ export function RestaurantPage({
   /** already on this group's list */
   saved?: boolean
 }) {
-  const tabs = useMemo<string[]>(() => [...TABS], [])
-  const [tab, setTab] = useState<string>('Overview')
-  // Round 106: inside the app the page's parts are sections that open when tapped (like the
-  // owner tools) instead of tabs; the public page keeps its tabs.
+  // Round 106: the page's parts are sections that open when tapped (like the owner tools).
+  // Round 113: the public page too, instead of its tabs.
   const [opened, setOpened] = useState<Set<string>>(
     () => new Set(['Overview']),
   )
@@ -130,7 +124,6 @@ export function RestaurantPage({
   const openOurs = () => openSection('Our group')
   const [more, setMore] = useState(false)
   const hero = data.tips.find((t) => t.kind === 'storefront' && t.photo_path)?.photo_path
-  const heroUrl = photoUrl(hero)
   const status = useMemo(() => openStatus(data.hours), [data.hours])
   const tel = phoneHref(data.phone)
   const site = safeUrl(data.website)
@@ -160,11 +153,7 @@ export function RestaurantPage({
     const inner = (
       <>
         <span
-          className={
-            ourGroup
-              ? 'pf-act'
-              : 'grid size-12 place-items-center rounded-2xl border border-border bg-muted text-primary'
-          }
+          className="pf-act"
         >
           {icon}
         </span>
@@ -193,10 +182,10 @@ export function RestaurantPage({
   const score = scoreLine(data)
 
   return (
-    <div className={`flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip ${ourGroup ? 'rp-app' : ''}`}>
-      {ourGroup ? (
-        <>
-          {/* Round 107: a tall photo with the name over it (photo-first, in the app) */}
+    <div className={`flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip rp-app ${ourGroup ? '' : 'rp-public'}`}>
+      {/* Round 107: a tall photo with the name over it. Round 113: the public page too (Aidan:
+          "bring it in line"). */}
+      <>
           <div className="pf-hero">
             <Photo
               path={heroPath ?? hero}
@@ -218,6 +207,9 @@ export function RestaurantPage({
                     <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden="true" />
                     <b>{Number(data.rating!.avg).toFixed(1)}</b> from {data.rating!.groups} group
                     {data.rating!.groups === 1 ? '' : 's'}
+                    {!ourGroup &&
+                      data.rating!.would_return !== null &&
+                      ` · ${data.rating!.would_return}% would go back`}
                   </>
                 ) : (
                   'Not enough groups have rated it yet'
@@ -265,79 +257,7 @@ export function RestaurantPage({
               )}
             </header>
           ) : null}
-        </>
-      ) : (
-        <>
-      <div
-        className="relative -mx-1 h-36 overflow-hidden rounded-3xl bg-gradient-to-br from-primary/25 via-muted to-card"
-        style={heroUrl ? { backgroundImage: `url(${heroUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
-        aria-hidden="true"
-      >
-        {!heroUrl && <span className="absolute inset-0 grid place-items-center text-6xl opacity-70">🍽️</span>}
-      </div>
-
-      <header>
-        <h1 className="flex items-center gap-2 font-serif text-3xl font-bold leading-tight">
-          {data.name}
-          {data.claimed && (
-            <span title="Verified by the owner" className="text-primary">
-              <BadgeCheck className="size-6" aria-label="Verified by the owner" />
-            </span>
-          )}
-        </h1>
-        {data.name_local && data.name_local !== data.name && (
-          <p className="mt-1 font-serif text-xl">
-            {data.name_local}
-          </p>
-        )}
-        {!!data.aka?.length && (
-          <p className="mt-1 text-sm text-muted-foreground">Also known as {data.aka.join(' · ')}</p>
-        )}
-        <p className="mt-1 text-sm text-muted-foreground">{metaLine(data) || 'On Crumbs'}</p>
-        {notice && (
-          <div className="mt-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm">
-            <p>
-              <strong>📣 {noticeHeadline(notice, data.name, data.address)}</strong>
-            </p>
-            {notice.text && <p className="mt-0.5">“{notice.text}”</p>}
-            <p className="mt-0.5 text-xs text-muted-foreground">From the owner</p>
-          </div>
-        )}
-        {closed && <p className="mt-2 text-sm font-semibold text-destructive">Permanently closed</p>}
-        {!closed && data.maybe_closed && (
-          <p className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-            <strong>⚠ Might be closed.</strong> {maybeClosedText(data.maybe_closed)}
-          </p>
-        )}
-        {!closed && status && (
-          <p className={`mt-1 text-sm font-semibold ${status.soon ? 'text-amber-700 dark:text-amber-400' : status.open ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}`}>
-            {status.text}
-          </p>
-        )}
-        {!closed && specialHoursNote(data.hours) && (
-          <p className="mt-1 inline-block rounded-full bg-[#fdf3dc] px-3 py-1 text-xs font-semibold text-[#8a5a12] dark:bg-[#3a2a0c] dark:text-[#f0c36a]">
-            🗓 {specialHoursNote(data.hours)} · set by the owner
-          </p>
-        )}
-        {score && (
-          <p className="mt-3 flex items-center gap-2">
-            <Star className="size-5 fill-amber-400 text-amber-400" aria-hidden="true" />
-            <span className="font-serif text-2xl font-bold">{Number(data.rating!.avg).toFixed(1)}</span>
-            <span className="text-sm text-muted-foreground">
-              from {data.rating!.groups} group{data.rating!.groups === 1 ? '' : 's'}
-              {data.rating!.would_return !== null && ` · ${data.rating!.would_return}% would go back`}
-            </span>
-          </p>
-        )}
-        {!score && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Not enough groups have rated it yet — scores show once 3 groups agree.
-          </p>
-        )}
-      </header>
-
-        </>
-      )}
+      </>
 
       {ourGroup ? (
         // Round 107: in the app, Log a visit is the main button
@@ -367,27 +287,25 @@ export function RestaurantPage({
       )}
 
       <nav
-        className={`grid ${reserve ? 'grid-cols-6' : 'grid-cols-5'} gap-1.5 ${ourGroup ? 'pf-acts' : ''}`}
+        className={`grid ${reserve ? 'grid-cols-6' : 'grid-cols-5'} gap-1.5 pf-acts`}
         aria-label="Quick actions"
       >
         {tile(<Phone className="size-5" />, 'Call', tel ? { href: tel, tap: 'call' } : { onClick: () => toast('No phone number yet') })}
         {reserve && tile(<CalendarCheck className="size-5" />, 'Reserve', { href: reserve, tap: 'book' })}
         {tile(<Globe className="size-5" />, 'Website', site ? { href: site, tap: 'website' } : { onClick: () => toast('No website yet') })}
         {tile(<MapPin className="size-5" />, 'Directions', { href: directionsUrl(data), tap: 'directions' })}
-        {ourGroup
-          ? tile(<BookOpen className="size-5" />, 'Menu', {
-              onClick: () => {
-                tap('menu')
-                openSection('Menu')
-              },
-            })
-          : tile(<Share2 className="size-5" />, 'Share', { onClick: share })}
+        {tile(<BookOpen className="size-5" />, 'Menu', {
+          onClick: () => {
+            tap('menu')
+            openSection('Menu')
+          },
+        })}
         {tile(<MoreHorizontal className="size-5" />, 'More', { onClick: () => setMore(true) })}
       </nav>
 
       {ourGroup && inspection?.('top')}
       {ourGroup && ourTiles?.(openOurs)}
-      {ourGroup && data.top_dishes.length > 0 && (
+      {data.top_dishes.length > 0 && (
         <section className="flex flex-col gap-3">
           <PfHead title="Most-loved dishes" />
           <PfStrip>
@@ -409,10 +327,9 @@ export function RestaurantPage({
           </PfStrip>
         </section>
       )}
-      {ourGroup ? (
-        <div className="rp-sections">
+      <div className="rp-sections">
           {[
-            { id: 'Our group', title: 'Your group', sub: ourSub, icon: <Users size={20} /> },
+            ...(ourGroup ? [{ id: 'Our group', title: 'Your group', sub: ourSub, icon: <Users size={20} /> }] : []),
             { id: 'Overview', title: 'At a glance', sub: 'Known for, top dishes, how groups rated it', icon: <Sparkles size={20} /> },
             { id: 'Menu', title: 'Menu', sub: 'Dishes and prices', icon: <BookOpen size={20} /> },
             { id: 'Photos', title: 'Photos', sub: 'From groups and the owner', icon: <Camera size={20} /> },
@@ -456,25 +373,7 @@ export function RestaurantPage({
               </section>
             )
           })}
-        </div>
-      ) : (
-        <>
-          <StatusFilter
-            items={tabs}
-            value={tab}
-            counts={null}
-            onChange={(next) => {
-              if (next === 'Menu') tap('menu')
-              setTab(next)
-            }}
-            label="Page sections"
-          />
-          {tab === 'Overview' && <Overview data={data} />}
-          {tab === 'Menu' && <MenuTab data={data} />}
-          {tab === 'Photos' && <PhotosTab data={data} />}
-          {tab === 'Info' && <InfoTab data={data} onReport={onReport} claim={claim} />}
-        </>
-      )}
+      </div>
 
       {more && (
         <MoreSheet
