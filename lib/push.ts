@@ -1,4 +1,5 @@
 'use client'
+import { isDemo } from './demo.ts'
 // Tell the other person about something we just did (only works if push is set up).
 const recent = new Map<string, number>()
 
@@ -11,8 +12,7 @@ export type NotifyPayload =
   | { type: 'reaction'; groupId: string; target: string; emoji: string }
 
 export function notifyMates(payload: NotifyPayload) {
-  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_DEMO_MODE === 'true')
-    return
+  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || isDemo()) return
   const key = JSON.stringify([
     payload.type,
     (payload as any).placeId,
@@ -38,6 +38,7 @@ function keyBytes(base64: string) {
 
 export const pushSupported = () =>
   typeof window !== 'undefined' &&
+  !isDemo() &&
   'serviceWorker' in navigator &&
   'PushManager' in window &&
   'Notification' in window &&

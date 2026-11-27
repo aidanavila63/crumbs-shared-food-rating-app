@@ -56,6 +56,10 @@ export function Landing({ onSignIn }: { onSignIn?: () => void }) {
             </a>
             {signIn('Sign in or ask to join', 'secondary flex-1 text-center')}
           </div>
+          {/* #310: a full page load, so the sample starts on its own (see lib/demo.ts) */}
+          <a href="/try" className="onboard-link onboard-try">
+            Look around a sample group
+          </a>
           <p className="onboard-fine onboard-fine-left">Free. Works on any phone like an app.</p>
         </div>
       </section>

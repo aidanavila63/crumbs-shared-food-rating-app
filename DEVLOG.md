@@ -1293,3 +1293,13 @@ Part of "get it all in". No SQL.
 - **The fix:** `ProfileHub` is always on screen, so everything it imported was in the first download. Its screens now load when you open them (`next/dynamic`): Achievements' cards, Stats, photo timeline, Settings, contributions, Your restaurants (owner panel), Wrapped, Public profile settings, the photo cropper. The two first-run pictures load only on "Start your food map" (with a same-size placeholder). The app's page chunk went from 468 KB to 214 KB.
 **Checks:** unit tests; typecheck; eslint 0 errors; demo build; headless Chrome opened Achievements, Passport, Stats & memories, Wrapped, Public profile, Settings and Your restaurants with no page errors.
 **Not verified:** on his iPhone over mobile data.
+
+## Round 122 - "Try it": a sample group on the welcome page, #310 (Nov 27, Claude)
+No SQL.
+- **/try** opens the demo group for anyone, with no account. The welcome page has "Look around a sample group" under its buttons. A plum bar on top says "Sample group. Nothing you do here is saved." with "Join the waitlist" (back to the welcome page's waitlist).
+- **How it stays harmless** (`lib/demo.ts`): the demo used to be a build switch only (`NEXT_PUBLIC_DEMO_MODE`); now `isDemo()` is also true on /try. On /try, before the app loads: the database client points at an address that doesn't exist (`crumbs-try.invalid`), every call to Crumbs' own `/api/…` is answered on the phone with "not in the sample group" (so nothing runs as whoever is signed in on that phone), and the phone's storage is swapped for a copy that's thrown away when the page closes (your theme and text size carry in; nothing carries out). Push is off there, so it can't touch a real notification setting. The map uses the free OpenStreetMap map, so visitors cost nothing in Google calls. What's new is hidden there.
+- The demo group's places moved from San Francisco to Toronto (Queen West, Spadina, Ossington), since people will see it now.
+- Search inside the sample finds nothing (it needs the API); adding a place by typing its name works and lasts until the page closes.
+- `tests/demo.test.ts` (3).
+**Checks:** unit tests; typecheck; eslint 0 errors; a normal (not demo) build with a fake database address: welcome → "Look around a sample group" → /try opens Maya & Jordan; Places, Map, Decide and the group menu work; headless Chrome saw no request to the database or to `/api/` from /try, and a value saved during /try was gone on the welcome page afterwards (the real one was untouched).
+**Not verified:** on his iPhone (Safari's storage swap); with a signed-in account open in the same browser.

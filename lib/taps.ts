@@ -3,6 +3,7 @@
 // keeps it to once a day per person). Signed-out visitors are counted by a random id this browser
 // keeps — never anything about them. Does nothing in demo mode or if the database isn't ready.
 import type { TapKind } from './owner-tools.ts'
+import { isDemo } from './demo.ts'
 
 const sent = new Set<string>()
 const KEY = 'crumbs-visitor'
@@ -21,7 +22,7 @@ export function visitorId() {
 }
 
 export function countTap(restaurantId: string | null | undefined, kind: TapKind, claimed: boolean | undefined) {
-  if (!restaurantId || !claimed || process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return
+  if (!restaurantId || !claimed || isDemo()) return
   const key = `${restaurantId}:${kind}`
   if (sent.has(key)) return
   sent.add(key)

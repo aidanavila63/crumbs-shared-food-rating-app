@@ -3,6 +3,7 @@ import { Soup } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { notifyMates } from '@/lib/push'
+import { isDemo } from '@/lib/demo'
 import { haptic } from '@/lib/motion'
 import { Overlay } from './overlay'
 import { DnRow } from './diner-ui'
@@ -22,7 +23,7 @@ export function CravingButton({
 }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
-  const demo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
+  const demo = isDemo()
   const ready = demo || !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
   function send(what = text.trim()) {
     if (!what) return

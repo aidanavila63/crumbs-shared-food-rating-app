@@ -82,6 +82,7 @@ import { middleOf, openLocationSetup, startAutoLocation } from '@/lib/location'
 import { areaChoices, groupAnchor } from '@/lib/areas'
 import { LegalLinks } from '@/components/legal-page'
 import { orderSpaces } from '@/lib/spaces'
+import { inTry } from '@/lib/demo'
 
 // Screens and sheets load on demand (then all get fetched quietly once the app is idle),
 // so the first paint only carries the Places list.
@@ -153,7 +154,8 @@ type Access = {
 
 export function CrumbsApp() {
   return (
-    <MapsProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
+    // #310: the sample group at /try uses the free map, so visitors cost nothing in Google calls.
+    <MapsProvider apiKey={inTry() ? undefined : process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}>
       <CrumbsShell />
     </MapsProvider>
   )
@@ -1295,7 +1297,7 @@ function CrumbsShell() {
                       onLog={() => setQuickLog(true)}
                     />
                   )}
-                  {!data.loading && data.places.length > 0 && <WhatsNew />}
+                  {!data.loading && data.places.length > 0 && !inTry() && <WhatsNew />}
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <Search
@@ -1592,7 +1594,7 @@ function CrumbsShell() {
               <MapTab
                 places={mapPlaces}
                 anchor={anchor}
-                apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}
+                apiKey={inTry() ? undefined : process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}
                 onSelect={(place) => {
                   if (place.group_id === data.group?.id) return setSelected(place)
                   const g = data.groups.find((x) => x.id === place.group_id)

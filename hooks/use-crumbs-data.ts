@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { pendingDeletes } from '@/lib/undoable'
 import { createClient } from '@/lib/supabase'
+import { isDemo } from '@/lib/demo'
 import type { Facts, Hours } from '@/lib/place-info'
 import { cacheGroup, cachedGroup, isNetworkError, isOffline, readCachedGroup } from '@/lib/offline-drafts'
 import { MAX_PLACES_LIVE, mergePlaces, placeOfChange } from '@/lib/live-places'
@@ -237,7 +238,7 @@ export type List = {
   currency?: string | null
 }
 
-const demo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
+const demo = isDemo()
 const demoUser = { id: 'demo-user', email: 'demo@crumbs.test' }
 const demoGroup: Group = {
   id: 'demo-group',
@@ -253,9 +254,9 @@ const demoPlaces: Place[] = [
     id: 'demo-place',
     group_id: demoGroup.id,
     name: 'Saffron Table',
-    formatted_address: '12 Market Street',
-    latitude: 37.7749,
-    longitude: -122.4194,
+    formatted_address: '812 Queen Street West',
+    latitude: 43.6465,
+    longitude: -79.4104,
     google_place_id: 'demo-saffron',
     price_level: 2,
     cuisine: 'Mediterranean',
@@ -270,15 +271,15 @@ const demoPlaces: Place[] = [
   },
   ...(
     [
-      ['demo-dumpling', 'Golden Dumpling House', 'Chinese', 37.7712, -122.4313, 1],
-      ['demo-pizza', 'Forno Bianco', 'Pizza', 37.7765, -122.4241, 2],
+      ['demo-dumpling', 'Golden Dumpling House', 'Chinese', 43.6531, -79.3985, 1],
+      ['demo-pizza', 'Forno Bianco', 'Pizza', 43.6553, -79.4136, 2],
     ] as const
   ).map(
     ([id, name, cuisine, latitude, longitude, price], i): Place => ({
       id,
       group_id: demoGroup.id,
       name,
-      formatted_address: `${40 + i * 9} Mission Street`,
+      formatted_address: `${240 + i * 90} Spadina Avenue`,
       latitude,
       longitude,
       google_place_id: id,
@@ -297,15 +298,15 @@ const demoPlaces: Place[] = [
   // A few rated places so demo mode shows stats, badges, challenges and map pins.
   ...(
     [
-      ['demo-ramen', 'Hana Ramen', 'Ramen', 37.7793, -122.4192, 5, 4, 2],
-      ['demo-taco', 'Taquería Sol', 'Mexican', 37.7651, -122.4219, 4, 5, 1],
-      ['demo-thai', 'Baan Thai', 'Thai', 37.7849, -122.4094, 3, 4, 2],
+      ['demo-ramen', 'Hana Ramen', 'Ramen', 43.6496, -79.4206, 5, 4, 2],
+      ['demo-taco', 'Taquería Sol', 'Mexican', 43.6553, -79.4219, 4, 5, 1],
+      ['demo-thai', 'Baan Thai', 'Thai', 43.6447, -79.4198, 3, 4, 2],
     ] as const
   ).map(([id, name, cuisine, latitude, longitude, mine, theirs, price], index): Place => ({
     id,
     group_id: demoGroup.id,
     name,
-    formatted_address: `${10 + index * 7} Valencia Street`,
+    formatted_address: `${60 + index * 70} Ossington Avenue`,
     latitude,
     longitude,
     google_place_id: id,
