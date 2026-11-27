@@ -45,8 +45,6 @@ import { ConsentScreen, useConsentNeeded } from './consent-screen'
 import { FromPicker } from './from-picker'
 import { useGrow } from '@/lib/use-grow'
 import { resolveFrom, saveFrom, savedFrom, type FromChoice } from '@/lib/anchor'
-import { SignInForm } from './sign-in-form'
-import { Landing } from './landing'
 import { Collage, OnGroup, OnboardPage, TopPill } from './onboarding'
 import { ChevronRight } from 'lucide-react'
 import { NotifyWhenIn } from './notify-when-in'
@@ -54,13 +52,12 @@ import { StorageWarning } from './storage-warning'
 import { WrappedCard } from './wrapped-card'
 // #334: the picture loads only when "Nothing matches" shows
 const PlateArt = dynamic(() => import('./empty-art').then((m) => m.PlateArt), { ssr: false })
-import { PickBar } from './pick-bar'
 import { headGuess } from '@/lib/value'
 import { undoableDelete } from '@/lib/undoable'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
 import { WhatsNew } from './whats-new'
-import { FilterSheet, StatusRow } from './places-filter'
+import { StatusRow } from './places-filter'
 import { Sheet } from './sheet'
 import { DnCard, DnRow } from './diner-ui'
 import { PfHead, PfStrip, PhotoCard, placeEmoji, placePhoto } from './photo-first'
@@ -79,7 +76,6 @@ import { inArea } from '@/lib/decide-more'
 import { catchUpSeen, isNewMember } from '@/lib/catch-up'
 import { CatchUpCard } from './catch-up-card'
 import { tourDone } from '@/lib/guidebook'
-import { GroupSwitcher } from './group-switcher'
 import { GroupActions } from './group-actions'
 import { listEmoji } from '@/lib/group-look'
 import { cuisineWords, searchAll } from '@/lib/search-all'
@@ -128,6 +124,12 @@ const FriendsArt = dynamic(() => import('./first-run-art').then((m) => m.Friends
   ssr: false,
   loading: () => <span className="first-run-art" />,
 })
+// #341 (Round 130): only signed-out people, or only once opened, so not in everyone's first download
+const Landing = dynamic(() => import('./landing').then((m) => m.Landing))
+const SignInForm = dynamic(() => import('./sign-in-form').then((m) => m.SignInForm))
+const FilterSheet = dynamic(() => import('./places-filter').then((m) => m.FilterSheet), { ssr: false })
+const GroupSwitcher = dynamic(() => import('./group-switcher').then((m) => m.GroupSwitcher), { ssr: false })
+const PickBar = dynamic(() => import('./pick-bar').then((m) => m.PickBar), { ssr: false })
 const PlaceSheet = dynamic(() => import('./place-sheet').then((m) => m.PlaceSheet), { ssr: false })
 const AddPlaceSheet = dynamic(() => import('./add-place-sheet').then((m) => m.AddPlaceSheet), { ssr: false })
 const SurpriseSheet = dynamic(() => import('./surprise-sheet').then((m) => m.SurpriseSheet), { ssr: false })
@@ -1535,7 +1537,7 @@ function CrumbsShell() {
                       onStatus={setFilter}
                       sorts={SORTS}
                       sort={sort}
-                      onSort={setSort}
+                      onSort={(o: string) => setSort(o as (typeof SORTS)[number])}
                       areas={areaOptions.map((choice) => ({ key: choice.key, name: choice.name, shared: choice.shared }))}
                       area={areaChoice?.key ?? null}
                       onArea={setAreaName}

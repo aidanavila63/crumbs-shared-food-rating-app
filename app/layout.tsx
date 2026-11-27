@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Figtree, Fredoka, Young_Serif } from 'next/font/google'
+import { Atkinson_Hyperlegible, Figtree, Fredoka, Young_Serif } from 'next/font/google'
 import { SwRegister } from '@/components/sw-register'
 import { OfflineBanner } from '@/components/offline-banner'
 import { EARLY_PREFS_SCRIPT } from '@/lib/early-prefs'
@@ -18,6 +18,15 @@ const fredoka = Fredoka({
   weight: ['400', '500', '600'],
   subsets: ['latin'],
   variable: '--font-fredoka',
+  preload: false,
+})
+
+// #338 (Round 130): Settings › Accessibility › Easier-to-read font. Not preloaded: the font files
+// download only for people who switch it on.
+const readable = Atkinson_Hyperlegible({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  variable: '--font-readable',
   preload: false,
 })
 
@@ -58,7 +67,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: EARLY_PREFS_SCRIPT }} />
       </head>
-      <body className={`${figtree.variable} ${youngSerif.variable} ${fredoka.variable}`}>
+      <body className={`${figtree.variable} ${youngSerif.variable} ${fredoka.variable} ${readable.variable}`}>
         {children}
         <OfflineBanner />
         <SwRegister />

@@ -727,6 +727,20 @@ function SwipeDeck({
       setDrag(0)
     }, 220)
   }
+  // #337 (Round 130): ← and → answer no and yes on a keyboard
+  const answer = useRef(decide)
+  useEffect(() => {
+    answer.current = decide
+  })
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      if (event.key === 'ArrowRight') answer.current(true)
+      else if (event.key === 'ArrowLeft') answer.current(false)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
 
   if (!place)
     return (
@@ -747,6 +761,11 @@ function SwipeDeck({
     <div className="flex flex-col gap-4">
       <p className="text-center text-sm text-muted-foreground">
         {total - queue.length + 1} of {total}
+      </p>
+      {/* screen readers hear each new place */}
+      <p className="sr-only" aria-live="polite">
+        {place.name}
+        {place.cuisine ? `, ${place.cuisine}` : ''}. {total - queue.length + 1} of {total}.
       </p>
       <div className="swipe-stack">
         {peek && (

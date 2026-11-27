@@ -1370,3 +1370,16 @@ No SQL.
 - Fix to Round 128: `home_week` added to the backup list (the backup test caught it).
 **Checks:** unit tests (308); typecheck; eslint 0 errors; demo build in headless Chrome: Share sheet with the three choices; As a picture and the invite picture drawn and downloaded (looked at both); the banner in the profile menu; page not found with the plate.
 **Not verified:** a note link's preview in iMessage (needs the live site); sharing a picture to Instagram from an iPhone.
+
+## Round 130 - Accessibility and speed (Nov 27, Claude)
+#337, #338, #339, #340, #341, #342, #344. **SQL: added to `20261206_round124`** (`place_page`).
+- **#337** Scores read "4.5 out of 5" to screen readers everywhere `OutOf` is used (and on public recipes), not "4.5 slash 5". Decide together's swipe deck already had ✕ and ♥ buttons; it now also takes ← and → on a keyboard, and announces each new place ("Hana Ramen, Ramen. 3 of 6.").
+- **#338 Easier-to-read font** (Settings › Accessibility): Atkinson Hyperlegible, made by the Braille Institute so letters are harder to mix up (chosen over OpenDyslexic, which studies haven't found helps more). The font only downloads for people who switch it on.
+- **#339 Data saver** (same section): photos in lists stay as their colour and emoji; a place's own page still loads its photo. Also on by itself when the phone asks sites to save data (Android Data Saver). `lib/data-saver.ts`.
+- **#340** `docs/VOICEOVER-CHECK.md`: ten tasks to try with VoiceOver on his iPhone, about 20 minutes, and what each should sound like.
+- **#341** Not in everyone's first download any more: the welcome and sign-in screens (only signed-out people), the filter sheet, the group switcher and the choosing bar (only once opened), and the error page's picture. Small: about 10 KB less JS before the page finishes loading (1083 → 1072 KB on the app in the demo build); the rest is mostly React, Next and the Supabase client, which every screen needs.
+- **#342 A place's page in one call:** the shared restaurant, its menu, your confirm/flag votes on that menu, the owner insights line and whether you manage it now come from one `place_page` call instead of five. It runs as you (security invoker), so each table's rules apply as before. Until the SQL is run, it falls back to the separate calls. Your menu votes are now only read for that restaurant (it used to read all of them).
+- **#344 Opens on the saved copy:** the group list saved on the phone is used straight away, so the saved copy of your group (Round 77) shows before the first request comes back; the live list then replaces it (same group with fresh details, or another if you've left it).
+- `round124_test` also checks `place_page` (6 refusals).
+**Checks:** unit tests (308); typecheck; eslint 0 errors; database tests; demo build: the easier-to-read font applies to the whole app.
+**Not verified:** VoiceOver (that's #340, for Aidan); Data saver on a real Android with Lite mode.

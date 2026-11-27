@@ -296,6 +296,28 @@ export function SettingsPanel({
         </div>
         <div className="settings-row">
           <span>
+            <span className="font-semibold">Easier-to-read font</span>
+            <span className="block text-sm text-muted-foreground">
+              Atkinson Hyperlegible: letters that are harder to mix up.
+            </span>
+          </span>
+          <Switch
+            label="Easier-to-read font"
+            checked={!!theme.readable}
+            onChange={(on) => setThemePrefs({ readable: on })}
+          />
+        </div>
+        <div className="settings-row">
+          <span>
+            <span className="font-semibold">Data saver</span>
+            <span className="block text-sm text-muted-foreground">
+              Photos in lists stay as colours. A place’s own page still shows its photo.
+            </span>
+          </span>
+          <Switch label="Data saver" checked={!!theme.saver} onChange={(on) => setThemePrefs({ saver: on })} />
+        </div>
+        <div className="settings-row">
+          <span>
             <span className="font-semibold">Animations</span>
             <span className="block text-sm text-muted-foreground">
               Smooth transitions and little celebrations.

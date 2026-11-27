@@ -636,6 +636,15 @@ export function useCrumbsData() {
       setMembers([])
       return
     }
+    // #344 (Round 130): open on the groups saved on this phone straight away, so the saved copy of
+    // the group shows at once (E16) without waiting for this first request
+    const saved = localStorage.getItem('crumbs-group')
+    const known = cachedGroup<{ groups: Group[] }>('groups')?.groups ?? []
+    if (known.length) {
+      setGroups(known)
+      setGroup((current) => current ?? known.find((g) => g.id === saved) ?? known[0] ?? null)
+      setGroupsLoaded(true)
+    }
     supabase
       .from('group_members')
       .select('groups(*)')
@@ -648,8 +657,13 @@ export function useCrumbsData() {
         else if (error) toast.error(error.message)
         else cacheGroup('groups', { groups: list })
         setGroups(list)
-        const saved = localStorage.getItem('crumbs-group')
-        setGroup((current) => current ?? list.find((g) => g.id === saved) ?? list[0] ?? null)
+        // the live list wins: the same group with fresh details, or another if you've left it
+        setGroup((current) => {
+          if (error && !list.length) return current
+          const fresh = current ? list.find((g) => g.id === current.id) : undefined
+          if (fresh) return JSON.stringify(fresh) === JSON.stringify(current) ? current : fresh
+          return list.find((g) => g.id === saved) ?? list[0] ?? null
+        })
         setGroupsLoaded(true)
       })
   }, [user, supabase])

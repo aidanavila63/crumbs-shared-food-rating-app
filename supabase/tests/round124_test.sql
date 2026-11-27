@@ -1,10 +1,11 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 5
+-- Expected refusals: 6
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
 --   4 a pantry of 101 staples
 --   5 a pantry staple over 4000 characters altogether
+--   6 someone signed out asks for a place's page
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -63,3 +64,11 @@ begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 update profiles set pantry = array[repeat('x', 4001)] where id = :'wb';  -- [refusal 5]
 rollback;
 delete from groups where id in (:'wg', :'wh');
+
+-- #342 (Round 130): a place's page in one call
+begin; set local role anon;
+select public.place_page(gen_random_uuid());  -- [refusal 6]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select 1 / (case when public.place_page(gen_random_uuid()) ->> 'restaurant' is null then 1 else 0 end);
+rollback;

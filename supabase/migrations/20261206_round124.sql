@@ -61,5 +61,36 @@ create policy home_week_insert on public.home_week for insert to authenticated
 create policy home_week_delete on public.home_week for delete to authenticated
   using (public.is_group_member(group_id));
 
+-- ============================================================================================
+-- #342 (Round 130): a place's page in one call instead of five: the shared restaurant, its menu,
+-- your confirm/flag votes on that menu, the insights line and whether you manage it. Runs as the
+-- caller (security invoker), so every table's own rules apply exactly as before.
+-- ============================================================================================
+create or replace function public.place_page(target uuid)
+returns jsonb language plpgsql stable security invoker set search_path = public as $$
+declare
+  insights jsonb;
+begin
+  -- the insights line is only for the restaurant's own people; anyone else gets null, as before
+  begin
+    insights := public.restaurant_insights(target);
+  exception when others then
+    insights := null;
+  end;
+  return jsonb_build_object(
+    'restaurant', (select to_jsonb(r) from public.restaurants r where r.id = target),
+    'menu', coalesce((select jsonb_agg(to_jsonb(d)) from (
+        select * from public.restaurant_dishes where restaurant_id = target limit 300) d), '[]'::jsonb),
+    'mine', coalesce((select jsonb_object_agg(v.dish_id, v.vote)
+        from public.restaurant_dish_votes v
+        join public.restaurant_dishes d on d.id = v.dish_id and d.restaurant_id = target
+        where v.user_id = auth.uid()), '{}'::jsonb),
+    'insights', insights,
+    'manages', exists (select 1 from public.restaurant_managers m
+        where m.restaurant_id = target and m.user_id = auth.uid()));
+end $$;
+revoke execute on function public.place_page(uuid) from public, anon;
+grant execute on function public.place_page(uuid) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

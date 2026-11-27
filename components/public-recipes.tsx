@@ -309,8 +309,11 @@ function RecipeCard({
           <span className="block">
             {recipe.score ? (
               <span className="pf-outof">
-                {recipe.score.toFixed(1)}
-                <small> /5</small>
+                <span aria-hidden="true">
+                  {recipe.score.toFixed(1)}
+                  <small> /5</small>
+                </span>
+                <span className="sr-only">{recipe.score.toFixed(1)} out of 5</span>
               </span>
             ) : (
               '—'

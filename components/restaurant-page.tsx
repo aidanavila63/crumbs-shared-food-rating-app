@@ -196,6 +196,7 @@ export function RestaurantPage({
               emoji={foodEmoji(metaLine(data), data.name)}
               alt=""
               className="pf-hero-photo"
+              always
             />
             {!(heroPath ?? hero) && heroAdd}
             <div className="pf-hero-text">

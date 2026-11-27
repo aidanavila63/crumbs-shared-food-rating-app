@@ -15,6 +15,10 @@ export type ThemePrefs = {
   contrast: boolean
   solid: boolean
   underline: boolean
+  /** #338 (Round 130): Atkinson Hyperlegible, a font made to be easier to read */
+  readable?: boolean
+  /** #339 (Round 130): photos in lists stay colours; they load on a place's page */
+  saver?: boolean
 }
 
 export const TEXT_SIZES: { id: TextSize; label: string }[] = [
@@ -43,7 +47,7 @@ const DEFAULTS: ThemePrefs = {
   underline: false,
 }
 /** Round 120: the on/off accessibility settings and the <html> attribute each one sets. */
-export const A11Y_FLAGS = ['bold', 'contrast', 'solid', 'underline'] as const
+export const A11Y_FLAGS = ['bold', 'contrast', 'solid', 'underline', 'readable', 'saver'] as const
 let current = DEFAULTS
 let loaded = false
 const listeners = new Set<() => void>()

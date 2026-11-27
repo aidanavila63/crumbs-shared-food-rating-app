@@ -377,6 +377,23 @@ export async function loadRestaurant(supabase: any, id: string): Promise<Restaur
   return data ?? null
 }
 
+/**
+ * #342 (Round 130): a place's page in one call (the restaurant, its menu, your votes on it, the
+ * insights line, whether you manage it). Null before the Round 124 SQL runs, or on any error, so
+ * the caller falls back to the separate calls.
+ */
+export async function loadPlacePage(supabase: any, restaurantId: string) {
+  const { data, error } = await supabase.rpc('place_page', { target: restaurantId })
+  if (error || !data?.restaurant) return null
+  return {
+    restaurant: data.restaurant as Restaurant,
+    menu: sortMenu(data.menu ?? []) as MenuDish[],
+    mine: (data.mine ?? {}) as Record<string, 'confirm' | 'flag'>,
+    insights: (data.insights ?? null) as Insights | null,
+    manages: !!data.manages,
+  }
+}
+
 export async function loadMenu(supabase: any, restaurantId: string, userId?: string) {
   const [menu, votes] = await Promise.all([
     supabase.from('restaurant_dishes').select('*').eq('restaurant_id', restaurantId).limit(300),

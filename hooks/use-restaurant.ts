@@ -11,6 +11,7 @@ import {
   matchSiteData,
   isOwned,
   loadMenu,
+  loadPlacePage,
   loadRestaurant,
   ownerLocked,
   shareable,
@@ -119,12 +120,22 @@ export function useRestaurant({
           setInsights({ visits: 9, groups: 3, per_head: 24, takeout_share: 30 })
           return
         }
+        // #342 (Round 130): an already-linked place loads its whole page in one call
+        const page = place.restaurant_id ? await loadPlacePage(supabase, place.restaurant_id) : null
         // Link once (creates the shared profile the first time anyone saves this restaurant).
-        const r = place.restaurant_id
-          ? await loadRestaurant(supabase, place.restaurant_id)
-          : await linkRestaurant(supabase, place.id)
+        const r = page
+          ? page.restaurant
+          : place.restaurant_id
+            ? await loadRestaurant(supabase, place.restaurant_id)
+            : await linkRestaurant(supabase, place.id)
         if (cancelled || !r) return
         setRestaurant(r)
+        if (page) {
+          setMenu(page.menu)
+          setMine(page.mine)
+          setInsights(page.insights)
+          setManages(page.manages)
+        }
         // Owner away a long time and members agree on a change? It's applied now (rare, cheap).
         if (r.owner_verified)
           settleOwnerSuggestions(supabase, r.id).then(async (changed) => {
@@ -133,9 +144,9 @@ export function useRestaurant({
             if (fresh && !cancelled) setRestaurant(fresh)
           })
         if (!place.restaurant_id) onLinked(r.id)
-        await reload(r.id)
-        loadInsights(supabase, r.id).then((data) => !cancelled && setInsights(data))
-        if (userId)
+        if (!page) await reload(r.id)
+        if (!page) loadInsights(supabase, r.id).then((data) => !cancelled && setInsights(data))
+        if (userId && !page)
           supabase
             .from('restaurant_managers')
             .select('user_id')

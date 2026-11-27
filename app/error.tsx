@@ -1,6 +1,8 @@
 'use client'
 import { useEffect } from 'react'
-import { HomeArt } from '@/components/empty-art'
+import dynamic from 'next/dynamic'
+// loaded only when the error page actually shows (this file is part of every page's download)
+const HomeArt = dynamic(() => import('@/components/empty-art').then((m) => m.HomeArt), { ssr: false })
 
 export default function ErrorPage({ error, reset }: { error: Error; reset: () => void }) {
   useEffect(() => {

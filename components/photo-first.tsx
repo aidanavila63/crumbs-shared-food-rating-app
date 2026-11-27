@@ -2,6 +2,7 @@
 // Round 107: the photo-first pieces of the diner side (Aidan's pick from the "more modern"
 // mock-ups) — photo cards you swipe sideways, round photos in lists, and a warm colour block
 // standing in when a place or dish has no photo yet.
+import { useDataSaver } from '@/lib/data-saver'
 import { useContext } from 'react'
 import { Bookmark } from 'lucide-react'
 import type { Place } from '@/hooks/use-crumbs-data'
@@ -53,7 +54,10 @@ export function Photo({
   emoji,
   className = '',
   style,
+  always = false,
 }: {
+  /** #339: load even with Data saver on (a place's own page) */
+  always?: boolean
   path: string | null | undefined
   seed: string
   alt: string
@@ -62,9 +66,10 @@ export function Photo({
   className?: string
   style?: React.CSSProperties
 }) {
+  const saver = useDataSaver()
   return (
     <span className={`pf-photo ${className}`} style={{ background: swatch(seed), ...style }}>
-      {path ? (
+      {path && (always || !saver) ? (
         <ThumbImg path={path} alt={alt} className="pf-photo-img" />
       ) : (
         <span className="pf-photo-emoji" aria-hidden="true">
@@ -78,10 +83,17 @@ export function Photo({
 /** "4.5 /5" (or "/10" on a ten-point group). */
 export function OutOf({ value }: { value: string }) {
   const scale = useContext(ScaleContext)
+  const max = scale === '10' ? 10 : 5
+  // #337 (Round 130): screen readers say "4.5 out of 5", not "4.5 slash 5"
   return (
     <span className="pf-outof">
-      {value}
-      <small> /{scale === '10' ? 10 : 5}</small>
+      <span aria-hidden="true">
+        {value}
+        <small> /{max}</small>
+      </span>
+      <span className="sr-only">
+        {value} out of {max}
+      </span>
     </span>
   )
 }
