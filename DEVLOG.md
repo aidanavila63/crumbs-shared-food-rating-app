@@ -2,8 +2,8 @@
 
 ## Current state (Nov 26 — read this first)
 - **Live:** Rounds 1–100 (`main` at `6dd0932`). All 40 SQL files are run (newest `20261204_round99`; Round 100 had no SQL).
-- **Rounds 101–120, built, not pushed (one big push):** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL); 106 the owner tools' ideas on the diner side (no SQL); 107 the photo-first look (no SQL); 108 the rest of the app photo-first (no SQL); 109 the last screens + the squashed Achievements fix (no SQL); 110 Toronto health inspection line, U20 (no SQL); 111 food emoji when there's no photo, Add a photo on a place, dark mode pass, inspection line moved to Hours & info (no SQL); 112 welcome, sign-in and first-run screens redesigned + Getting started on Places (no SQL); 113 public restaurant and profile pages in the app's look (no SQL); 114 Wrapped in the photo-first look (no SQL); 115 link previews in the new look (no SQL); 116 wording sweep (no SQL); 117 pictures on empty screens (no SQL); 118 "Notify me when I'm in" (no SQL); 119 storage warning for admins (no SQL); 120 accessibility check + Accessibility settings (no SQL).
-- **Next:** Aidan applies the latest `crumbs-rounds101-1xx.patch`, runs `20261205_round103`, pushes, and checks 101–120 on his phone and computer (real photos, a Toronto place's inspection line); the rest of the Round 99 phone test (look studio, print). Still needs him: Turnstile keys (U7, U21), an email sender, staging.
+- **Rounds 101–121, built, not pushed (one big push):** 101 Round 99 phone-test fixes; 102 menu designer on a computer; 103 owner tools redesign with menus that have their own times (SQL `20261205_round103`, makes 41); 104 the look designer in the same clean style (no SQL); 105 diner side in the public restaurant page's look (no SQL); 106 the owner tools' ideas on the diner side (no SQL); 107 the photo-first look (no SQL); 108 the rest of the app photo-first (no SQL); 109 the last screens + the squashed Achievements fix (no SQL); 110 Toronto health inspection line, U20 (no SQL); 111 food emoji when there's no photo, Add a photo on a place, dark mode pass, inspection line moved to Hours & info (no SQL); 112 welcome, sign-in and first-run screens redesigned + Getting started on Places (no SQL); 113 public restaurant and profile pages in the app's look (no SQL); 114 Wrapped in the photo-first look (no SQL); 115 link previews in the new look (no SQL); 116 wording sweep (no SQL); 117 pictures on empty screens (no SQL); 118 "Notify me when I'm in" (no SQL); 119 storage warning for admins (no SQL); 120 accessibility check + Accessibility settings (no SQL); 121 speed: profile screens load when opened (no SQL).
+- **Next:** Aidan applies the latest `crumbs-rounds101-1xx.patch`, runs `20261205_round103`, pushes, and checks 101–121 on his phone and computer (real photos, a Toronto place's inspection line); the rest of the Round 99 phone test (look studio, print). Still needs him: Turnstile keys (U7, U21), an email sender, staging.
 
 ## Earlier state (Nov 17)
 - `main` is live on Vercel with **Rounds 1–83**. Aidan applied `crumbs-rounds77-83.patch` and pushed on Nov 17 (7893900..a216922), ran all seven SQL files (Admin → Database updates: 28 of 28, newest `20261122_round83`) and tested everything on his phone: all good. A long group name ends in "…" in the header, as designed; he may want look-and-feel changes later.
@@ -1279,3 +1279,17 @@ Part of "get it all in"; Aidan also asked for "accessibility setting". No SQL.
 - What's new card updated (`2026-11-r120`: Wrapped's new look and Accessibility).
 **Checks:** unit tests pass; typecheck; eslint 0 errors; axe clean on 9 screens × light/dark; headless Chrome: the four switches work and the app reloads with them on (bold, contrast outlines, solid tab bar).
 **Not verified:** VoiceOver on his iPhone.
+
+## Round 121 - Speed check (Nov 27, Claude)
+Part of "get it all in". No SQL.
+- **Measured** on the demo with a slow phone (4× slower CPU, 1.6 Mbps, 150 ms latency), median of 3 loads, against the live version (6dd0932) built the same way:
+  | | live 6dd0932 | before this round | after |
+  |---|---|---|---|
+  | `/` LCP | 3,776 ms | 4,068 ms | **3,064 ms** |
+  | `/` JavaScript | 1,920 KB | 2,043 KB | **1,614 KB** |
+  | `/welcome` JavaScript | 1,522 KB | 1,597 KB | **1,065 KB** |
+  | `/r/…` JavaScript | 1,548 KB | 1,621 KB | **1,101 KB** |
+  (Sizes are uncompressed; Vercel sends them compressed.) The redesign (101–120) had added about 120 KB of JavaScript and 45 KB of CSS.
+- **The fix:** `ProfileHub` is always on screen, so everything it imported was in the first download. Its screens now load when you open them (`next/dynamic`): Achievements' cards, Stats, photo timeline, Settings, contributions, Your restaurants (owner panel), Wrapped, Public profile settings, the photo cropper. The two first-run pictures load only on "Start your food map" (with a same-size placeholder). The app's page chunk went from 468 KB to 214 KB.
+**Checks:** unit tests; typecheck; eslint 0 errors; demo build; headless Chrome opened Achievements, Passport, Stats & memories, Wrapped, Public profile, Settings and Your restaurants with no page errors.
+**Not verified:** on his iPhone over mobile data.

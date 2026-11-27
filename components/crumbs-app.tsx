@@ -48,7 +48,6 @@ import { resolveFrom, saveFrom, savedFrom, type FromChoice } from '@/lib/anchor'
 import { SignInForm } from './sign-in-form'
 import { Landing } from './landing'
 import { Collage, OnGroup, OnboardPage, TopPill } from './onboarding'
-import { CriticArt, FriendsArt } from './first-run-art'
 import { ChevronRight } from 'lucide-react'
 import { NotifyWhenIn } from './notify-when-in'
 import { StorageWarning } from './storage-warning'
@@ -113,6 +112,15 @@ const ListsTab = dynamic(() => import('./lists-tab').then((m) => m.ListsTab), { 
 const DecideTab = dynamic(() => import('./decide-tab').then((m) => m.DecideTab), { ssr: false, loading: () => <PaneSkeleton /> })
 const GroupTab = dynamic(() => import('./group-tab').then((m) => m.GroupTab), { ssr: false, loading: () => <PaneSkeleton /> })
 const HomeTab = dynamic(() => import('./home-tab').then((m) => m.HomeTab), { ssr: false, loading: () => <PaneSkeleton /> })
+// Round 121: the first-run pictures load only on that screen
+const CriticArt = dynamic(() => import('./first-run-art').then((m) => m.CriticArt), {
+  ssr: false,
+  loading: () => <span className="first-run-art" />,
+})
+const FriendsArt = dynamic(() => import('./first-run-art').then((m) => m.FriendsArt), {
+  ssr: false,
+  loading: () => <span className="first-run-art" />,
+})
 const PlaceSheet = dynamic(() => import('./place-sheet').then((m) => m.PlaceSheet), { ssr: false })
 const AddPlaceSheet = dynamic(() => import('./add-place-sheet').then((m) => m.AddPlaceSheet), { ssr: false })
 const SurpriseSheet = dynamic(() => import('./surprise-sheet').then((m) => m.SurpriseSheet), { ssr: false })

@@ -9,18 +9,27 @@ import type { Group, HomeMeal, Place, Profile } from '@/hooks/use-crumbs-data'
 import { badges } from '@/lib/badges'
 import { haptic } from '@/lib/motion'
 import { Overlay } from './overlay'
-import { PassportCard, StreakCard } from './goals-cards'
-import { BingoCard, StatsPanel } from './stats-panel'
-import { PhotoTimeline } from './photo-timeline'
-import { SettingsPanel } from './settings-panel'
-import { ContributionsCard } from './contributions-card'
-import { OwnerPanel } from './owner-panel'
-import { WrappedStory } from './wrapped'
-import { PublicProfileSettings } from './public-profile-settings'
-import { PhotoCropper } from './photo-cropper'
 import { pathFromUrl, photoUrl, removePhoto, uploadPhoto } from '@/lib/photos'
 import { wrappedSeason } from '@/lib/wrapped'
 import { ChevronDown } from 'lucide-react'
+
+// Round 121: everything below opens only when you tap into it, so it loads then (keeps the first
+// download smaller).
+const loading = () => <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+const StreakCard = dynamic(() => import('./goals-cards').then((m) => m.StreakCard), { ssr: false })
+const PassportCard = dynamic(() => import('./goals-cards').then((m) => m.PassportCard), { ssr: false })
+const BingoCard = dynamic(() => import('./stats-panel').then((m) => m.BingoCard), { ssr: false })
+const StatsPanel = dynamic(() => import('./stats-panel').then((m) => m.StatsPanel), { ssr: false, loading })
+const PhotoTimeline = dynamic(() => import('./photo-timeline').then((m) => m.PhotoTimeline), { ssr: false })
+const SettingsPanel = dynamic(() => import('./settings-panel').then((m) => m.SettingsPanel), { ssr: false, loading })
+const ContributionsCard = dynamic(() => import('./contributions-card').then((m) => m.ContributionsCard), { ssr: false })
+const OwnerPanel = dynamic(() => import('./owner-panel').then((m) => m.OwnerPanel), { ssr: false, loading })
+const WrappedStory = dynamic(() => import('./wrapped').then((m) => m.WrappedStory), { ssr: false })
+const PublicProfileSettings = dynamic(
+  () => import('./public-profile-settings').then((m) => m.PublicProfileSettings),
+  { ssr: false, loading },
+)
+const PhotoCropper = dynamic(() => import('./photo-cropper').then((m) => m.PhotoCropper), { ssr: false })
 
 // Only admins open this, and it's the biggest screen in the app: load it when asked for.
 const AdminPanel = dynamic(() => import('./admin-panel').then((m) => m.AdminPanel), {
