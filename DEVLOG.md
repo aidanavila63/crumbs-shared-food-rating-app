@@ -1322,3 +1322,11 @@ No SQL. Most of #316 was already built in Round 87 (U2: a card on Places when yo
 - `visits_to_rate(day)` (service role only); `lib/rate-nudge.ts` + test; `supabase/tests/round124_test.sql`.
 **Checks:** unit tests; typecheck; database tests on Postgres 16 (all migrations twice, every test file passes, including the new one).
 **Not verified:** a real morning notification (needs the VAPID keys and `CRON_SECRET` on Vercel, as before).
+
+## Round 125 - December touches, #333 (Nov 27, Claude)
+No SQL.
+- **Snow** drifts over the Tonight? photo in December: two CSS layers of small dots, no images, nothing to download. It stops moving with Animations off or the phone's Reduce Motion.
+- **Wrapped card on Places** while Wrapped is open (Dec 1 – Jan 31 for the year, July for the first half) and there are visits that year: "Your 2026 in food · Wrapped is ready. Tap to watch it." ✕ hides it until the next Wrapped. Wrapped opens on Dec 1, four days after this round.
+- Fix: Decide › For you's Wrapped card showed in February too, when Wrapped had already closed (tapping it said "back in July"). It now follows the same dates.
+- `lib/season.ts` + `tests/season.test.ts` (2).
+**Checks:** unit tests; typecheck; eslint 0 errors. Screens checked with the later rounds' screenshot pass.

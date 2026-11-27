@@ -51,6 +51,7 @@ import { Collage, OnGroup, OnboardPage, TopPill } from './onboarding'
 import { ChevronRight } from 'lucide-react'
 import { NotifyWhenIn } from './notify-when-in'
 import { StorageWarning } from './storage-warning'
+import { WrappedCard } from './wrapped-card'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
 import { WhatsNew } from './whats-new'
@@ -1296,6 +1297,8 @@ function CrumbsShell() {
                     />
                   )}
                   <StorageWarning supabase={data.supabase} admin={isAdmin} demo={data.demo} />
+                  {/* #333 Wrapped is open */}
+                  {!data.loading && <WrappedCard places={data.places} onOpen={() => setHub(['menu', 'wrapped'])} />}
                   {/* Round 112: Getting started (replaces the welcome card) */}
                   {!data.loading && (
                     <GettingStarted

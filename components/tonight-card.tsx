@@ -5,6 +5,7 @@ import type { Place, Profile } from '@/hooks/use-crumbs-data'
 import { openStatus, tonightPick } from '@/lib/place-info'
 import { distanceKm } from '@/lib/stats'
 import { haptic } from '@/lib/motion'
+import { snowing } from '@/lib/season'
 import { placeAverage } from './place-card'
 import { Photo, placePhoto, placeEmoji } from './photo-first'
 
@@ -103,6 +104,8 @@ export function TonightCard({
           alt=""
           className="tonight-img"
         />
+        {/* #333 December: a little snow over the photo (still with Animations off) */}
+        {snowing() && <span className="tonight-snow" aria-hidden="true" />}
         <div className="tonight-top">
           <span className="tonight-label">Tonight?</span>
           <button

@@ -1103,3 +1103,19 @@ html[data-underline] a:not(.primary):not(.secondary):not(.onboard-pill):not(.pp-
 .try-bar-join { flex: none; border-radius: 999px; padding: 6px 12px; background: var(--primary-foreground); color: var(--primary); font-weight: 700; font-size: 0.8rem; }
 .try-loading { padding: 40px 18px; text-align: center; color: var(--muted-foreground); }
 .onboard-try { align-self: flex-start; }
+
+/* #333 (Round 125): December. Snow over the Tonight? photo, two layers drifting at different speeds. */
+.tonight-snow { position: absolute; inset: 0; pointer-events: none; }
+.tonight-snow::before, .tonight-snow::after { content: ''; position: absolute; inset: 0;
+  background-image: radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(3px 3px at 90px 80px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 150px 20px, rgb(255 255 255 / 80%) 50%, transparent 51%), radial-gradient(2.5px 2.5px at 60px 130px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 130px 150px, rgb(255 255 255 / 85%) 50%, transparent 51%);
+  background-size: 180px 170px; opacity: 0.9; animation: crumbs-snow 14s linear infinite; }
+.tonight-snow::after { background-size: 240px 220px; opacity: 0.6; filter: blur(0.6px); animation-duration: 22s; }
+@keyframes crumbs-snow { from { background-position: 0 0; } to { background-position: 30px 170px; } }
+.tonight-snow::after { animation-name: crumbs-snow-far; }
+@keyframes crumbs-snow-far { from { background-position: 0 0; } to { background-position: -40px 220px; } }
+html[data-motion='off'] .tonight-snow::before, html[data-motion='off'] .tonight-snow::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tonight-snow::before, .tonight-snow::after { animation: none; } }
+.wrap-card { padding-right: 8px; }
+.wrap-card-x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: rgb(255 255 255 / 16%); color: #fff; }

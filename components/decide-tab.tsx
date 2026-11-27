@@ -25,7 +25,8 @@ import { NearbyRecs } from './nearby-recs'
 import { LovedNearYou } from './loved-near-you'
 import { beenAWhile, hiddenGems, sinceText } from '@/lib/smart-lists'
 import { useGems } from '@/hooks/use-gems'
-import { defaultWrappedYear, wrappedYears } from '@/lib/wrapped'
+import { wrappedYears } from '@/lib/wrapped'
+import { wrappedCard } from '@/lib/season'
 import { mealTimeAt } from '@/lib/visit-rating'
 import { pickLearning } from '@/lib/decide-more'
 import { QuickDecide } from './quick-decide'
@@ -157,13 +158,9 @@ export function DecideTab({
   const [thinking, setThinking] = useState(false)
   const [quick, setQuick] = useState(false)
 
-  // #61 Wrapped teaser: December to February, when there's a year to show
-  const wrapYear = useMemo(() => {
-    const month = new Date().getMonth()
-    if (![11, 0, 1].includes(month)) return null
-    const year = defaultWrappedYear(places)
-    return wrappedYears(places).includes(year) ? year : null
-  }, [places])
+  // #61 Wrapped teaser while Wrapped is open (#333: it used to show in February too, when
+  // Wrapped had already closed)
+  const wrapYear = useMemo(() => wrappedCard(wrappedYears(places))?.year ?? null, [places])
   // #33 favourites you haven't been back to in 3+ months
   const whileAgo = useMemo(() => beenAWhile(places), [places])
   const gemCounts = useGems(places, supabase, demo)
