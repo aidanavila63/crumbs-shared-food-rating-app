@@ -92,5 +92,53 @@ end $$;
 revoke execute on function public.place_page(uuid) from public, anon;
 grant execute on function public.place_page(uuid) to authenticated;
 
+-- ============================================================================================
+-- #345 (Round 131): the week in Admin. This week (last 7 days) and the week before, for new
+-- people, active groups, places added, visits logged and errors. Admins only.
+-- ============================================================================================
+create or replace function public.admin_week()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  result jsonb := '{}'::jsonb;
+  w int;
+  since timestamptz;
+  until timestamptz;
+begin
+  if not public.is_crumbs_admin() then raise exception 'Admins only'; end if;
+  for w in 0..1 loop
+    until := now() - make_interval(days => 7 * w);
+    since := until - interval '7 days';
+    result := result || jsonb_build_object(case w when 0 then 'this' else 'last' end, jsonb_build_object(
+      'people', (select count(*) from public.profiles where created_at >= since and created_at < until),
+      'groups', (select count(distinct group_id) from public.activity where created_at >= since and created_at < until),
+      'places', (select count(*) from public.places where created_at >= since and created_at < until),
+      'visits', (select count(*) from public.place_visits where created_at >= since and created_at < until),
+      'errors', (select count(*) from public.client_errors where created_at >= since and created_at < until)));
+  end loop;
+  return result;
+end $$;
+revoke execute on function public.admin_week() from public, anon;
+grant execute on function public.admin_week() to authenticated;
+
+-- ============================================================================================
+-- #314 (Round 131): error records (from phones and the server) older than 90 days are deleted by
+-- the daily job. Service role only. Returns how many went.
+-- ============================================================================================
+create or replace function public.trim_old_logs()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  n int;
+begin
+  delete from public.client_errors where created_at < now() - interval '90 days';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.trim_old_logs() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.trim_old_logs() to service_role;
+  end if;
+end $$;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

@@ -77,3 +77,28 @@ jobs:
           node tests/e2e/smoke.mjs http://localhost:3000
         env:
           NEXT_PUBLIC_DEMO_MODE: 'true'
+      # #313 (Round 131): screenshot check. The last screens from main come back from GitHub's
+      # cache; this run's screens are compared with them, listed in the run summary, and (with a
+      # red-marked picture of any change) kept as the "screens" download for 14 days.
+      - uses: actions/cache/restore@v4
+        with:
+          path: screens-baseline
+          key: screens-main-${{ github.sha }}
+          restore-keys: screens-main-
+      - run: node tests/e2e/screens.mjs http://localhost:3000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: |
+            screens
+            screens-diff
+          retention-days: 14
+      - name: Keep these screens as main's
+        if: github.ref == 'refs/heads/main'
+        run: rm -rf screens-baseline && cp -r screens screens-baseline
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: screens-baseline
+          key: screens-main-${{ github.sha }}

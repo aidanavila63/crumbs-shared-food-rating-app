@@ -13,10 +13,15 @@ export type Draft = {
 const KEY = 'crumbs-offline-drafts'
 const EVENT = 'crumbs-drafts'
 
+/** #314 (Round 131): drafts older than this are dropped (the change was probably made since). */
+export const DRAFT_DAYS = 90
+export const freshDrafts = (list: Draft[], now = Date.now()) =>
+  list.filter((d) => !d.at || now - new Date(d.at).getTime() < DRAFT_DAYS * 864e5)
+
 export function drafts(): Draft[] {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(list) ? list : []
+    return Array.isArray(list) ? freshDrafts(list) : []
   } catch {
     return []
   }

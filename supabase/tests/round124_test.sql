@@ -1,11 +1,13 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 6
+-- Expected refusals: 8
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
 --   4 a pantry of 101 staples
 --   5 a pantry staple over 4000 characters altogether
 --   6 someone signed out asks for a place's page
+--   7 someone who isn't an admin asks for the week's numbers
+--   8 a signed-in person runs the daily job's log clean-up
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -71,4 +73,14 @@ select public.place_page(gen_random_uuid());  -- [refusal 6]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select 1 / (case when public.place_page(gen_random_uuid()) ->> 'restaurant' is null then 1 else 0 end);
+rollback;
+
+-- #345 (Round 131): the week in Admin
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.admin_week();  -- [refusal 7]
+rollback;
+
+-- #314 (Round 131): the log clean-up is the daily job's alone
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.trim_old_logs();  -- [refusal 8]
 rollback;

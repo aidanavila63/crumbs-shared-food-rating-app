@@ -1,6 +1,7 @@
 'use client'
 // #21 Admin page (only for accounts with profiles.is_admin): usage counts (#111), feedback inbox
 // (#108), feature flags (#109), error log (#110) and the waitlist (#94).
+import { AdminWeek } from './admin-week'
 import { FACT_LABEL, filledPct, sourceSplit, type HealthRow } from '@/lib/data-health'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -412,6 +413,41 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
     }
   }
 
+  // #347 (Round 131): opening spots. Invites the longest-waiting few in one go; each gets the
+  // invitation email when an email sender is set up (lib/email.ts), otherwise they're simply let
+  // in when they sign in and the emails are copied.
+  async function inviteNext(count: number) {
+    if (demo) return toast('Needs the real database')
+    const next = waitlist
+      .filter((w) => !w.invited_at)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .slice(0, count)
+    let sent = 0
+    const copied: string[] = []
+    for (const item of next) {
+      const response = await fetch('/api/invite-waitlist', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ entry: item.id }),
+      })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        toast.error(`${item.email}: ${body.error || 'could not invite'}`)
+        continue
+      }
+      setWaitlist((current) => current.map((w) => (w.id === item.id ? { ...w, invited_at: new Date().toISOString() } : w)))
+      if (body.sent) sent++
+      else copied.push(item.email)
+    }
+    if (copied.length) await navigator.clipboard?.writeText(copied.join(', ')).catch(() => {})
+    toast.success(
+      sent
+        ? `Invited ${next.length}; ${sent} emailed`
+        : `Invited ${next.length}. They're let in when they sign in. Their emails are copied.`,
+      { duration: 8000 },
+    )
+  }
+
   async function inviteFromWaitlist(item: Waiting) {
     if (demo) return toast('Needs the real database')
     const response = await fetch('/api/invite-waitlist', {
@@ -440,6 +476,7 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
 
   return (
     <div className="stagger flex flex-col gap-4">
+      <AdminWeek supabase={supabase} demo={demo} />
       <section className="surface settings-card">
         <div className="flex items-center justify-between">
           <h3 className="settings-heading">Usage</h3>
@@ -726,6 +763,11 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
           )}
         </div>
         {waitlist.length === 0 && <p className="text-sm text-muted-foreground">No one yet.</p>}
+        {waitlist.filter((w) => !w.invited_at).length > 1 && (
+          <button className="secondary text-sm" onClick={() => inviteNext(5)}>
+            Invite the next {Math.min(5, waitlist.filter((w) => !w.invited_at).length)} (longest waiting)
+          </button>
+        )}
         {waitlist.map((item) => (
           <div key={item.id} className="flex items-center justify-between gap-2 text-sm">
             <span className="min-w-0 truncate">

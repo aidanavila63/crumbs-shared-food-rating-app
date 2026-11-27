@@ -1383,3 +1383,16 @@ No SQL.
 - `round124_test` also checks `place_page` (6 refusals).
 **Checks:** unit tests (308); typecheck; eslint 0 errors; database tests; demo build: the easier-to-read font applies to the whole app.
 **Not verified:** VoiceOver (that's #340, for Aidan); Data saver on a real Android with Lite mode.
+
+## Round 131 - Running Crumbs and getting ready for real people (Nov 27, Claude)
+#345, #347, #312, #314, #313, #315, #311. **SQL: added to `20261206_round124`** (`admin_week`, `trim_old_logs`).
+- **#345 Admin › This week** (top of Admin): new people, active groups, places added, visits logged and errors for the last 7 days, each with "+3 on last week" (green when better, red when worse; fewer errors is better).
+- **#347** Waitlist has **Invite the next 5 (longest waiting)**. Each is let in when they sign in and gets the invitation email once an email sender is set up (`RESEND_API_KEY` + `EMAIL_FROM`, as before); until then their emails are copied. (Single Invite was already there from the third pass.)
+- **#312 Content Security Policy** on every page in production: scripts only from Crumbs, Google Maps, Cloudflare's robot check and PostHog; connections only to Crumbs, its database, Google Maps, Open-Meteo, PostHog and Cloudflare; no plugins, no other site can frame it or receive its forms. Pictures may come from any https address. `'unsafe-inline'` stays for scripts because Next.js puts small inline scripts in static pages. A production build with a fake database address showed no blocked requests on the welcome page, the app, /try (Map and Decide), page not found, terms and privacy.
+- **#314** The daily job deletes error records older than 90 days (`trim_old_logs`); drafts saved on a phone while offline are dropped after 90 days (`freshDrafts`, + test).
+- **#313 Screenshot check** in CI (`tests/e2e/screens.mjs`, in the demo click-through job): 12 screens at phone size with the clock fixed and animations off, compared with the same screens from the last run on main (kept in GitHub's cache), listed in the run summary as same / changed / new, with a red-marked picture of each change in the run's "screens" download (14 days). It never fails the build. Locally two runs in a row came out the same, and a swapped screen was caught (41% changed, red picture made).
+- **#315** `docs/OWNER-STATUS.md`: the Nov 3 owner list against what's built (mostly under O1–O15). Not built yet, in order: /for-restaurants, Tell the owner card, window sticker and Instagram kit, live wait status, owner replies, tiers and Founding badge, setup checklist, questions/heart/photo request/menu wishes, the "what owners see" notice.
+- **#311** Privacy policy updated for this batch (still marked Draft, dated Nov 27): week's meals and pantry under "What you add", a row for links shared with a note (the note and first name are in the link; nothing stored), and Open-Meteo named, with the plan rain check. The five bracketed choices left are Aidan's (see the chat).
+- `round124_test` now has 8 refusals.
+**Checks:** unit tests (309); typecheck; eslint 0 errors; database tests; the CSP and screenshot runs above.
+**Not verified:** the screenshot job on GitHub itself (first run will show every screen as "new"); Google Maps under the CSP with a real key.

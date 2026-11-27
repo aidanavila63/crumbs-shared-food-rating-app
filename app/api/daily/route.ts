@@ -103,6 +103,13 @@ async function handleGET(request: Request) {
       return data
     })
 
+    // #314 (Round 131): error records older than 90 days are deleted.
+    await chore('logs_trimmed', async () => {
+      const { data, error } = await db.rpc('trim_old_logs')
+      if (error) throw new Error(error.message)
+      return data
+    })
+
     // Round 78: hibernation — 12 months without opening Crumbs clears an account's push keys,
     // error records and usage counters (nothing the person wrote).
     await chore('hibernated', async () => {
