@@ -50,6 +50,7 @@ import { Landing } from './landing'
 import { Collage, OnGroup, OnboardPage, TopPill } from './onboarding'
 import { CriticArt, FriendsArt } from './first-run-art'
 import { ChevronRight } from 'lucide-react'
+import { NotifyWhenIn } from './notify-when-in'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
 import { WhatsNew } from './whats-new'
@@ -953,6 +954,9 @@ function CrumbsShell() {
                   'Once you’re approved you can start or join a group.'
                 )}
               </p>
+              <div className="mt-3 flex flex-col gap-3">
+                <NotifyWhenIn supabase={data.supabase} userId={data.user.id} />
+              </div>
               <button className="onboard-link self-center !text-muted-foreground" disabled={busy} onClick={cancelAsk}>
                 Cancel request
               </button>

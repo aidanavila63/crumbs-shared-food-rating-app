@@ -1,4 +1,5 @@
 'use client'
+import { NotifyWhenIn } from './notify-when-in'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { oneEmoji } from '@/lib/group-look'
 import Link from 'next/link'
@@ -63,6 +64,7 @@ export function InviteLanding({
   const supabase = useMemo(() => createClient(), [])
   const [preview, setPreview] = useState(initial)
   const [email, setEmail] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const [signed, setSigned] = useState(signedIn)
   const [busy, setBusy] = useState(false)
 
@@ -86,10 +88,12 @@ export function InviteLanding({
     supabase.auth.getUser().then(({ data }: any) => {
       setSigned(!!data.user)
       setEmail(data.user?.email ?? null)
+      setUserId(data.user?.id ?? null)
     })
     const { data } = supabase.auth.onAuthStateChange((_event: string, session: any) => {
       setSigned(!!session?.user)
       setEmail(session?.user?.email ?? null)
+      setUserId(session?.user?.id ?? null)
       if (session?.user) refresh()
     })
     return () => data.subscription.unsubscribe()
@@ -241,6 +245,7 @@ export function InviteLanding({
             <p className="text-sm text-muted-foreground">
               Your request is in. Once you’re approved, {after}.
             </p>
+            {userId && <NotifyWhenIn supabase={supabase} userId={userId} />}
             <button className="secondary w-full" disabled={busy} onClick={cancel}>
               Cancel request
             </button>

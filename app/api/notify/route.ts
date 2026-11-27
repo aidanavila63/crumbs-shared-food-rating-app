@@ -53,12 +53,12 @@ async function handlePOST(request: Request) {
         service,
         (keepers ?? []).map((row: any) => row.id),
         'join',
-        `${asker} wants to join Crumbs${access.group ? ` (invited to ${access.group})` : ''} — tap Let in on the Group tab`,
+        `${asker} wants to join Crumbs${access.group ? ` (invited to ${access.group})` : ''}. Tap Let in on the Group tab`,
         'crumbs-access',
       )
       return Response.json({ sent })
     }
-    // The gatekeeper said yes: tell the person, and if their group lets people in one by one,
+    // The gatekeeper said yes: tell the person (Round 118: no approver's name, Aidan), and if their group lets people in one by one,
     // tell that group's owner/admins they're now waiting.
     const person = String(body.userId ?? '')
     if (!access?.is_gatekeeper || !/^[0-9a-f-]{36}$/i.test(person)) return Response.json({ sent: 0 })
@@ -70,10 +70,10 @@ async function handlePOST(request: Request) {
       [person],
       'join',
       body.status === 'joined' && group
-        ? `${who} let you into Crumbs — you’re in ${group} 🎉`
+        ? `You’re in Crumbs and in ${group} 🎉`
         : body.status === 'requested' && group
-          ? `${who} let you into Crumbs 🎉 Now waiting for ${group}’s owner to let you in`
-          : `${who} let you into Crumbs 🎉`,
+          ? `You’re in Crumbs 🎉 Now waiting for ${group}’s owner`
+          : `You’re in Crumbs 🎉`,
       'crumbs-access',
     )
     if (body.status === 'requested' && body.groupId) {
