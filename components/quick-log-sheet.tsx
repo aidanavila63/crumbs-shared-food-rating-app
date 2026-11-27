@@ -54,7 +54,10 @@ export function QuickLogSheet({
   members = [],
   turns = false,
   onCookedAtHome,
+  startWith,
 }: {
+  /** #316 (Round 123): open with this place already picked ("You're at …" → Log) */
+  startWith?: string
   v4?: boolean
   scale?: Scale
   members?: Profile[]
@@ -71,12 +74,17 @@ export function QuickLogSheet({
 }) {
   const here = useUserLocation(true)
   const [query, setQuery] = useState('')
-  const [pickedId, setPickedId] = useState<string | null>(null)
+  const [pickedId, setPickedId] = useState<string | null>(() =>
+    startWith && places.some((place) => place.id === startWith) ? startWith : null,
+  )
   const picked = places.find((place) => place.id === pickedId) ?? null
   const mine = picked?.place_ratings.find((rating) => rating.user_id === userId)
   // #179 your "next time" note for the place you picked
   const nextTime = usePrivateNote({ placeId: pickedId ?? '', userId, supabase, demo }).nextTime
-  const [score, setScore] = useState(0)
+  const [score, setScore] = useState(() => {
+    const first = startWith ? places.find((place) => place.id === startWith) : undefined
+    return first ? inputValue(first.place_ratings.find((rating) => rating.user_id === userId), scale) : 0
+  })
   const [spend, setSpend] = useState('')
   const [busy, setBusy] = useState(false)
   // #74 Items read off the receipt / order screenshot, offered after logging.

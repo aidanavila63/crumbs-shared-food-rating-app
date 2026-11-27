@@ -24,3 +24,14 @@ export function placeHere<T extends Spot>(
   }
   return best
 }
+
+/** #316 (Round 123): today on this phone, as visits store it (YYYY-MM-DD, local time). */
+export function localDay(now = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** Someone already logged a visit here today, so there's nothing to ask. */
+export function loggedOn(place: { place_visits?: { visited_on: string }[] | null }, day: string) {
+  return (place.place_visits ?? []).some((visit) => visit.visited_on === day)
+}

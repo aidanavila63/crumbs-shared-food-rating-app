@@ -1303,3 +1303,13 @@ No SQL.
 - `tests/demo.test.ts` (3).
 **Checks:** unit tests; typecheck; eslint 0 errors; a normal (not demo) build with a fake database address: welcome → "Look around a sample group" → /try opens Maya & Jordan; Places, Map, Decide and the group menu work; headless Chrome saw no request to the database or to `/api/` from /try, and a value saved during /try was gone on the welcome page afterwards (the real one was untouched).
 **Not verified:** on his iPhone (Safari's storage swap); with a signed-in account open in the same browser.
+
+## Round 123 - "You're at …" finished, #316 (Nov 27, Claude)
+No SQL. Most of #316 was already built in Round 87 (U2: a card on Places when you're standing at a saved place, using only a location the phone already gave Crumbs). This round fills the gaps:
+- **Log** opens Log a visit with that place already picked (and your score filled in), instead of the place search.
+- The card looks again when you come back to Crumbs after 5+ minutes away (walking into dinner with the app in the background), not only when Places first opens. Still never shows the location popup.
+- It hides once anyone has logged a visit there today.
+- "Not now" now lasts until local midnight (it used UTC, so it reset at 7 pm in Toronto).
+- `tests/youre-here-today.test.ts` (2).
+**Checks:** unit tests; typecheck; eslint 0 errors.
+**Not verified:** standing in a real restaurant with location allowed.

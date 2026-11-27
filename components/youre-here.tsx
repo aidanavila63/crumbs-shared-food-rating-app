@@ -1,16 +1,17 @@
 'use client'
 // U2 (Round 87): a small card at the top of Places when you're standing at a place saved here.
 // Only uses a location the phone already gave Crumbs (never asks); "Not now" hides it for that
-// place for the rest of the day.
+// place for the rest of the day. #316 (Round 123): looks again when you come back to the app,
+// Log opens with the place picked, and it hides once a visit there is logged today.
 import { useEffect, useState } from 'react'
 import { MapPin, X } from 'lucide-react'
 import type { Place } from '@/hooks/use-crumbs-data'
 import { FRESH, locate, type LatLng } from '@/lib/location'
-import { placeHere } from '@/lib/youre-here'
+import { localDay, loggedOn, placeHere } from '@/lib/youre-here'
 import { haptic } from '@/lib/motion'
 
 const KEY = 'crumbs-here-dismissed'
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => localDay()
 function dismissed(id: string) {
   try {
     return localStorage.getItem(KEY) === `${id}:${today()}`
@@ -26,20 +27,30 @@ export function YoureHere({
 }: {
   places: Place[]
   onOpen: (place: Place) => void
-  onLog: () => void
+  onLog: (place: Place) => void
 }) {
   const [at, setAt] = useState<LatLng | null>(null)
   const [hidden, setHidden] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     // (uses the remembered spot first, and never shows a popup)
-    locate({ maxAge: FRESH, ask: false }).then((spot) => live && spot && setAt(spot))
+    const look = (maxAge: number) =>
+      locate({ maxAge, ask: false }).then((spot) => live && spot && setAt(spot))
+    look(FRESH)
+    // Back in the app after a while (walked into dinner with Crumbs in the background): look again.
+    let away = 0
+    const seen = () => {
+      if (document.visibilityState === 'hidden') away = Date.now()
+      else if (away && Date.now() - away > 5 * 60_000) look(60_000)
+    }
+    document.addEventListener('visibilitychange', seen)
     return () => {
       live = false
+      document.removeEventListener('visibilitychange', seen)
     }
   }, [])
   const place = placeHere(places, at)
-  if (!place || hidden === place.id || dismissed(place.id)) return null
+  if (!place || hidden === place.id || dismissed(place.id) || loggedOn(place, today())) return null
   return (
     <div className="surface rise-panel flex items-center gap-3" role="status">
       <MapPin size={20} className="shrink-0 text-primary" aria-hidden="true" />
@@ -56,7 +67,7 @@ export function YoureHere({
         className="primary !min-h-10 !px-3 text-sm"
         onClick={() => {
           haptic('tap')
-          onLog()
+          onLog(place)
         }}
       >
         Log

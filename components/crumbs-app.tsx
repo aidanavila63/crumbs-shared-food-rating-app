@@ -447,6 +447,12 @@ function CrumbsShell() {
     }
   }, [data.group?.id, data.demo, data.supabase])
   const [quickLog, setQuickLog] = useState(false)
+  // #316: the place "You're at …" opened Log a visit for
+  const [logAt, setLogAt] = useState<string | undefined>()
+  const openLog = (placeId?: string) => {
+    setLogAt(placeId)
+    setQuickLog(true)
+  }
   // Only asks for location once you pick "Nearest"; falls back to the Home saved in Settings.
   const here = useUserLocation(sort === 'Nearest', { ask: true })
   const origin = here ?? home
@@ -832,7 +838,7 @@ function CrumbsShell() {
       })()
       return
     }
-    if (action === 'log') setQuickLog(true)
+    if (action === 'log') openLog()
     else if (action === 'add' || incoming.link || incoming.name) {
       setShared(incoming.link || incoming.name ? incoming : null)
       setAdding(true)
@@ -1283,7 +1289,11 @@ function CrumbsShell() {
                 <div key="places" className={`tab-pane tab-from-${subDirection} flex flex-col gap-4`}>
                   {/* U2 (Round 87): you're standing at a saved place */}
                   {!data.loading && (
-                    <YoureHere places={data.places} onOpen={setSelected} onLog={() => setQuickLog(true)} />
+                    <YoureHere
+                      places={data.places}
+                      onOpen={setSelected}
+                      onLog={(place) => openLog(place.id)}
+                    />
                   )}
                   <StorageWarning supabase={data.supabase} admin={isAdmin} demo={data.demo} />
                   {/* Round 112: Getting started (replaces the welcome card) */}
@@ -1294,7 +1304,7 @@ function CrumbsShell() {
                       places={data.places}
                       members={data.members.length}
                       onAdd={() => setAdding(true)}
-                      onLog={() => setQuickLog(true)}
+                      onLog={() => openLog()}
                     />
                   )}
                   {!data.loading && data.places.length > 0 && !inTry() && <WhatsNew />}
@@ -1800,7 +1810,7 @@ function CrumbsShell() {
               sub="Rate a place you just ate at"
               onClick={() => {
                 setChoosing(false)
-                setQuickLog(true)
+                openLog()
               }}
             />
             <DnRow
@@ -1833,6 +1843,7 @@ function CrumbsShell() {
           userId={data.user.id}
           demo={data.demo}
           supabase={data.supabase}
+          startWith={logAt}
           onClose={() => setQuickLog(false)}
           v4={data.v4}
           scale={data.v4 ? settingsOf(data.group).scale : '5'}
