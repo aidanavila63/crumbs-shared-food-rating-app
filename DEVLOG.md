@@ -1542,3 +1542,11 @@ SQL is in Round 144's addition (`group_referrals`, `record_group_referral`, `gro
 - `lib/group-from.ts` (+ test), `components/group-connect.tsx`, `components/remember-from.tsx`.
 **Checks (146–147):** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (refusals 30–31, plus a referral check).
 **Not verified:** a new person signing up from a Bring-a-group link end to end; scanning a real table QR on a phone.
+
+## Round 148 - Toronto neighbourhood passport (#381) (Nov 28, Claude)
+No SQL.
+- **Profile › Passport** (renamed from Cuisine passport; the cuisine bingo is still there) starts with **Toronto neighbourhoods**: a map of the City's 158 neighbourhoods with the ones your group has eaten in filled plum (they pop in), "14 of 158", and chips with the busiest ones. Shown once the group has a Been place in Toronto.
+- Boundaries: `/api/neighbourhoods` (signed in) reads the City's map service once a month (Neighbourhood 2022 layer, Open Government Licence – Toronto, credit line under the map), thins it (fewer points, 4 decimals) and the phone keeps it a week. Which neighbourhood each place is in is worked out on the phone; nothing about you goes to the City.
+- `lib/neighbourhoods.ts` (+ test), `components/neighbourhood-passport.tsx`. Demo uses a small made-up grid.
+**Checks:** unit tests; typecheck; eslint 0 errors.
+**Not verified:** the City's map service from the live site (the sandbox can't reach gis.toronto.ca); if the map doesn't show, open `/api/neighbourhoods` while signed in and check it returns `hoods`.

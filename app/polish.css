@@ -1432,3 +1432,12 @@ html[data-motion='off'] .oy-trend-line { animation: none; stroke-dashoffset: 0; 
 /* #386 (Round 147): bring a group */
 .connect-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; border-radius: 20px; background: var(--card); box-shadow: 0 1px 2px rgb(28 42 35 / 6%); }
 .connect-from { flex-basis: 100%; margin: 0; padding: 6px 10px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 10%, var(--card)); font-size: 0.85rem; font-weight: 700; color: var(--primary); }
+
+/* #381 (Round 148): neighbourhood passport */
+.hood-map { width: 100%; height: auto; }
+.hood-map path { stroke: var(--card); stroke-width: 0.8; stroke-linejoin: round; }
+.hood-off { fill: color-mix(in srgb, var(--primary) 10%, var(--muted)); }
+.hood-on { fill: var(--primary); animation: hood-pop 0.6s cubic-bezier(0.2, 1.4, 0.3, 1) backwards; transform-box: fill-box; transform-origin: center; }
+@keyframes hood-pop { from { opacity: 0; transform: scale(0.6); } }
+html[data-motion='off'] .hood-on { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hood-on { animation: none; } }
