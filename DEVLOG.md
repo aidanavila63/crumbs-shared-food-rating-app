@@ -1453,3 +1453,4 @@ No SQL.
 - `lib/calendar-feed.ts`, `lib/licious.ts`, `tasteTwin` in `lib/stats.ts`, `outings` / `collageTiles` in `lib/food-calendar.ts`, `collageCard` in `lib/story-card.ts` (+ tests).
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 19 refusals).
 **Not verified:** subscribing in a real calendar app (needs the live site); the collage with real photos (R2/Supabase photos must allow cross-origin reads, as the rating card already needs).
+- `docs/OWNER-STATUS.md` updated: everything on the Nov 3 owner list (#236–#302) is now built; #298 still needs its lines in the owner terms (#311). No SQL, no code.

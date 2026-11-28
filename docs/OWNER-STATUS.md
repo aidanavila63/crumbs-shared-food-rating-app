@@ -1,4 +1,4 @@
-# Owner tools: what's built (#315, Nov 27)
+# Owner tools: what's built (#315, updated Nov 27 after Round 137)
 
 The Nov 3 owner list (#236–#302) checked against the code. Most owner work since then was built
 under its own numbers (O1–O15, Rounds 89–103), so this maps the two.
@@ -14,16 +14,19 @@ under its own numbers (O1–O15, Rounds 89–103), so this maps the two.
 - Website badge (O2), holiday reminders (O4), "Owner says" (O14), heads-up from a plan (O11)
 - Report button into the Admin queue (#285)
 
-## Not built yet (approved Nov 3, in the suggested order)
-1. #296 `/for-restaurants` page on the welcome site
-2. #236 + #237/#238 "Your restaurant is already on Crumbs" card with one Tell the owner button (3+ groups, visit logged, 1 per restaurant per 14 days)
-3. #276 window sticker "Loved by 12 Crumbs groups" + #275 Instagram kit (the poster and story-card drawing from Rounds 101 and 129 can be reused)
-4. #248 live wait status (No wait / ~15 / ~30 / Full, expires after 2 hours)
-5. #278 owner replies on ratings and photos
-6. #286 profile tiers and #290 Founding restaurant badge
-7. #241 owner setup checklist, #242 prefill from their own links
-8. #280 questions on a place page, #281 owner heart, #282 photo request, #284 menu wishes
-9. #298 "what owners see and don't" (goes into the terms, #311), #302 owner suggestions tagged in Feedback
+## Built Nov 27 (Rounds 132–137)
+- #296 `/for-restaurants`, with #298 "what you never see" (Round 134)
+- #236 / #237 / #238 Tell the owner (Round 134)
+- #276 window sticker, #275 Instagram pictures (Round 134)
+- #248 live wait, #278 replies to tips, #281 owner heart (Round 133)
+- #286 tiers, #290 Founding restaurant (Round 135)
+- #241 setup checklist, #242 fill in from your website (Round 135)
+- #280 questions, #282 photo requests, #284 menu wishes (Round 136)
+- #302 owner suggestions tagged in Feedback (Round 132)
+- Also: #354 special alerts (Round 136), #360 Winterlicious and Summerlicious (Round 137)
+
+Nothing from the Nov 3 list is left to build. #298 still needs its lines in the owner terms
+once the terms decisions are made (#311).
 
 Held or no: #240, #255, #261, #266, #279, #283, #288, #289 (no); #292, #293, #300 (on hold).
 Pilot with five local restaurants (#297) is Aidan's to arrange.
