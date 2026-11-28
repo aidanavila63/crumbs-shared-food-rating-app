@@ -1414,3 +1414,12 @@ No SQL.
 - **#281 Like**: a heart on a tip shows "❤️ by the restaurant" and sends the tip's author "Hana Ramen liked your tip ❤️" (under their Reactions notification switch). The notify route checks the heart is set and the sender is on that restaurant's team.
 - Only the restaurant's team can do any of this, through database functions (tips and restaurants have no update rules for anyone else). `lib/wait.ts` (+ test); `round124_test` 12 refusals.
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests.
+
+## Round 134 - Owners: Tell the owner, /for-restaurants, window sticker, Instagram kit (Nov 27, Claude)
+#236–#238, #296, #298, #276, #275. **SQL: added to `20261206_round124`** (`owner_nudges`, `tell_owner_check`, `record_owner_nudge`).
+- **#236–#238 Tell the owner** (a place's Our group section, only for an unclaimed restaurant you've logged a visit at): sends a fixed message from your phone: "Hi! Hana Ramen is on Crumbs, the app my friends and I use to plan where to eat. 7 groups have rated it, 4.5 out of 5 on average. You can claim its free page here…" with its public page link. The numbers only appear with 3+ groups. Once per restaurant every 14 days, whoever sends it (the database checks the visit, the claim and the 14 days). `lib/tell-owner.ts` (+ test).
+- **#296 `/for-restaurants`** (linked from the welcome page as "Own a restaurant?"): what owners get (everything listed is in the app), **#298 what they never see** (who rated, groups' own things, a way to change ratings), and how to claim. "Free now, and the basics stay free."
+- **#276 Window sticker** (owner tools › Window poster): "Loved by 12 Crumbs groups" with the QR code, today's number; opens once 3 groups have saved the place.
+- **#275 Instagram kit** (owner tools › Instagram kit): story pictures (1080 × 1920) made on the phone: Today's special (with an optional dish line), We're open, Closed for the holiday, and Rated 4.6 on Crumbs (once 3 groups have rated).
+- `round124_test` 13 refusals.
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests.

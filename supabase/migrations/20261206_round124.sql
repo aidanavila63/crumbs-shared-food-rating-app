@@ -267,5 +267,43 @@ end $$;
 revoke execute on function public.owner_answer_tip(uuid, text, boolean) from public, anon;
 grant execute on function public.owner_answer_tip(uuid, text, boolean) to authenticated;
 
+-- ============================================================================================
+-- #236–#238 (Round 134): "Tell the owner". A member who has logged a visit can send an unclaimed
+-- restaurant's owner a fixed message with its Crumbs numbers and the claim link, from their own
+-- phone. At most once per restaurant every 14 days (anyone's), so owners aren't pestered.
+-- ============================================================================================
+create table if not exists public.owner_nudges (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists owner_nudges_restaurant_idx on public.owner_nudges (restaurant_id, created_at desc);
+alter table public.owner_nudges enable row level security;
+-- nobody reads or writes it directly; the two functions below do
+
+create or replace function public.tell_owner_check(target uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select case
+    when exists (select 1 from public.restaurant_managers m where m.restaurant_id = target) then 'claimed'
+    when not exists (
+      select 1 from public.place_visits v join public.places p on p.id = v.place_id
+       where p.restaurant_id = target and v.created_by = auth.uid()) then 'no_visit'
+    when exists (select 1 from public.owner_nudges n
+       where n.restaurant_id = target and n.created_at > now() - interval '14 days') then 'recent'
+    else 'ok' end
+$$;
+revoke execute on function public.tell_owner_check(uuid) from public, anon;
+grant execute on function public.tell_owner_check(uuid) to authenticated;
+
+create or replace function public.record_owner_nudge(target uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.tell_owner_check(target) <> 'ok' then raise exception 'Not now: %', public.tell_owner_check(target); end if;
+  insert into public.owner_nudges (restaurant_id) values (target);
+end $$;
+revoke execute on function public.record_owner_nudge(uuid) from public, anon;
+grant execute on function public.record_owner_nudge(uuid) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

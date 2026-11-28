@@ -1,4 +1,5 @@
 'use client'
+import { TellOwner } from './tell-owner'
 import { WaitLine } from './wait-line'
 import { House, Image as ImageIcon, Link2, MessageSquareQuote, RefreshCw, Star, ThumbsDown, ThumbsUp, UtensilsCrossed } from 'lucide-react'
 import { track } from '@/lib/analytics'
@@ -1748,6 +1749,8 @@ export function PlaceSheet({
             </button>
           )}
         </div>
+        {/* #236–#238 (Round 134): an unclaimed place you've been to */}
+        {shared && <TellOwner restaurant={shared} supabase={supabase} demo={demo} />}
         <PlaceHistory placeId={place.id} supabase={supabase} demo={demo} names={names} userId={userId} />
         {onMerged && (
           <MergePlaces

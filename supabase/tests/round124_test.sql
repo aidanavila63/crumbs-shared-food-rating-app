@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 12
+-- Expected refusals: 13
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -12,6 +12,7 @@
 --  10 someone who isn't an admin sets a suggestion's status
 --  11 someone not on a restaurant's team sets its wait
 --  12 someone not on a restaurant's team replies to a tip on it
+--  13 Tell the owner from someone who hasn't been there
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -118,4 +119,10 @@ select public.owner_answer_tip(gen_random_uuid(), 'thanks');  -- [refusal 12]
 rollback;
 begin; set local role anon;
 select 1 / (case when public.restaurant_wait(gen_random_uuid()) is null then 1 else 0 end);
+rollback;
+
+-- #237 (Round 134): Tell the owner needs a logged visit
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select 1 / (case when public.tell_owner_check((select id from restaurants r where not exists (select 1 from restaurant_managers m where m.restaurant_id = r.id) limit 1)) = 'no_visit' then 1 else 0 end);
+select public.record_owner_nudge((select id from restaurants r where not exists (select 1 from restaurant_managers m where m.restaurant_id = r.id) limit 1));  -- [refusal 13]
 rollback;

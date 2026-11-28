@@ -15,7 +15,6 @@ import { ClaimForm } from './claim-form'
 import { SignInForm } from './sign-in-form'
 import type { PublicRestaurant } from '@/lib/public-page'
 import { LegalLinks } from '@/components/legal-page'
-const DEMO_PUBLIC = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
 
 const demo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
 
@@ -52,7 +51,7 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
       }
     >
       <RestaurantPage data={data} onSave={join} onLog={join} onReport={uid ? report : undefined}
-        live={<WaitLine restaurantId={data.id} supabase={createClient()} demo={DEMO_PUBLIC} />}
+        live={<WaitLine restaurantId={data.id} supabase={createClient()} demo={demo} />}
         claim={
           !canClaim ? undefined : uid ? (
             <ClaimForm restaurantId={data.id} name={data.name} supabase={createClient()} direct startOpen />

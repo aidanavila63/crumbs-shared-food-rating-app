@@ -100,6 +100,10 @@ export function Landing({ onSignIn }: { onSignIn?: () => void }) {
           An invite link from a friend doesn’t skip the wait. You’ll land in their group once
           you’re approved.
         </p>
+        {/* #296 (Round 134) */}
+        <a href="/for-restaurants" className="onboard-link onboard-try">
+          Own a restaurant?
+        </a>
         <LegalLinks className="mt-1" />
       </footer>
     </OnboardPage>

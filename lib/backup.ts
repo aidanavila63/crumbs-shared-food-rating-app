@@ -45,6 +45,7 @@ export const BACKUP_TABLES = [
   'home_meal_cooks',
   'home_week', // #327 (Round 128)
   'blocks', // #349 (Round 132)
+  'owner_nudges', // #237 (Round 134)
   'recipe_saves',
   'activity',
   'reactions',

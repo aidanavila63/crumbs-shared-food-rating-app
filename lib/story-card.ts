@@ -193,3 +193,52 @@ export async function sharePicture(blob: Blob, fileName: string, text?: string) 
   setTimeout(() => URL.revokeObjectURL(url), 5000)
   return 'saved'
 }
+
+/**
+ * #275 (Round 134): an owner's story picture (1080 × 1920): one big line ("Today's special",
+ * "We're open", "Closed for the holiday", "Rated 4.6 on Crumbs"), a smaller line under it, the
+ * restaurant's name, and "on Crumbs" at the bottom. Plum with a warm glow, made on the phone.
+ */
+export async function ownerStory({ big, small, name }: { big: string; small?: string | null; name: string }) {
+  const c = document.createElement('canvas')
+  c.width = 1080
+  c.height = 1920
+  const g = c.getContext('2d')!
+  const fill = g.createLinearGradient(0, 0, 1080, 1920)
+  fill.addColorStop(0, '#8a3466')
+  fill.addColorStop(1, '#4a1d3a')
+  g.fillStyle = fill
+  g.fillRect(0, 0, 1080, 1920)
+  const glow = g.createRadialGradient(780, 520, 40, 780, 520, 700)
+  glow.addColorStop(0, 'rgba(255, 200, 140, 0.35)')
+  glow.addColorStop(1, 'rgba(255, 200, 140, 0)')
+  g.fillStyle = glow
+  g.fillRect(0, 0, 1080, 1920)
+  g.textAlign = 'center'
+  g.fillStyle = '#fbe7d4'
+  g.font = sans(700)(46)
+  g.fillText(name.toUpperCase().slice(0, 34), 540, 420)
+  // the big line, wrapped onto up to three lines
+  g.fillStyle = '#ffffff'
+  const words = big.split(' ')
+  const lines: string[] = []
+  g.font = serif(150)
+  for (const word of words) {
+    const last = lines[lines.length - 1]
+    if (last && g.measureText(`${last} ${word}`).width <= 900) lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+  }
+  const size = lines.length > 3 ? 110 : 150
+  g.font = serif(size)
+  const top = 960 - ((lines.length - 1) * size * 1.1) / 2
+  lines.slice(0, 4).forEach((line, i) => g.fillText(line, 540, top + i * size * 1.1))
+  if (small) {
+    g.fillStyle = '#fbe7d4'
+    fit(g, small, sans(500), 54, 900)
+    g.fillText(small, 540, top + lines.length * size * 1.1 + 40)
+  }
+  g.fillStyle = '#ffffff'
+  g.font = sans(700)(44)
+  g.fillText('on Crumbs', 540, 1760)
+  return finish(c)
+}

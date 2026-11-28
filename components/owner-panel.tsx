@@ -1,4 +1,5 @@
 'use client'
+import { OwnerInstagram, OwnerSticker } from './owner-kit'
 import { OwnerWait } from './wait-line'
 import { OwnerTips } from './owner-tips'
 import { SuggestionBox } from './suggestion-box'
@@ -10,6 +11,7 @@ import { useEffect, useState } from 'react'
 import {
   BadgeCheck, BookOpen, CalendarCheck, CalendarClock, CalendarDays, ChartColumn, ChevronRight, Clock, Info, Megaphone,
   Printer, QrCode, Receipt, Signpost, Sparkles, Star, Tag, Users,
+  Camera,
   MessageSquare,
   MessageSquarePlus,
 } from 'lucide-react'
@@ -490,8 +492,17 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
       body: () => <OwnerHeadsUps restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'badge', group: 'Grow', title: 'Website badge', icon: <Star size={19} />, sub: '“Find us on Crumbs” for your site',
       body: () => <OwnerSiteBadge name={r.name} tools={tools} /> },
-    { id: 'poster', group: 'Grow', title: 'Window poster', icon: <Printer size={19} />, sub: 'A QR poster for your door',
-      body: () => <OwnerPoster restaurantId={r.id} name={r.name} /> },
+    { id: 'poster', group: 'Grow', title: 'Window poster', icon: <Printer size={19} />, sub: 'A QR poster and a window sticker', many: true,
+      body: () => (
+        <>
+          <OwnerPoster restaurantId={r.id} name={r.name} />
+          {/* #276 (Round 134) */}
+          <OwnerSticker restaurantId={r.id} name={r.name} saves={r.places_count} />
+        </>
+      ) },
+    // #275 (Round 134)
+    { id: 'instagram', group: 'Grow', title: 'Instagram kit', icon: <Camera size={19} />, sub: 'Story pictures: specials, open, closed',
+      body: () => <OwnerInstagram restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} /> },
     { id: 'team', group: 'Grow', title: 'Team', icon: <Users size={19} />, sub: 'Who can edit this page',
       body: () => <OwnerTeam restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} onLeft={() => window.location.reload()} /> },
     // #302 / #351 (Round 132): owners shape what gets built; tagged Owner in Admin
