@@ -7,7 +7,11 @@ import { toast } from 'sonner'
 
 type Extras = { events: { id: string; title: string; body: string | null; event_at: string }[]; photos: string[] }
 
-const inThreeDays = () => new Date(Date.now() + 3 * 864e5).toISOString()
+const inThreeDays = () => {
+  const d = new Date(Date.now() + 3 * 864e5)
+  d.setHours(20, 0, 0, 0)
+  return d.toISOString()
+}
 
 export function RestaurantExtras({
   restaurantId,

@@ -1550,3 +1550,4 @@ No SQL.
 - `lib/neighbourhoods.ts` (+ test), `components/neighbourhood-passport.tsx`. Demo uses a small made-up grid.
 **Checks:** unit tests; typecheck; eslint 0 errors.
 **Not verified:** the City's map service from the live site (the sandbox can't reach gis.toronto.ca); if the map doesn't show, open `/api/neighbourhoods` while signed in and check it returns `hoods`.
+- Demo: the sample event is at 8 pm.
