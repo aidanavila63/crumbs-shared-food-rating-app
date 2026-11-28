@@ -2,6 +2,7 @@
 // ratings, dishes and home cooking. Nothing is stored or sent anywhere (free).
 import type { HomeMeal, Place, Profile } from '../hooks/use-crumbs-data'
 import { allVisits, dishAverage, tasteMatch, tasteTwin } from './stats.ts'
+import { dishKind } from './dish-kinds.ts'
 
 const MONTHS = [
   'January',
@@ -78,6 +79,14 @@ export type Wrapped = {
   match: { name: string; percent: number } | null
   /** #352 (Round 137): the member who rates most like you this year (5+ places in common, 80%+) */
   twin: { name: string; percent: number; count: number } | null
+  /** Round 138: most loved cuisines (by visits, then rating), top 5 */
+  topCuisines: { name: string; visits: number; score: number | null }[]
+  /** Round 138: most loved foods: kinds of dish (ramen, burgers…) by dishes rated, then points; top 3 */
+  topFoods: { id: string; label: string; emoji: string; dishes: number; best: { name: string; place: string; points: number } }[]
+  /** Round 138: places you went back to most, top 5 */
+  topPlaces: { place: Place; visits: number }[]
+  /** Round 138: who logged the most visits (only with 2+ members logging) */
+  crew: { name: string; visits: number }[]
   /** #218 every place you ate at, as dots (0-1 across, 0-1 down) sized by visits */
   dots: { x: number; y: number; n: number }[]
   /** #219 how your taste changed since last year */
@@ -197,8 +206,65 @@ export function buildWrapped({
     : null
   const twinMember = best && best.percent >= 80 ? members.find((m) => m.id === best.id) : null
 
+  // Round 138: the ranked lists and podiums
+  const cuisineRows = new Map<string, { name: string; visits: number; places: Set<string> }>()
+  for (const v of visits) {
+    const name = v.place.cuisine?.trim()
+    if (!name) continue
+    const row = cuisineRows.get(name.toLowerCase()) ?? { name, visits: 0, places: new Set<string>() }
+    row.visits++
+    row.places.add(v.place.id)
+    cuisineRows.set(name.toLowerCase(), row)
+  }
+  const scoreOf = (ids: Set<string>) => {
+    const rated = visited.filter((p) => ids.has(p.id) && p.place_ratings.length)
+    return rated.length ? Math.round((rated.reduce((s, p) => s + avg(p), 0) / rated.length) * 10) / 10 : null
+  }
+  const topCuisines = [...cuisineRows.values()]
+    .map((r) => ({ name: r.name, visits: r.visits, score: scoreOf(r.places) }))
+    .sort((a, b) => b.visits - a.visits || (b.score ?? 0) - (a.score ?? 0))
+    .slice(0, 5)
+  const foodRows = new Map<string, { kind: NonNullable<ReturnType<typeof dishKind>>; rows: typeof dishes }>()
+  for (const row of dishes) {
+    if (row.points === null) continue
+    const created = (row.d as { created_at?: string }).created_at
+    if (created && !inRange(created.slice(0, 10))) continue
+    const kind = dishKind(row.d)
+    if (!kind) continue
+    const hit = foodRows.get(kind.id) ?? { kind, rows: [] }
+    hit.rows.push(row)
+    foodRows.set(kind.id, hit)
+  }
+  const topFoods = [...foodRows.values()]
+    .map(({ kind, rows }) => {
+      const best = [...rows].sort((a, b) => b.points! - a.points!)[0]
+      const mean = rows.reduce((s, r) => s + r.points!, 0) / rows.length
+      return { id: kind.id, label: kind.label, emoji: kind.emoji, dishes: rows.length, mean, best: { name: best.d.name, place: best.p.name, points: best.points! } }
+    })
+    .sort((a, b) => b.dishes - a.dishes || b.mean - a.mean)
+    .slice(0, 3)
+    .map((row) => ({ id: row.id, label: row.label, emoji: row.emoji, dishes: row.dishes, best: row.best }))
+  const placeTally = new Map<string, { place: Place; visits: number }>()
+  for (const v of visits) {
+    const hit = placeTally.get(v.place.id) ?? { place: v.place, visits: 0 }
+    hit.visits++
+    placeTally.set(v.place.id, hit)
+  }
+  const topPlaces = [...placeTally.values()].sort((a, b) => b.visits - a.visits || avg(b.place) - avg(a.place)).slice(0, 5)
+  const byMember = new Map<string, number>()
+  for (const v of visits) if (v.created_by) byMember.set(v.created_by, (byMember.get(v.created_by) ?? 0) + 1)
+  const crew = [...byMember.entries()]
+    .map(([id, n]) => ({ name: members.find((m) => m.id === id)?.display_name ?? '', visits: n }))
+    .filter((r) => r.name)
+    .sort((a, b) => b.visits - a.visits)
+    .slice(0, 5)
+
   return {
     year,
+    topCuisines,
+    topFoods,
+    topPlaces,
+    crew: crew.length >= 2 ? crew : [],
     visits: visits.length,
     places: visited.length,
     newPlaces: visited.filter((p) => firstEver.get(p.id)?.startsWith(y)).length,
@@ -279,4 +345,29 @@ export function buildWrapped({
       }
     })(),
   }
+}
+
+/**
+ * Round 138: your group's food personality, the last reveal. The most telling one wins; checks
+ * run from most to least unusual.
+ */
+export function foodPersona(w: Wrapped) {
+  const out = w.visits
+  if (w.homeCooked >= 5 && w.homeCooked > out)
+    return { id: 'home', emoji: '🍳', title: 'The Home Chefs', line: 'You cooked more than you went out.' }
+  if (w.you && w.you.rated >= 5 && w.you.average <= 3.4)
+    return { id: 'critic', emoji: '🧐', title: 'The Critics', line: 'Hard to impress. A 4 from you means something.' }
+  if (w.cuisines >= 8)
+    return { id: 'globe', emoji: '🌍', title: 'The Globetrotters', line: `${w.cuisines} cuisines without leaving the city.` }
+  if (w.places >= 5 && w.newPlaces / w.places >= 0.6)
+    return { id: 'explorer', emoji: '🧭', title: 'The Explorers', line: 'Always somewhere new. Rarely the same place twice.' }
+  if (w.regular && w.regular.visits >= 4)
+    return { id: 'regular', emoji: '🔁', title: 'The Regulars', line: `They know your order at ${w.regular.place.name}.` }
+  if (w.dates >= 6)
+    return { id: 'dates', emoji: '💞', title: 'The Date Nighters', line: `${w.dates} date nights and counting.` }
+  if (w.you && w.you.rated >= 5 && w.you.average >= 4.4)
+    return { id: 'hype', emoji: '📣', title: 'The Hype Crew', line: 'You find the good in every plate.' }
+  if (w.streak >= 6)
+    return { id: 'steady', emoji: '🔥', title: 'The Steady Eaters', line: `${w.streak} weeks in a row with a meal out.` }
+  return { id: 'foodie', emoji: '🍽️', title: 'The Foodies', line: 'Good food, good company. That was your year.' }
 }

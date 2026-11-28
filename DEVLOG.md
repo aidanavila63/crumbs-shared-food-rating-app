@@ -1454,3 +1454,13 @@ No SQL.
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 19 refusals).
 **Not verified:** subscribing in a real calendar app (needs the live site); the collage with real photos (R2/Supabase photos must allow cross-origin reads, as the rating card already needs).
 - `docs/OWNER-STATUS.md` updated: everything on the Nov 3 owner list (#236–#302) is now built; #298 still needs its lines in the owner terms (#311). No SQL, no code.
+
+## Round 138 - Wrapped redesign: colour blocks, top 5s, podiums, food personality (Nov 28, Claude)
+Aidan: most loved categories and foods in Wrapped "with their pedestal", and more design in the spirit of year-end music recaps. No SQL.
+- **Look:** every slide is a bold colour block (plum, tomato, saffron, teal, blush, pistachio, night) with a moving shape behind it (blobs, rings, stripes, a sunburst, dots, arches); the opening has the year scrolling across in outline. Words land one after another; numbers count up.
+- **Plays by itself:** each slide runs 5–9 seconds with the bar filling; hold anywhere to pause, tap right/left to skip, a Pause button (and Space) for anyone who wants it still. With Animations off it starts paused.
+- **New slides:** Your top cuisines (top 5), **Most loved cuisines** and **Most loved foods** on a podium (3rd rises first, the winner last; foods are kinds of dish like ramen or burgers, with the best one under each), Your top places (top 5 with photos), Who logged the most (2+ members), and **your group's food personality** (The Explorers, Regulars, Globetrotters, Home Chefs, Critics, Hype Crew, Date Nighters, Steady Eaters or Foodies) with a spinning colour ring.
+- **Summary card** redone to match: top places and top cuisines side by side, the personality, three stats; the saved/shared picture (1080 × 1920) matches it.
+- `lib/wrapped.ts`: `topCuisines`, `topFoods`, `topPlaces`, `crew`, `foodPersona` (+ test).
+**Checks:** unit tests; typecheck; eslint 0 errors; every slide screenshotted in the demo (390 px).
+**Not verified:** with a real year of data on his phone (Wrapped opens Dec 1; admins can open it now).

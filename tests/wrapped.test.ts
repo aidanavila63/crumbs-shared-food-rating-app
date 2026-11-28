@@ -85,3 +85,27 @@ test('a year in food (#61)', () => {
   assert.equal(defaultWrappedYear(places, new Date('2027-01-15')), 2026)
   assert.equal(defaultWrappedYear(places, new Date('2026-10-24')), 2026)
 })
+
+test('Round 138: ranked cuisines, podium foods, top places, crew and persona', async () => {
+  const { foodPersona } = await import('../lib/wrapped.ts')
+  const places = [
+    place('Hana', 'Japanese', [r('me', 5)], [v('2026-02-01', { created_by: 'me' }), v('2026-03-01', { created_by: 'me' }), v('2026-04-01', { created_by: 'maya' })], [
+      { id: 'd1', name: 'Tonkotsu ramen', dish_ratings: [{ user_id: 'me', score: 5, points: 95 }] },
+      { id: 'd2', name: 'Shoyu ramen', dish_ratings: [{ user_id: 'me', score: 4, points: 80 }] },
+    ]),
+    place('Burger Bar', 'American', [r('me', 3)], [v('2026-05-01', { created_by: 'maya' })], [
+      { id: 'd3', name: 'Smash burger', dish_ratings: [{ user_id: 'me', score: 4, points: 88 }] },
+    ]),
+  ]
+  const members: any[] = [{ id: 'me', display_name: 'Aidan' }, { id: 'maya', display_name: 'Maya' }]
+  const w = buildWrapped({ places, year: 2026, userId: 'me', members })!
+  assert.deepEqual(w.topCuisines.map((c) => c.name), ['Japanese', 'American'])
+  assert.equal(w.topFoods[0].id, 'ramen')
+  assert.equal(w.topFoods[0].dishes, 2)
+  assert.equal(w.topFoods[0].best.name, 'Tonkotsu ramen')
+  assert.equal(w.topPlaces[0].place.name, 'Hana')
+  assert.deepEqual(w.crew, [{ name: 'Aidan', visits: 2 }, { name: 'Maya', visits: 2 }])
+  assert.equal(foodPersona(w).id, 'foodie')
+  assert.equal(foodPersona({ ...w, homeCooked: 9 }).id, 'home')
+  assert.equal(foodPersona({ ...w, cuisines: 9 }).id, 'globe')
+})
