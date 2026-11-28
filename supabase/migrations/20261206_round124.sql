@@ -305,5 +305,63 @@ end $$;
 revoke execute on function public.record_owner_nudge(uuid) from public, anon;
 grant execute on function public.record_owner_nudge(uuid) to authenticated;
 
+-- ============================================================================================
+-- #286 / #290 / #241 (Round 135): a claimed restaurant's standing, earned and never bought.
+--   Founding restaurant: among the first 50 restaurants claimed on Crumbs.
+--   Tiers: Claimed → Complete (hours, phone, logo, 5+ dishes) → Responsive (answers at least 4
+--   in 5 members' tips within 3 days, over the last 90 days, at least one) → Community favourite
+--   (4.3+ average from 5+ groups). The setup checklist is the Complete list.
+-- Anyone can read it (it shows on the public page); it says nothing about any one person.
+-- ============================================================================================
+create or replace function public.restaurant_standing(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  r public.restaurants;
+  claimed_at timestamptz;
+  founding boolean;
+  dishes int;
+  tips int;
+  quick int;
+  groups int;
+  score numeric;
+  checks jsonb;
+  complete boolean;
+  responsive boolean;
+  tier text;
+begin
+  select * into r from public.restaurants where id = target;
+  if not found then return null; end if;
+  select min(since) into claimed_at from public.restaurant_managers where restaurant_id = target;
+  if claimed_at is null then return jsonb_build_object('claimed', false); end if;
+  founding := (select count(*) from (
+      select restaurant_id, min(since) as at from public.restaurant_managers group by restaurant_id) c
+    where c.at < claimed_at) < 50;
+  select count(*) into dishes from public.restaurant_dishes where restaurant_id = target;
+  select count(*), count(*) filter (where owner_reply_at is not null and owner_reply_at - created_at <= interval '3 days')
+    into tips, quick
+    from public.restaurant_tips where restaurant_id = target and body is not null
+     and created_at > now() - interval '90 days';
+  select count(distinct p.group_id), round(avg(coalesce(pr.points / 20.0, pr.score))::numeric, 1)
+    into groups, score
+    from public.places p join public.place_ratings pr on pr.place_id = p.id
+   where p.restaurant_id = target and not coalesce(pr.draft, false);
+  checks := jsonb_build_object(
+    'hours', r.opening_hours is not null,
+    'phone', coalesce(r.phone, '') <> '',
+    'logo', r.logo_path is not null,
+    'menu', dishes >= 5);
+  complete := not exists (select 1 from jsonb_each(checks) where value = 'false'::jsonb);
+  responsive := complete and quick >= 1 and quick * 5 >= tips * 4;
+  tier := case
+    when responsive and groups >= 5 and score >= 4.3 then 'favourite'
+    when responsive then 'responsive'
+    when complete then 'complete'
+    else 'claimed' end;
+  return jsonb_build_object('claimed', true, 'founding', founding, 'tier', tier, 'checks', checks,
+    'dishes', dishes, 'tips', tips, 'answered', quick);
+end $$;
+revoke execute on function public.restaurant_standing(uuid) from public;
+grant execute on function public.restaurant_standing(uuid) to anon, authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

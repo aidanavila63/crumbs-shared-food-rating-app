@@ -1,6 +1,7 @@
 'use client'
 // /r/<city>/<name> for whoever opens the link. Strangers read it; "Save to try" and "Log a visit"
 // need Crumbs, so signed-out visitors are sent to sign in first (and what they wanted is remembered).
+import { StandingChips } from './standing'
 import { WaitLine } from './wait-line'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -51,7 +52,12 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
       }
     >
       <RestaurantPage data={data} onSave={join} onLog={join} onReport={uid ? report : undefined}
-        live={<WaitLine restaurantId={data.id} supabase={createClient()} demo={demo} />}
+        live={
+          <>
+            <StandingChips restaurantId={data.id} supabase={createClient()} demo={demo} />
+            <WaitLine restaurantId={data.id} supabase={createClient()} demo={demo} />
+          </>
+        }
         claim={
           !canClaim ? undefined : uid ? (
             <ClaimForm restaurantId={data.id} name={data.name} supabase={createClient()} direct startOpen />

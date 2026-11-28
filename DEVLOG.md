@@ -1423,3 +1423,12 @@ No SQL.
 - **#275 Instagram kit** (owner tools › Instagram kit): story pictures (1080 × 1920) made on the phone: Today's special (with an optional dish line), We're open, Closed for the holiday, and Rated 4.6 on Crumbs (once 3 groups have rated).
 - `round124_test` 13 refusals.
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests.
+
+## Round 135 - Owners: standing, Founding badge, setup checklist, fill in from the website (Nov 27, Claude)
+#286, #290, #241, #242. **SQL: added to `20261206_round124`** (`restaurant_standing`).
+- **#286 Tiers, earned and never bought:** Claimed → **Complete** (hours, phone, logo, 5+ dishes) → **Responsive** (replies within 3 days to at least 4 in 5 members' tips over the last 90 days, at least one) → **Community favourite** (4.3+ from 5+ groups, on top of Responsive). Diners see "💬 Responsive" or "🏅 Community favourite" under the name; Complete only shows to the owner.
+- **#290 🌱 Founding restaurant** for the first 50 restaurants claimed on Crumbs; shows on the page for good.
+- **#241 Setup card** at the top of the owner tools: a ring with how much of the Complete list is done, the list with ticks, and the next step in a line ("For Complete: add your logo.").
+- **#242 Fill in from your website** on the setup card (when the page has a website): reads hours, phone and the rest from the restaurant's own site, as the place page already could (same monthly limit and budget).
+- `lib/standing.ts` (+ test).
+**Checks:** unit tests; typecheck; eslint 0 errors; `restaurant_standing` tried on the test database.
