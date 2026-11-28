@@ -636,5 +636,93 @@ create policy poll_votes_own on public.group_poll_votes for all to authenticated
     select 1 from public.group_polls p where p.id = poll_id and public.is_group_member(p.group_id)
       and p.closes_at > now() and choice < array_length(p.options, 1)));
 
+-- ============================================================================================
+-- #371 (Round 143): a restaurant's year in review for its team. Totals only, as everywhere in
+-- owner tools; ratings, spend, repeat visits and dishes only once 3 or more groups are behind
+-- them. Compared with the year before where both years have enough.
+-- ============================================================================================
+create or replace function public.owner_year(target uuid, yr int)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  result jsonb;
+  y0 date := make_date(yr, 1, 1);
+  y1 date := make_date(yr + 1, 1, 1);
+  p0 date := make_date(yr - 1, 1, 1);
+begin
+  if not (public.manages_restaurant(target) or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  with pl as (select * from public.places where restaurant_id = target),
+  allv as (select v.*, pl.group_id from public.visits_for_totals v join pl on pl.id = v.place_id),
+  v as (select * from allv where visited_on >= y0 and visited_on < y1),
+  pv as (select * from allv where visited_on >= p0 and visited_on < y0),
+  firsts as (select group_id, min(visited_on) as first from allv group by group_id),
+  per_group as (select group_id, count(*) as n from v group by group_id),
+  r as (select coalesce(r.points, r.score * 20) as pts, r.updated_at, pl.group_id
+          from public.place_ratings r join pl on pl.id = r.place_id where not coalesce(r.draft, false)),
+  dr as (select lower(btrim(d.name)) as key, d.name, coalesce(x.points, x.score * 20) as pts, pl.group_id
+           from public.dish_ratings x join public.dishes d on d.id = x.dish_id join pl on pl.id = d.place_id
+          where x.updated_at >= y0 and x.updated_at < y1),
+  g as (select count(distinct group_id) as n from v)
+  select jsonb_build_object(
+    'year', yr,
+    'groups', (select n from g),
+    'visits', (select count(*) from v),
+    'visits_before', (select count(*) from pv),
+    'new_groups', (select count(*) from firsts where first >= y0 and first < y1),
+    'repeat_share', (select case when (select n from g) >= 3
+                       then round(100.0 * count(*) filter (where n >= 2) / count(*)) end from per_group),
+    'saved', (select count(*) from pl where created_at >= y0 and created_at < y1),
+    'saved_then_went', (select count(*) from pl where created_at >= y0 and created_at < y1 and status = 'Been'),
+    'by_month', (select coalesce(jsonb_agg(jsonb_build_object('m', m, 'n', n) order by m), '[]')
+                   from (select extract(month from visited_on)::int as m, count(*) as n from v group by 1) x),
+    'by_dow', (select case when (select count(*) from v) >= 8 then coalesce(jsonb_agg(jsonb_build_object('d', d, 'n', n) order by d), '[]') end
+                 from (select extract(dow from visited_on)::int as d, count(*) as n from v group by 1) x),
+    'rating', (select case when count(distinct group_id) >= 3 then round(avg(pts) / 20.0, 1) end
+                 from r where updated_at >= y0 and updated_at < y1),
+    'rating_before', (select case when count(distinct group_id) >= 3 then round(avg(pts) / 20.0, 1) end
+                        from r where updated_at >= p0 and updated_at < y0),
+    'per_head', (select case when count(distinct group_id) >= 3 then round(avg(spend / people), 0) end
+                   from v where spend > 0 and people > 0),
+    'per_head_before', (select case when count(distinct group_id) >= 3 then round(avg(spend / people), 0) end
+                          from pv where spend > 0 and people > 0),
+    'takeout_share', (select case when count(*) >= 5
+                        then round(100.0 * count(*) filter (where kind in ('takeout', 'delivery')) / count(*)) end from v),
+    'occasions', (select case when (select n from g) >= 3 then jsonb_build_object(
+                    'date', count(*) filter (where occasion = 'date'),
+                    'celebration', count(*) filter (where occasion = 'celebration')) end from v),
+    'top_dishes', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'score', score, 'groups', groups) order by score desc), '[]')
+                     from (select min(name) as name, round(avg(pts) / 20.0, 1) as score, count(distinct group_id) as groups
+                             from dr group by key having count(distinct group_id) >= 3 order by 2 desc limit 5) x),
+    'tips', (select count(*) from public.restaurant_tips t where t.restaurant_id = target and t.created_at >= y0 and t.created_at < y1),
+    'tips_answered', (select count(*) from public.restaurant_tips t where t.restaurant_id = target and t.created_at >= y0
+                        and t.created_at < y1 and t.owner_reply is not null),
+    'questions', (select count(*) from public.restaurant_questions q where q.restaurant_id = target and q.created_at >= y0 and q.created_at < y1),
+    'wishes', (select coalesce(jsonb_agg(jsonb_build_object('wish', wish, 'n', n) order by n desc), '[]')
+                 from (select wish, count(*) as n from public.restaurant_wishes w where w.restaurant_id = target
+                        group by wish order by 2 desc limit 3) x)
+  ) into result;
+  return result;
+end $$;
+revoke execute on function public.owner_year(uuid, int) from public, anon;
+grant execute on function public.owner_year(uuid, int) to authenticated;
+
+-- ============================================================================================
+-- #372 (Round 143): a restaurant's top dish on Crumbs: rated 4.2 or better by members of 3 or
+-- more groups (a dish counts by its name). Shown on the restaurant's page and in owner tools.
+-- ============================================================================================
+create or replace function public.restaurant_top_dish(target uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('name', name, 'score', score, 'groups', groups)
+    from (select min(d.name) as name, round(avg(coalesce(x.points, x.score * 20)) / 20.0, 1) as score,
+                 count(distinct pl.group_id) as groups
+            from public.dish_ratings x join public.dishes d on d.id = x.dish_id
+            join public.places pl on pl.id = d.place_id
+           where pl.restaurant_id = target
+           group by lower(btrim(d.name))
+          having count(distinct pl.group_id) >= 3 and avg(coalesce(x.points, x.score * 20)) >= 84
+           order by 2 desc, 3 desc limit 1) t
+$$;
+revoke execute on function public.restaurant_top_dish(uuid) from public;
+grant execute on function public.restaurant_top_dish(uuid) to anon, authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

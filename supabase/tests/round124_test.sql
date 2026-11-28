@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 22
+-- Expected refusals: 23
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -22,6 +22,7 @@
 --  20 a poll in a group you're not in
 --  21 a vote for an answer the poll doesn't have
 --  22 a vote in someone else's group
+--  23 someone off the restaurant's team opens its year in review
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -213,3 +214,33 @@ begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 insert into group_poll_votes (poll_id, choice) values (:'pp', 0);  -- [refusal 22]
 rollback;
 delete from groups where id = :'pg';
+
+-- #371 / #372 (Round 143): the year in review is the restaurant team's; the top dish is public
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_year((select id from restaurants limit 1), 2026);  -- [refusal 23]
+rollback;
+begin; set local role anon;
+select public.restaurant_top_dish(gen_random_uuid());
+rollback;
+-- the top dish needs 3 groups and a high score
+do $$
+declare
+  rest uuid := (select id from public.restaurants limit 1);
+  u uuid := '99999999-0000-0000-0000-000000000124';
+  g uuid; p uuid; d uuid; got jsonb;
+begin
+  for i in 1..3 loop
+    g := gen_random_uuid(); p := gen_random_uuid(); d := gen_random_uuid();
+    insert into public.groups (id, name, created_by, join_code) values (g, 'r143 ' || i, u, 'TDSHX' || chr(64 + i));
+    insert into public.places (id, group_id, name, google_place_id, created_by, restaurant_id) values (p, g, 'Smoke 143', 'r143-' || i, u, rest);
+    insert into public.dishes (id, place_id, name) values (d, p, case when i = 2 then 'brisket ' else 'Brisket' end);
+    insert into public.dish_ratings (dish_id, user_id, score, points) values (d, u, 5, 92);
+    if i = 2 then
+      got := public.restaurant_top_dish(rest);
+      if got is not null then raise exception 'top dish with 2 groups: %', got; end if;
+    end if;
+  end loop;
+  got := public.restaurant_top_dish(rest);
+  if got->>'groups' <> '3' or (got->>'score')::numeric <> 4.6 then raise exception 'top dish: %', got; end if;
+  delete from public.groups where name like 'r143 %';
+end $$;

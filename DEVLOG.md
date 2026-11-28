@@ -1497,3 +1497,10 @@ No SQL.
 - `components/maps-import-guide.tsx`, `lib/photo-queue.ts` (+ test).
 **Checks:** unit tests; typecheck; eslint 0 errors.
 **Not verified:** a real Takeout file from his account; airplane-mode photo test on his iPhone.
+
+## Round 143 - Owner year in review (#371), top dish on Crumbs (#372) (Nov 28, Claude)
+**SQL: added to `20261206_round124`** (`owner_year`, `restaurant_top_dish`).
+- **#371 Year in review** (owner tools › Grow), this year or last: **At a glance** sentences (visits up or down on last year, busiest month and day, how many groups came back, saves that turned into visits, rating change, top dish, tips still waiting); tiles for visits, groups (new to you), member rating and spend a person, each against last year; visits by month and by day of the week as bars; rings for groups that came back, saves that became visits, takeout share; date nights and celebrations; dishes members rate highest; tips answered, questions, most-wished-for. Totals only; rating, spend, repeat visits and dishes need 3+ groups.
+- **#372 Top dish on Crumbs:** "🏆 Top dish on Crumbs: Brisket · 4.6 from 3 groups" on the place page (in the app and the public page) once a dish (by name) is rated 4.2+ by members of 3 or more groups. Also marked 🏆 in the year in review.
+- `lib/owner-year.ts` (+ test), `components/owner-year.tsx`, `components/top-dish.tsx`.
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 23 refusals, plus a top-dish check: nothing with 2 groups, 4.6 with 3).

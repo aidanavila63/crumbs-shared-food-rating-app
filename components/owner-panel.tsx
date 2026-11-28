@@ -2,6 +2,7 @@
 import { OwnerPhotoAsk, OwnerQuestions, OwnerWishes } from './owner-asks'
 import { OwnerSetup } from './standing'
 import { OwnerLicious } from './licious'
+import { OwnerYearReview } from './owner-year'
 import { OwnerInstagram, OwnerSticker } from './owner-kit'
 import { OwnerWait } from './wait-line'
 import { OwnerTips } from './owner-tips'
@@ -18,6 +19,7 @@ import {
   MessageSquare,
   MessageSquarePlus,
   MessageCircleQuestion,
+  BarChart3,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -481,6 +483,9 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
       body: () => <OwnerQuestions restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'photos', group: 'Grow', title: 'Ask for photos', icon: <Camera size={19} />, sub: 'Of a dish you want shown',
       body: () => <OwnerPhotoAsk restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    // #371 (Round 143)
+    { id: 'year', group: 'Grow', title: 'Year in review', icon: <BarChart3 size={19} />, sub: 'Your year on Crumbs, next to last year',
+      body: () => <OwnerYearReview restaurantId={r.id} supabase={supabase} demo={demo} /> },
     // #360 (Round 137)
     { id: 'licious', group: 'Grow', title: 'Winterlicious and Summerlicious', icon: <CalendarDays size={19} />, sub: 'Show you’re taking part',
       body: () => <OwnerLicious restaurantId={r.id} supabase={supabase} demo={demo} /> },
