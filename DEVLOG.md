@@ -1527,3 +1527,18 @@ SQL is in Round 144's addition to `20261206_round124`.
 - **#376 Rating over time** (owner tools › Year in review, at the top): the member rating by quarter for the last two years as a line that draws itself, with "4.4 now, up 0.5 since 2025 Q1". Quarters count only with 3+ groups rating.
 - `components/trending.tsx`; `RatingTrend` in `components/owner-year.tsx`.
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests (refusals 27–29 cover these).
+
+## Round 146 - Events (#383), log a visit from the table QR (#385) (Nov 28, Claude)
+**SQL: added to `20261206_round124`** (`restaurant_extras`; the `event` kind and `event_at` came in Round 144's addition).
+- **#383 Events:** owner tools › Specials & news has a new **🎤 Event** type with a date and time. On the place page (in the app and the public page) a **Coming up** card shows upcoming events with a calendar tile; in the app **Plan it** turns one into a group plan at that time and place. Posting an event notifies everyone whose group saved the place (shares the 3-day spacing with specials).
+- **Fix from Round 136:** photo requests showed on the new place page as a bare dish name under "From the restaurant". Photo requests and events now come from `restaurant_extras` (photo requests for 30 days) and are left out of that list.
+- **#385 Table QR:** the table menu (what the table QR opens) has a **✓ Log visit** button. Signed in, it opens Log a visit for that place (adding it to your group first if needed). Signed out, it's remembered for an hour through signing in, like Save to try.
+- `components/restaurant-extras.tsx`; `takePending` / `logLink` in `lib/pending-add.ts`.
+
+## Round 147 - Bring another group (#386) (Nov 28, Claude)
+SQL is in Round 144's addition (`group_referrals`, `record_group_referral`, `group_connections`).
+- **Group › Members › Bring another group to Crumbs:** share a link (`/welcome?from=<group>`). The phone keeps it for a week through signing up; when that person makes their own group, it's linked to yours (only by the new group's maker, within 7 days of making it, not to a group they're in).
+- Once the new group logs its first visit, **both groups get the Connected badge** (🤝, a new Crumbs original that only shows in Group settings › badge for groups that earned it). The card says how many groups you've brought (and how many are on the way); the new group sees "🤝 Brought to Crumbs by …".
+- `lib/group-from.ts` (+ test), `components/group-connect.tsx`, `components/remember-from.tsx`.
+**Checks (146–147):** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (refusals 30–31, plus a referral check).
+**Not verified:** a new person signing up from a Bring-a-group link end to end; scanning a real table QR on a phone.

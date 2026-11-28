@@ -296,3 +296,15 @@ rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 insert into group_referrals (new_group, from_group) values (gen_random_uuid(), gen_random_uuid());  -- [refusal 31]
 rollback;
+-- the maker of a new group links it to the group whose link they used; once, and not to their own
+begin;
+insert into groups (id, name, created_by, join_code) values
+  ('99999999-0000-0000-0000-0000000001f1', 'r147 from', :'wa', 'FRMGXA'),
+  ('99999999-0000-0000-0000-0000000001f2', 'r147 new', :'wb', 'NEWGXA');
+insert into group_members (group_id, user_id, role) values
+  ('99999999-0000-0000-0000-0000000001f1', :'wa', 'owner'), ('99999999-0000-0000-0000-0000000001f2', :'wb', 'owner');
+set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select 1 / (case when public.record_group_referral('99999999-0000-0000-0000-0000000001f1', '99999999-0000-0000-0000-0000000001f2') then 1 else 0 end);
+select 1 / (case when (public.group_connections('99999999-0000-0000-0000-0000000001f2') ->> 'from') = 'r147 from' then 1 else 0 end);
+select 1 / (case when not public.record_group_referral('99999999-0000-0000-0000-0000000001f2', '99999999-0000-0000-0000-0000000001f2') then 1 else 0 end);
+rollback;

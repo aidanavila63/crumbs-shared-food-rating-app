@@ -14,6 +14,7 @@ import { askConfirm } from '@/lib/ask'
 import { inviteLink } from '@/lib/invite'
 import { EMOJI_SETS, singleEmoji } from '@/lib/group-look'
 import { CRUMBS_BADGES, badgeValue } from '@/lib/group-badges'
+import { useGroupConnections } from './group-connect'
 
 // One emoji per group, picked from a list (free typing let two squeeze in and get cut off).
 export const GROUP_EMOJIS = EMOJI_SETS.flatMap((set) => set.emoji)
@@ -55,6 +56,9 @@ export function GroupSettingsCard({
   const personal = !!group.is_personal
   const [name, setName] = useState(group.name)
   const [picking, setPicking] = useState(false)
+  // #386 (Round 147): the Connected badge unlocks once a linked group logs its first visit
+  const connection = useGroupConnections(group.id, supabase, demo)
+  const connected = !!connection && (connection.brought > 0 || connection.active)
   const [newTag, setNewTag] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -249,6 +253,7 @@ export function GroupSettingsCard({
               <EmojiPicker
                 value={group.emoji ?? null}
                 color={group.color ?? null}
+                connected={connected}
                 onPick={(e) => {
                   haptic('select')
                   save({ emoji: e })
@@ -539,10 +544,13 @@ export function GroupSettingsCard({
 function EmojiPicker({
   value,
   color,
+  connected = false,
   onPick,
 }: {
   value: string | null
   color: string | null
+  /** #386 (Round 147): this group earned the Connected badge */
+  connected?: boolean
   onPick: (emoji: string | null) => void
 }) {
   const [typed, setTyped] = useState('')
@@ -574,7 +582,7 @@ function EmojiPicker({
       <div className="flex flex-col gap-1">
         <span className="text-xs font-semibold text-muted-foreground uppercase">Crumbs originals</span>
         <div className="group-badge-grid" role="radiogroup" aria-label="Crumbs badges">
-          {CRUMBS_BADGES.map((b) => (
+          {CRUMBS_BADGES.filter((b) => !b.earned || connected || value === badgeValue(b.id)).map((b) => (
             <button
               key={b.id}
               type="button"

@@ -5,25 +5,33 @@ const KEY = 'crumbs-pending-add'
 const HOUR = 60 * 60 * 1000
 const ID = /^[0-9a-f-]{36}$/i
 
-export function rememberPendingAdd(restaurantId: string) {
+export function rememberPendingAdd(restaurantId: string, log = false) {
   if (!ID.test(restaurantId)) return
   try {
-    localStorage.setItem(KEY, JSON.stringify({ id: restaurantId, at: Date.now() }))
+    localStorage.setItem(KEY, JSON.stringify({ id: restaurantId, at: Date.now(), ...(log ? { log: true } : {}) }))
   } catch {}
 }
 
 /** The restaurant remembered in the last hour (and forgets it). */
 export function takePendingAdd(now = Date.now()): string | null {
+  return takePending(now)?.id ?? null
+}
+
+/** Same, with whether it came from "Log a visit" on a table menu (#385). */
+export function takePending(now = Date.now()): { id: string; log: boolean } | null {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     localStorage.removeItem(KEY)
-    const { id, at } = JSON.parse(raw) as { id: string; at: number }
-    return ID.test(id) && now - at < HOUR ? id : null
+    const { id, at, log } = JSON.parse(raw) as { id: string; at: number; log?: boolean }
+    return ID.test(id) && now - at < HOUR ? { id, log: !!log } : null
   } catch {
     return null
   }
 }
+
+/** #385 (Round 146): the table menu's "Log a visit" link. */
+export const logLink = (restaurantId: string) => `/?add=${encodeURIComponent(restaurantId)}&log=1`
 
 export const addLink = (restaurantId: string) => `/?add=${encodeURIComponent(restaurantId)}`
 

@@ -32,7 +32,7 @@ import { PlaceCard, placeAverage } from './place-card'
 import { EmptyMap, GettingStarted } from './getting-started'
 import { MapsProvider } from './maps-provider'
 import { notifyMates } from '@/lib/push'
-import { takePendingAdd, takePendingList } from '@/lib/pending-add'
+import { takePending, takePendingList } from '@/lib/pending-add'
 import { askConfirm } from '@/lib/ask'
 import { HoursRefresher } from './place-hours'
 import { maskRatings, mergeMasked, openStatus } from '@/lib/place-info'
@@ -71,6 +71,7 @@ import { useDecide } from '@/hooks/use-decide'
 import { installErrorReporter } from '@/lib/report-errors'
 import { flushQueue } from '@/lib/offline-queue'
 import { flushPhotos } from '@/lib/photo-queue'
+import { forgetGroupFrom, groupFrom } from '@/lib/group-from'
 import { addFoundPlace } from '@/lib/add-found'
 import { fromShare } from '@/lib/maps-link'
 import { inArea } from '@/lib/decide-more'
@@ -233,6 +234,16 @@ function CrumbsShell() {
     return () => window.removeEventListener('online', sync)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.demo, data.user?.id, data.supabase])
+  // #386 (Round 147): a group made from someone's "Bring a group" link is linked to theirs, once
+  useEffect(() => {
+    const g = data.group
+    const from = groupFrom()
+    if (data.demo || !from || !g || !data.user?.id || g.is_personal || g.created_by !== data.user.id) return
+    data.supabase.rpc('record_group_referral', { from_group: from, new_group: g.id }).then(({ data: linked }: any) => {
+      if (linked === true) forgetGroupFrom()
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.demo, data.group?.id, data.user?.id])
   // #110 Send a few browser errors to the admin error log (only once the table exists).
   useEffect(() => {
     if (data.demo || !data.v4 || !data.user?.id) return
@@ -873,15 +884,19 @@ function CrumbsShell() {
     }
     // #212 scanned a restaurant's "Find us on Crumbs" poster: add it (or open it if it's saved)
     // (or "Save to try" on a public restaurant page, remembered across signing in)
-    const pendingAdd = takePendingAdd()
-    const addId = params.get('add') ?? pendingAdd
+    const pendingAdd = takePending()
+    const addId = params.get('add') ?? pendingAdd?.id ?? null
+    // #385 (Round 146): from a table menu's "Log a visit": open the log for it, not the page
+    const logIt = params.get('log') === '1' || (!params.get('add') && !!pendingAdd?.log)
     if (addId && /^[0-9a-f-]{36}$/i.test(addId)) {
       params.delete('add')
+      params.delete('log')
       const rest = params.toString()
       window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`)
       const saved = data.places.find((p) => p.restaurant_id === addId)
       if (saved) {
-        setSelected(saved)
+        if (logIt) openLog(saved.id)
+        else setSelected(saved)
         return
       }
       if (data.demo) return
@@ -910,6 +925,10 @@ function CrumbsShell() {
             },
           })
           data.setPlaces((current) => [place, ...current])
+          if (logIt) {
+            openLog(place.id)
+            return
+          }
           toast.success(`${r.name} is on your Want to try list`)
           setSelected(place)
         } catch (error: any) {

@@ -8,6 +8,8 @@ export type CrumbsBadge = {
   stand_in: string
   /** 24×24 line drawing; "dot:" entries are filled circles "cx,cy,r" */
   paths: string[]
+  /** #386 (Round 147): only for groups that earned it */
+  earned?: boolean
 }
 
 export const CRUMBS_BADGES: CrumbsBadge[] = [
@@ -128,6 +130,14 @@ export const CRUMBS_BADGES: CrumbsBadge[] = [
       'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
       'M12 7.5l1.3 2.8 3 .3-2.3 2 .7 3-2.7-1.6-2.7 1.6.7-3-2.3-2 3-.3z',
     ],
+  },
+  // #386 (Round 147): for a group that brought another group to Crumbs, and for that group
+  {
+    id: 'connected',
+    label: 'Connected',
+    stand_in: '🤝',
+    earned: true,
+    paths: ['M9 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z', 'M15 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z', 'dot:12,12,1.3'],
   },
 ]
 

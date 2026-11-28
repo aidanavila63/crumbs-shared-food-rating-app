@@ -7,6 +7,7 @@ import { Collage, OnGroup, OnRow, OnboardPage } from '@/components/onboarding'
 import { WaitlistForm } from '@/components/waitlist-form'
 import { ExpiredLinkRedirect } from '@/components/expired-link-redirect'
 import { LegalLinks } from '@/components/legal-page'
+import { RememberGroupFrom } from '@/components/remember-from'
 
 const FEATURES = [
   ['📍', 'Your own food map', 'A visual map of everywhere you want to try and have been, along with the scores from each time you and your friends went.'],
@@ -38,6 +39,7 @@ export function Landing({ onSignIn }: { onSignIn?: () => void }) {
     )
   return (
     <OnboardPage wide right={signIn('Sign in', 'onboard-link')}>
+      <RememberGroupFrom />
       <ExpiredLinkRedirect />
       <section className="onboard-hero welcome-hero">
         <div>

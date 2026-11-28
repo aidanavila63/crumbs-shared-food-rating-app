@@ -4,6 +4,7 @@
 import { StandingChips } from './standing'
 import { LiciousChip } from './licious'
 import { TopDishChip } from './top-dish'
+import { RestaurantExtras } from './restaurant-extras'
 import { WaitLine } from './wait-line'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -59,6 +60,7 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
             <StandingChips restaurantId={data.id} supabase={createClient()} demo={demo} />
             <LiciousChip restaurantId={data.id} supabase={createClient()} demo={demo} />
             <TopDishChip restaurantId={data.id} supabase={createClient()} demo={demo} />
+            <RestaurantExtras restaurantId={data.id} supabase={createClient()} demo={demo} />
             <WaitLine restaurantId={data.id} supabase={createClient()} demo={demo} />
           </>
         }

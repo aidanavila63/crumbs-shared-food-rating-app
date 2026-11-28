@@ -15,6 +15,7 @@ import { RecentlyDeleted } from './group-ownership'
 import { UnderlineTabs } from './underline-tabs'
 import { GroupBoards } from './group-boards'
 import { GroupChallengeCard } from './goals-cards'
+import { BringAGroup } from './group-connect'
 
 function Stat({ value, label }: { value: number; label: string }) {
   const shown = useCountUp(value)
@@ -180,6 +181,8 @@ export function GroupTab({
               })}
             </div>
           )}
+          {/* #386 (Round 147) */}
+          {!group.is_personal && <BringAGroup groupId={group.id} groupName={group.name} supabase={supabase} demo={demo} />}
           <TasteOverlapCard
             places={view ?? places}
             names={names}

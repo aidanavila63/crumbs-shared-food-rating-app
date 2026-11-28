@@ -18,6 +18,8 @@ const KINDS: { id: PostKind; label: string; hint: string }[] = [
   { id: 'limited', label: '⏳ Limited time', hint: 'e.g. Pumpkin ramen until Nov 30' },
   { id: 'closure', label: '🚫 Closed / holiday hours', hint: 'e.g. Closed Dec 24–26' },
   { id: 'news', label: '📣 News', hint: 'e.g. New patio is open' },
+  // #383 (Round 146)
+  { id: 'event', label: '🎤 Event', hint: 'e.g. Live jazz, trivia night, a tasting' },
 ]
 
 export function OwnerPosts({
@@ -36,6 +38,7 @@ export function OwnerPosts({
   const [days, setDays] = useState<number[]>([])
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [when, setWhen] = useState('')
   useEffect(() => {
     if (demo) return
     let cancelled = false
@@ -53,14 +56,16 @@ export function OwnerPosts({
   async function save() {
     if (!kind || !title.trim()) return toast('Add a title')
     if ((kind === 'limited' || kind === 'closure') && !start && !end) return toast('Add the dates')
+    if (kind === 'event' && !when) return toast('Add the date and time')
     const row = {
       restaurant_id: restaurantId,
       kind,
       title: title.trim().slice(0, 80),
       body: body.trim().slice(0, 400) || null,
       weekdays: kind === 'special' && days.length ? days : null,
-      starts_on: start || null,
-      ends_on: end || (kind === 'closure' ? start || null : null),
+      starts_on: kind === 'event' ? null : start || null,
+      ends_on: kind === 'event' ? null : end || (kind === 'closure' ? start || null : null),
+      event_at: kind === 'event' ? new Date(when).toISOString() : null,
     }
     let saved: RestaurantPost = {
       id: crypto.randomUUID(),
@@ -79,7 +84,7 @@ export function OwnerPosts({
     haptic('success')
     toast.success('Posted. Everyone who saves your restaurant sees it')
     // #354 (Round 136): specials and limited-time items also send one notification to savers
-    if (!demo && (kind === 'special' || kind === 'limited')) notifyMates({ type: 'restaurant_post', post: saved.id })
+    if (!demo && (kind === 'special' || kind === 'limited' || kind === 'event')) notifyMates({ type: 'restaurant_post', post: saved.id })
     setPosts((all) => [saved, ...all])
     setKind(null)
     setTitle('')
@@ -147,7 +152,13 @@ export function OwnerPosts({
               ))}
             </div>
           )}
-          {kind !== 'special' && (
+          {kind === 'event' && (
+            <label className="flex min-w-0 flex-col gap-1 text-xs">
+              When
+              <input className="field" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            </label>
+          )}
+          {kind !== 'special' && kind !== 'event' && (
             <div className="flex flex-col gap-2">
               <label className="flex min-w-0 flex-col gap-1 text-xs">
                 From
@@ -183,6 +194,7 @@ export function OwnerPosts({
               {KINDS.find((k) => k.id === p.kind)?.label}
               {p.kind === 'special' ? ` · ${daysText(p.weekdays)}` : ''}
               {p.starts_on || p.ends_on ? ` · ${datesText(p.starts_on, p.ends_on)}` : ''}
+              {p.event_at ? ` · ${new Date(p.event_at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
             </span>
           </span>
           <button

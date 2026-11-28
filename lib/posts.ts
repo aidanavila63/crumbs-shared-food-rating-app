@@ -1,6 +1,6 @@
 // #153 #154 #155 What a restaurant's owner posts: news, weekly specials, limited-time items and
 // holiday closures / hours. Worked out for "today" on the phone.
-export type PostKind = 'news' | 'special' | 'limited' | 'closure' | 'photo_request'
+export type PostKind = 'news' | 'special' | 'limited' | 'closure' | 'photo_request' | 'event'
 export type RestaurantPost = {
   id: string
   restaurant_id: string
@@ -11,6 +11,8 @@ export type RestaurantPost = {
   starts_on: string | null
   ends_on: string | null
   created_at: string
+  /** #383 (Round 146) */
+  event_at?: string | null
 }
 
 export const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']

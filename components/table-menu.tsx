@@ -7,6 +7,7 @@
 // diet (other dishes dim), the restaurant's own language, bigger text, which menu, and dishes
 // that aren't served right now tucked away (Round 97's served-at times). Night mode, holiday
 // decorations and "today" are worked out on the phone, so the hour-long cached page stays right.
+import { logLink, rememberPendingAdd } from '@/lib/pending-add'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Wordmark } from './wordmark'
@@ -103,6 +104,10 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
           )}
           <div className="flex gap-1.5 overflow-x-auto">
             <Pill t={bar} on={false} onClick={goBack} label="Back">‹ Back</Pill>
+            {/* #385 (Round 146): eating here? log it in Crumbs (adds the place if your group doesn't have it) */}
+            {!preview && (
+              <Pill t={bar} on={false} onClick={() => { rememberPendingAdd(data.id, true); window.location.href = logLink(data.id) }} label="Log this visit on Crumbs">✓ Log visit</Pill>
+            )}
             {built.diets.map((d) => (
               <Pill key={d} t={bar} on={diet === d} onClick={() => setDiet(diet === d ? null : d)}>{d}</Pill>
             ))}

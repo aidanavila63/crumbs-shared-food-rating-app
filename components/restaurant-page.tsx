@@ -415,10 +415,10 @@ function Overview({ data }: { data: PublicRestaurant }) {
     !data.rating && !data.top_dishes.length && !chips.length && !busy && !spend && !data.posts.length && !data.owner_tags?.length
   return (
     <div className="flex flex-col gap-4">
-      {data.posts.length > 0 && (
+      {data.posts.some((p: any) => p.kind !== 'event' && p.kind !== 'photo_request') && (
         <Card title="From the restaurant">
           <ul className="flex flex-col gap-2">
-            {data.posts.map((p, i) => (
+            {data.posts.filter((p: any) => p.kind !== 'event' && p.kind !== 'photo_request').map((p, i) => (
               <li key={i}>
                 <strong>{p.title}</strong>
                 {p.body && <p className="text-sm text-muted-foreground">{p.body}</p>}

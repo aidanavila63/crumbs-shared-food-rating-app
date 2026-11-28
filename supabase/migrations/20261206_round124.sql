@@ -971,5 +971,23 @@ $$;
 revoke execute on function public.group_connections(uuid) from public, anon;
 grant execute on function public.group_connections(uuid) to authenticated;
 
+-- #383 / #282 (Round 146): a page's upcoming events and recent photo requests (verified owners
+-- only, like the rest of "From the restaurant"). The main page data leaves these two kinds out.
+create or replace function public.restaurant_extras(target uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'events', coalesce((select jsonb_agg(jsonb_build_object('id', po.id, 'title', po.title, 'body', po.body, 'event_at', po.event_at) order by po.event_at)
+                 from (select * from public.restaurant_posts po
+                        where po.restaurant_id = target and po.kind = 'event' and po.event_at > now() - interval '3 hours'
+                        order by po.event_at limit 5) po), '[]'::jsonb),
+    'photos', coalesce((select jsonb_agg(po.title order by po.created_at desc)
+                 from (select * from public.restaurant_posts po
+                        where po.restaurant_id = target and po.kind = 'photo_request' and po.created_at > now() - interval '30 days'
+                        order by po.created_at desc limit 3) po), '[]'::jsonb))
+  where exists (select 1 from public.restaurants r where r.id = target and r.owner_verified)
+$$;
+revoke execute on function public.restaurant_extras(uuid) from public;
+grant execute on function public.restaurant_extras(uuid) to anon, authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

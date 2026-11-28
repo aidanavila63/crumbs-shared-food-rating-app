@@ -171,7 +171,7 @@ async function handlePOST(request: Request) {
       .select('id,kind,title,restaurant_id,notified_at,restaurants(name)')
       .eq('id', String(body.post ?? ''))
       .maybeSingle()
-    if (!post || post.notified_at || !['special', 'limited', 'photo_request'].includes(post.kind))
+    if (!post || post.notified_at || !['special', 'limited', 'event', 'photo_request'].includes(post.kind))
       return Response.json({ sent: 0 })
     const { data: manages } = await supabase.rpc('manages_restaurant', { target: post.restaurant_id })
     if (!manages) return Response.json({ sent: 0 })
@@ -182,7 +182,7 @@ async function handlePOST(request: Request) {
       .select('id', { count: 'exact', head: true })
       .eq('restaurant_id', post.restaurant_id)
       .gte('notified_at', since)
-    recent = photo ? recent.eq('kind', 'photo_request') : recent.in('kind', ['special', 'limited'])
+    recent = photo ? recent.eq('kind', 'photo_request') : recent.in('kind', ['special', 'limited', 'event'])
     const { count } = await recent
     if (count) return Response.json({ sent: 0, reason: 'too-soon' })
     await svc.from('restaurant_posts').update({ notified_at: new Date().toISOString() }).eq('id', post.id)
@@ -193,7 +193,9 @@ async function handlePOST(request: Request) {
     const name = (post as any).restaurants?.name ?? 'A restaurant'
     text = photo
       ? `${name} would love a photo of ${post.title}. Add one next time you're there 📸`
-      : `${name}: ${post.title}`
+      : post.kind === 'event'
+        ? `${name} has an event: ${post.title}`
+        : `${name}: ${post.title}`
     tag = `crumbs-post-${post.id}`
   } else if (body.type === 'question_answered') {
     // #280 (Round 136): someone answered your question about a place
