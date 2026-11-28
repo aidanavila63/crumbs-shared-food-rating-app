@@ -482,5 +482,118 @@ do $$ begin
   end if;
 end $$;
 
+-- ============================================================================================
+-- #353 (Round 137): plans in your calendar. A private link (a random token, which you can reset)
+-- that calendar apps check for your groups' plans: from 30 days ago to 6 months ahead, minus
+-- ones you said no to. The link works without signing in, so the token is the key.
+-- ============================================================================================
+alter table public.profiles add column if not exists calendar_token uuid;
+create unique index if not exists profiles_calendar_token_idx on public.profiles (calendar_token)
+  where calendar_token is not null;
+create or replace function public.my_calendar_token(reset boolean default false)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  token uuid;
+begin
+  if auth.uid() is null then raise exception 'Please sign in first'; end if;
+  select calendar_token into token from public.profiles where id = auth.uid();
+  if token is null or reset then
+    token := gen_random_uuid();
+    update public.profiles set calendar_token = token where id = auth.uid();
+  end if;
+  return token;
+end $$;
+revoke execute on function public.my_calendar_token(boolean) from public, anon;
+grant execute on function public.my_calendar_token(boolean) to authenticated;
+create or replace function public.stop_calendar()
+returns void language sql security definer set search_path = public as $$
+  update public.profiles set calendar_token = null where id = auth.uid()
+$$;
+revoke execute on function public.stop_calendar() from public, anon;
+grant execute on function public.stop_calendar() to authenticated;
+
+create or replace function public.calendar_feed(token uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with me as (select id from public.profiles where token is not null and calendar_token = token)
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', pl.id, 'title', pl.title, 'starts_at', pl.starts_at, 'note', pl.note,
+           'booked_under', pl.booked_under, 'booking_ref', pl.booking_ref, 'party', pl.party,
+           'group', g.name, 'place', p.name, 'address', p.formatted_address)
+           order by pl.starts_at), '[]'::jsonb)
+    from me
+    join public.group_members m on m.user_id = me.id
+    join public.groups g on g.id = m.group_id
+    join public.plans pl on pl.group_id = m.group_id
+    left join public.places p on p.id = pl.place_id
+   where pl.starts_at between now() - interval '30 days' and now() + interval '180 days'
+     and not exists (select 1 from public.plan_rsvps r
+                      where r.plan_id = pl.id and r.user_id = me.id and r.answer = 'no')
+$$;
+revoke execute on function public.calendar_feed(uuid) from public;
+grant execute on function public.calendar_feed(uuid) to anon, authenticated;
+
+-- ============================================================================================
+-- #360 (Round 137): Winterlicious and Summerlicious. The City runs them twice a year and posts
+-- the restaurant list on toronto.ca (no data feed), so a restaurant is tagged by its own team in
+-- owner tools, or by an admin pasting names from the City's list. The tag shows on the place with
+-- the dates and prices.
+-- ============================================================================================
+create table if not exists public.licious_events (
+  id text primary key check (id ~ '^(winter|summer)licious-[0-9]{4}$'),
+  name text not null,
+  starts_on date not null,
+  ends_on date not null check (ends_on >= starts_on)
+);
+insert into public.licious_events (id, name, starts_on, ends_on)
+values ('winterlicious-2027', 'Winterlicious', '2027-01-29', '2027-02-11')
+on conflict (id) do nothing;
+create table if not exists public.licious_restaurants (
+  event_id text not null references public.licious_events(id) on delete cascade,
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  lunch smallint check (lunch is null or lunch between 10 and 200),
+  dinner smallint check (dinner is null or dinner between 10 and 300),
+  added_by uuid references auth.users(id) on delete set null default auth.uid(),
+  primary key (event_id, restaurant_id)
+);
+alter table public.licious_events enable row level security;
+alter table public.licious_restaurants enable row level security;
+drop policy if exists le_read on public.licious_events;
+drop policy if exists le_admin on public.licious_events;
+create policy le_read on public.licious_events for select to anon, authenticated using (true);
+create policy le_admin on public.licious_events for all to authenticated
+  using (public.is_crumbs_admin()) with check (public.is_crumbs_admin());
+drop policy if exists lr_read on public.licious_restaurants;
+drop policy if exists lr_team on public.licious_restaurants;
+create policy lr_read on public.licious_restaurants for select to anon, authenticated using (true);
+create policy lr_team on public.licious_restaurants for all to authenticated
+  using (public.manages_restaurant(restaurant_id) or public.is_crumbs_admin())
+  with check (public.manages_restaurant(restaurant_id) or public.is_crumbs_admin());
+grant select on public.licious_events, public.licious_restaurants to anon;
+
+-- an admin pastes names from the City's list; exact names (any case) are tagged, the rest come back
+create or replace function public.admin_tag_licious(event text, names text[])
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  hit text[] := '{}';
+  miss text[] := '{}';
+  one text;
+  found uuid;
+begin
+  if not public.is_crumbs_admin() then raise exception 'Admins only'; end if;
+  foreach one in array names loop
+    one := btrim(one);
+    continue when one = '';
+    select id into found from public.restaurants where lower(name) = lower(one) order by places_count desc nulls last limit 1;
+    if found is null then miss := miss || one;
+    else
+      insert into public.licious_restaurants (event_id, restaurant_id) values (event, found) on conflict do nothing;
+      hit := hit || one;
+    end if;
+  end loop;
+  return jsonb_build_object('tagged', coalesce(array_length(hit, 1), 0), 'missing', to_jsonb(miss));
+end $$;
+revoke execute on function public.admin_tag_licious(text, text[]) from public, anon;
+grant execute on function public.admin_tag_licious(text, text[]) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

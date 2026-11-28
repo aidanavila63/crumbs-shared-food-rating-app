@@ -242,3 +242,36 @@ export async function ownerStory({ big, small, name }: { big: string; small?: st
   g.fillText('on Crumbs', 540, 1760)
   return finish(c)
 }
+
+/**
+ * #359 (Round 137): an outing collage (1080 × 1350): the day's photos in a grid, and under it the
+ * places and the date. Only offered for a day with 4 or more photos.
+ */
+export async function collageCard({ photos, title, date }: { photos: string[]; title: string; date: string }) {
+  const { c, g } = page()
+  const pad = 48
+  const box = { w: CARD_W - pad * 2, h: CARD_H - pad * 2 - 190 }
+  const images = await Promise.all(photos.slice(0, 9).map((src) => loadImage(src).catch(() => null)))
+  const shown = images.filter((img): img is HTMLImageElement => !!img)
+  const { collageTiles } = await import('./food-calendar.ts')
+  collageTiles(shown.length, box.w, box.h).forEach((t, i) => {
+    g.save()
+    g.beginPath()
+    g.roundRect(pad + t.x, pad + t.y, t.w, t.h, 22)
+    g.clip()
+    cover(g, shown[i], pad + t.x, pad + t.y, t.w, t.h)
+    g.restore()
+  })
+  g.fillStyle = INK
+  g.textAlign = 'left'
+  fit(g, title, serif, 64, CARD_W - pad * 2)
+  g.fillText(title, pad, CARD_H - 120)
+  g.fillStyle = MUTED
+  g.font = sans(500)(36)
+  g.fillText(date, pad, CARD_H - 62)
+  g.textAlign = 'right'
+  g.fillStyle = PLUM
+  g.font = sans(800)(36)
+  g.fillText('crumbs', CARD_W - pad, CARD_H - 62)
+  return finish(c)
+}

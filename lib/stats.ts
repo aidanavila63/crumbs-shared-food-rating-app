@@ -55,6 +55,24 @@ export function tasteMatch(places: Place[], a: string, b: string) {
   return { count, percent: Math.round(100 * (1 - diff / count / 4)) }
 }
 
+/** #352 (Round 137): the person whose ratings are closest to yours, over at least `minShared`
+ *  places you both rated. Ties go to more places in common. */
+export function tasteTwin(places: Place[], userId: string, minShared = 5, others?: string[]) {
+  const ids =
+    others ??
+    [...new Set(places.flatMap((place) => place.place_ratings.map((rating) => rating.user_id)))].filter(
+      (id) => id !== userId,
+    )
+  let best: { id: string; percent: number; count: number } | null = null
+  for (const id of ids) {
+    const match = tasteMatch(places, userId, id)
+    if (!match || match.count < minShared) continue
+    if (!best || match.percent > best.percent || (match.percent === best.percent && match.count > best.count))
+      best = { id, ...match }
+  }
+  return best
+}
+
 export function averageGiven(places: Place[], userId: string) {
   const scores = places.flatMap((place) =>
     place.place_ratings.filter((rating) => rating.user_id === userId).map((rating) => rating.score),

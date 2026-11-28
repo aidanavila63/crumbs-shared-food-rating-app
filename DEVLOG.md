@@ -1443,3 +1443,13 @@ No SQL.
 - `lib/asks.ts` (+ test).
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 17 refusals).
 **Not verified:** the notifications themselves (needs push keys and the server key on Vercel).
+
+## Round 137 - Taste twins, plans in your calendar, outing collage, Winterlicious and Summerlicious (Nov 27, Claude)
+#352, #353, #359, #360. **SQL: added to `20261206_round124`** (`profiles.calendar_token`, `my_calendar_token`, `stop_calendar`, `calendar_feed`, `licious_events` with Winterlicious 2027, `licious_restaurants`, `admin_tag_licious`).
+- **#352 Taste twins:** a new achievement (👯 agree 90%+ with someone over 10 places you both rated), and a Wrapped slide "Your taste twin" for the member who rates most like you that year (5+ places in common, 80%+). Wrapped used to compare you with the first other member only.
+- **#353 Plans in your calendar** (Settings): a private link your phone's calendar subscribes to, with every plan in your groups from 30 days back to 6 months ahead (not ones you said no to). Buttons for Apple/phone calendars and Google Calendar, copy, make a new link (the old one stops), turn off. `/api/calendar/<token>.ics`.
+- **#359 Outing collage:** in Stats & memories › calendar, any day out with **4 or more photos** (all visits that day) gets "Make a collage": up to 9 photos in a grid with the places and date, saved or shared from the phone.
+- **#360 Winterlicious and Summerlicious:** a chip on the place ("🍽️ Winterlicious · Coming up, Jan 29 – Feb 11 · $35 lunch · $55 dinner") from 3 weeks before until it ends. The City posts its list on toronto.ca with no data feed, so restaurants tag themselves in owner tools (Grow › Winterlicious and Summerlicious, with prices), and admins can paste names from the City's list (Admin › Winterlicious and Summerlicious; exact names are tagged, the rest are listed). Winterlicious 2027 (Jan 29 – Feb 11) is set; add Summerlicious 2027 in Admin once the City announces it.
+- `lib/calendar-feed.ts`, `lib/licious.ts`, `tasteTwin` in `lib/stats.ts`, `outings` / `collageTiles` in `lib/food-calendar.ts`, `collageCard` in `lib/story-card.ts` (+ tests).
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 19 refusals).
+**Not verified:** subscribing in a real calendar app (needs the live site); the collage with real photos (R2/Supabase photos must allow cross-origin reads, as the rating card already needs).

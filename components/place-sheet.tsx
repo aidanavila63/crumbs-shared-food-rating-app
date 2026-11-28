@@ -1,6 +1,7 @@
 'use client'
 import { MenuWishes, PlaceQuestions } from './place-asks'
 import { StandingChips } from './standing'
+import { LiciousChip } from './licious'
 import { TellOwner } from './tell-owner'
 import { WaitLine } from './wait-line'
 import { House, Image as ImageIcon, Link2, MessageSquareQuote, RefreshCw, Star, ThumbsDown, ThumbsUp, UtensilsCrossed } from 'lucide-react'
@@ -1813,6 +1814,7 @@ export function PlaceSheet({
           live={
             <>
               <StandingChips restaurantId={shared.id} supabase={supabase} demo={demo} />
+              <LiciousChip restaurantId={shared.id} supabase={supabase} demo={demo} />
               <WaitLine restaurantId={shared.id} supabase={supabase} demo={demo} />
             </>
           }

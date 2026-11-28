@@ -2,6 +2,7 @@
 // /r/<city>/<name> for whoever opens the link. Strangers read it; "Save to try" and "Log a visit"
 // need Crumbs, so signed-out visitors are sent to sign in first (and what they wanted is remembered).
 import { StandingChips } from './standing'
+import { LiciousChip } from './licious'
 import { WaitLine } from './wait-line'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -55,6 +56,7 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
         live={
           <>
             <StandingChips restaurantId={data.id} supabase={createClient()} demo={demo} />
+            <LiciousChip restaurantId={data.id} supabase={createClient()} demo={demo} />
             <WaitLine restaurantId={data.id} supabase={createClient()} demo={demo} />
           </>
         }

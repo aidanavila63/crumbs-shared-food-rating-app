@@ -103,12 +103,12 @@ export function nextToVote(session: SwipeSession, votes: SwipeVote[], userId: st
 }
 
 // ---------- #48 / #76 calendar ----------
-const icsDate = (d: Date) =>
+export const icsDate = (d: Date) =>
   d
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '')
-const icsText = (s: string) =>
+export const icsText = (s: string) =>
   s
     .replace(/\\/g, '\\\\')
     .replace(/\n/g, '\\n')

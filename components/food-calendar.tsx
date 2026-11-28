@@ -2,9 +2,12 @@
 // #319 (Round 126): Stats & memories › a calendar of eating out. Each day you logged a visit shows
 // its photo (or the place's food emoji); tap a day to open that place.
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Images } from 'lucide-react'
 import type { Place } from '@/hooks/use-crumbs-data'
-import { byDay, monthGrid } from '@/lib/food-calendar'
+import { toast } from 'sonner'
+import { byDay, monthGrid, outings } from '@/lib/food-calendar'
+import { photoUrl } from '@/lib/photos'
+import { collageCard, sharePicture } from '@/lib/story-card'
 import { localDay } from '@/lib/youre-here'
 import { Photo, placeEmoji } from './photo-first'
 
@@ -12,6 +15,9 @@ export function FoodCalendar({ places, onSelect }: { places: Place[]; onSelect?:
   const now = new Date()
   const [at, setAt] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const days = useMemo(() => byDay(places.flatMap((place) => place.place_visits ?? [])), [places])
+  // #359 (Round 137): days out with 4+ photos get a collage
+  const nights = useMemo(() => outings(places.flatMap((place) => place.place_visits ?? [])), [places])
+  const [making, setMaking] = useState<string | null>(null)
   const byId = useMemo(() => new Map(places.map((place) => [place.id, place])), [places])
   const weeks = monthGrid(at.year, at.month)
   const title = new Date(at.year, at.month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
@@ -72,6 +78,43 @@ export function FoodCalendar({ places, onSelect }: { places: Place[]; onSelect?:
       <p className="text-sm text-muted-foreground">
         {count ? `${count} day${count === 1 ? '' : 's'} out this month` : 'No visits logged this month'}
       </p>
+      {nights
+        .filter((night) => night.day.startsWith(`${at.year}-${String(at.month + 1).padStart(2, '0')}`))
+        .map((night) => {
+          const names = night.places.map((id) => byId.get(id)?.name).filter(Boolean) as string[]
+          const title = names.length > 2 ? `${names[0]}, ${names[1]} and ${names.length - 2} more` : names.join(' and ')
+          const date = new Date(`${night.day}T12:00:00`).toLocaleDateString(undefined, {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+          })
+          async function make() {
+            setMaking(night.day)
+            try {
+              const blob = await collageCard({
+                photos: night.photos.map((p) => photoUrl(p)).filter(Boolean) as string[],
+                title,
+                date,
+              })
+              await sharePicture(blob, `crumbs-${night.day}.png`)
+            } catch {
+              toast.error('Couldn’t make the collage')
+            } finally {
+              setMaking(null)
+            }
+          }
+          return (
+            <button key={night.day} className="surface-soft flex items-center gap-3 text-left" disabled={making === night.day} onClick={make}>
+              <Images size={20} className="shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{making === night.day ? 'Making your collage…' : 'Make a collage'}</span>
+                <span className="block truncate text-sm text-muted-foreground">
+                  {date} · {title} · {night.photos.length} photos
+                </span>
+              </span>
+            </button>
+          )
+        })}
     </section>
   )
 }

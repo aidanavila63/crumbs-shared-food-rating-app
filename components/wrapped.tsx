@@ -180,6 +180,17 @@ export function wrappedSlides(w: Wrapped, groupName: string): Slide[] {
       line: `your average ★ ${w.you.average.toFixed(1)}`,
       sub: w.match ? `Taste match with ${w.match.name}: ${w.match.percent}%` : undefined,
     })
+  // #352 (Round 137)
+  if (w.twin)
+    s.push({
+      key: 'twin',
+      emoji: '👯',
+      kicker: 'Your taste twin',
+      big: w.twin.percent,
+      unit: '%',
+      line: `${w.twin.name} rates most like you`,
+      sub: `over ${w.twin.count} places you both rated`,
+    })
   return s
 }
 

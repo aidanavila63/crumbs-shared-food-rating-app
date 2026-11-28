@@ -1,6 +1,7 @@
 'use client'
 import { SuggestionBox } from './suggestion-box'
 import { BlockedCard } from './block-button'
+import { CalendarLink } from './calendar-link'
 import { buildLabel } from './site-notice'
 import { useState } from 'react'
 import { FileUp, LogOut } from 'lucide-react'
@@ -334,6 +335,9 @@ export function SettingsPanel({
           />
         </div>
       </section>
+
+      {/* #353 (Round 137) */}
+      {v4 && <CalendarLink supabase={supabase} demo={demo} />}
 
       {/* #349 (Round 132) */}
       <BlockedCard supabase={supabase} demo={demo} />

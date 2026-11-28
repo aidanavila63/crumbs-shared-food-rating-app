@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 13
+-- Expected refusals: 19
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -13,6 +13,12 @@
 --  11 someone not on a restaurant's team sets its wait
 --  12 someone not on a restaurant's team replies to a tip on it
 --  13 Tell the owner from someone who hasn't been there
+--  14 a question posted as someone else
+--  15 a menu wish made for someone else
+--  16 a signed-in person asks who visited a place lately
+--  17 a signed-in person asks who saved a place
+--  18 a Winterlicious tag from someone not on the restaurant's team
+--  19 someone who isn't an admin tags from the City's list
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -151,4 +157,30 @@ select public.recent_visitors((select id from restaurants limit 1));  -- [refusa
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.restaurant_savers((select id from restaurants limit 1));  -- [refusal 17]
+rollback;
+
+-- #353 (Round 137): the calendar link is the key; a wrong one gets nothing, a real one gets plans
+begin; set local role anon;
+select 1 / (case when public.calendar_feed(gen_random_uuid()) = '[]'::jsonb then 1 else 0 end);
+select 1 / (case when public.calendar_feed(null) = '[]'::jsonb then 1 else 0 end);
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.my_calendar_token() is not null;
+select 1 / (case when public.my_calendar_token() = public.my_calendar_token() then 1 else 0 end);
+select 1 / (case when public.my_calendar_token() <> public.my_calendar_token(true) then 1 else 0 end);
+rollback;
+-- #360: Winterlicious tags are the restaurant team's or an admin's
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into licious_restaurants (event_id, restaurant_id) values ('winterlicious-2027', (select id from restaurants limit 1));  -- [refusal 18]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.admin_tag_licious('winterlicious-2027', array['x']);  -- [refusal 19]
+rollback;
+begin;
+update profiles set is_admin = true where id = :'wb';
+set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select 1 / (case when (public.admin_tag_licious('winterlicious-2027', array[(select name from restaurants limit 1), 'No Such Place']) ->> 'tagged')::int = 1 then 1 else 0 end);
+rollback;
+begin; set local role anon;
+select count(*) from licious_restaurants;
 rollback;

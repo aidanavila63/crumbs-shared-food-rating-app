@@ -1,7 +1,7 @@
 // #61 Crumbs Wrapped: your group's year in food, worked out on the phone from your own visits,
 // ratings, dishes and home cooking. Nothing is stored or sent anywhere (free).
 import type { HomeMeal, Place, Profile } from '../hooks/use-crumbs-data'
-import { allVisits, dishAverage, tasteMatch } from './stats.ts'
+import { allVisits, dishAverage, tasteMatch, tasteTwin } from './stats.ts'
 
 const MONTHS = [
   'January',
@@ -76,6 +76,8 @@ export type Wrapped = {
   topMeal: { name: string; times: number } | null
   you: { rated: number; average: number } | null
   match: { name: string; percent: number } | null
+  /** #352 (Round 137): the member who rates most like you this year (5+ places in common, 80%+) */
+  twin: { name: string; percent: number; count: number } | null
   /** #218 every place you ate at, as dots (0-1 across, 0-1 down) sized by visits */
   dots: { x: number; y: number; n: number }[]
   /** #219 how your taste changed since last year */
@@ -190,6 +192,10 @@ export function buildWrapped({
   const mine = visited.flatMap((p) => p.place_ratings.filter((r) => r.user_id === userId))
   const partner = members.find((m) => m.id !== userId)
   const match = userId && partner ? tasteMatch(visited, userId, partner.id) : null
+  const best = userId
+    ? tasteTwin(visited, userId, 5, members.filter((m) => m.id !== userId).map((m) => m.id))
+    : null
+  const twinMember = best && best.percent >= 80 ? members.find((m) => m.id === best.id) : null
 
   return {
     year,
@@ -234,6 +240,7 @@ export function buildWrapped({
         }
       : null,
     match: match && partner ? { name: partner.display_name, percent: match.percent } : null,
+    twin: twinMember && best ? { name: twinMember.display_name, percent: best.percent, count: best.count } : null,
     dots: mapDots(
       visited
         .filter((p) => p.latitude !== null && p.longitude !== null)
