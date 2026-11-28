@@ -1276,7 +1276,7 @@ html[data-readable] body, html[data-readable] body *:not(svg):not(svg *) { font-
 .wx-summary-stage { background: var(--wbg); }
 .wx-sum { position: relative; overflow: hidden; padding: 24px 20px 20px; border-radius: 30px; background: var(--wbg); color: var(--wink); text-align: left; box-shadow: 0 20px 50px rgb(40 10 20 / 35%); }
 .wx-summary-stage { --wbg: #1d1622 !important; }
-.wx-sum-sun { position: absolute; top: -70px; right: -70px; width: 200px; height: 200px; border-radius: 999px; background: var(--wacc); animation: wx-grow 0.9s cubic-bezier(0.2, 1.3, 0.3, 1) backwards; }
+.wx-sum-sun { position: absolute; top: -95px; right: -95px; width: 170px; height: 170px; border-radius: 999px; background: var(--wacc); animation: wx-grow 0.9s cubic-bezier(0.2, 1.3, 0.3, 1) backwards; }
 .wx-sum-kicker { position: relative; margin: 0; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
 .wx-sum-title { position: relative; margin: 6px 0 0; font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 2.5rem; line-height: 1; max-width: 80%; }
 .wx-sum-persona { display: inline-flex; gap: 8px; margin: 14px 0 0; padding: 8px 14px; border-radius: 999px; background: rgb(255 255 255 / 14%); font-weight: 800; }

@@ -342,6 +342,20 @@ const demoPlaces: Place[] = [
         verdict: 'again',
         dish_ratings: [{ user_id: 'demo-user', score: 5, notes: null, points: 92 - index * 6 }],
       },
+      // Round 139: a second ramen and a second taco, so demo Rankings have boards
+      ...(index < 2
+        ? [
+            {
+              id: `${id}-second`,
+              place_id: id,
+              name: ['Spicy miso ramen', 'Fish tacos'][index],
+              price: null,
+              description: null,
+              is_ai_suggestion: false,
+              dish_ratings: [{ user_id: 'demo-partner', score: 4, notes: null, points: [95, 80][index] }],
+            },
+          ]
+        : []),
       ...(index === 0
         ? [
             {

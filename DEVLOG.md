@@ -1504,3 +1504,7 @@ No SQL.
 - **#372 Top dish on Crumbs:** "🏆 Top dish on Crumbs: Brisket · 4.6 from 3 groups" on the place page (in the app and the public page) once a dish (by name) is rated 4.2+ by members of 3 or more groups. Also marked 🏆 in the year in review.
 - `lib/owner-year.ts` (+ test), `components/owner-year.tsx`, `components/top-dish.tsx`.
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 23 refusals, plus a top-dish check: nothing with 2 groups, 4.6 with 3).
+- Demo: a second ramen and a second taco so the demo Rankings tab has boards; Wrapped summary's sun moved off the title.
+
+## To revisit: #361 Crumbs Crawl (Aidan's own event, Nov 28)
+Aidan: yes, but later. Notes for when we pick it up: it should be **near the group** (or a distance the group sets), not one city-wide list, and it needs **criteria** for which places get in (to decide: rating, number of groups, owner opt-in, open during the event, price range). Ideas from the pitch: a week with 10–15 spots, passport stamps for visiting them, a group leaderboard, owners join for free. The Winterlicious tables (`licious_events`, `licious_restaurants`) are a starting point.
