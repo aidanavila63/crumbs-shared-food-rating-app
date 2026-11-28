@@ -20,7 +20,6 @@ import { ChevronDown } from 'lucide-react'
 const loading = () => <p className="p-4 text-sm text-muted-foreground">Loading…</p>
 const StreakCard = dynamic(() => import('./goals-cards').then((m) => m.StreakCard), { ssr: false })
 const PassportCard = dynamic(() => import('./goals-cards').then((m) => m.PassportCard), { ssr: false })
-const NeighbourhoodPassport = dynamic(() => import('./neighbourhood-passport').then((m) => m.NeighbourhoodPassport), { ssr: false })
 const BingoCard = dynamic(() => import('./stats-panel').then((m) => m.BingoCard), { ssr: false })
 const StatsPanel = dynamic(() => import('./stats-panel').then((m) => m.StatsPanel), { ssr: false, loading })
 const PhotoTimeline = dynamic(() => import('./photo-timeline').then((m) => m.PhotoTimeline), { ssr: false })
@@ -335,10 +334,8 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'passport' && (
-        <Overlay back="Profile" label="Passport" title="Passport" onClose={closeTop}>
+        <Overlay back="Profile" label="Cuisine passport" title="Cuisine passport" onClose={closeTop}>
           <div className="stagger flex flex-col gap-4">
-            {/* #381 (Round 148) */}
-            <NeighbourhoodPassport places={allPlaces} demo={!!settings.demo} />
             <BingoCard places={allPlaces} />
           </div>
         </Overlay>

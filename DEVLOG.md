@@ -1551,3 +1551,6 @@ No SQL.
 **Checks:** unit tests; typecheck; eslint 0 errors.
 **Not verified:** the City's map service from the live site (the sandbox can't reach gis.toronto.ca); if the map doesn't show, open `/api/neighbourhoods` while signed in and check it returns `hoods`.
 - Demo: the sample event is at 8 pm.
+
+## Round 149 - Neighbourhood passport taken out (Nov 28, Claude)
+Aidan: pass on #381. Removed `/api/neighbourhoods`, `lib/neighbourhoods.ts`, the passport map and its test; Profile › Passport is the Cuisine passport again. No SQL.
