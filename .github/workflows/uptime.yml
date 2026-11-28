@@ -1,0 +1,49 @@
+# #350 (Round 132): uptime check. Every two hours GitHub opens the live site and /api/health
+# (which also asks the database). If either fails twice in a row a few minutes apart, the run
+# fails and GitHub emails the repo owner ("Run failed: Uptime"), and an issue titled "Crumbs is
+# down" is opened (or commented on), so it's on the phone too. When it's back, the issue is closed.
+# The address comes from the repository variable CRUMBS_URL (Settings › Secrets and variables ›
+# Actions › Variables), or the default Vercel address. About 360 short runs a month.
+name: Uptime
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: ${{ vars.CRUMBS_URL || 'https://crumbs-shared-food-rating-app.vercel.app' }}
+    steps:
+      - name: Open the site and /api/health
+        id: probe
+        run: |
+          check() {
+            curl -fsS -o /dev/null -m 20 "$URL/welcome" && curl -fsS -m 20 "$URL/api/health"
+          }
+          if check; then echo "up=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "First try failed, trying again in 3 minutes"
+          sleep 180
+          if check; then echo "up=true" >> "$GITHUB_OUTPUT"; else echo "up=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Open or update the "Crumbs is down" issue
+        if: steps.probe.outputs.up == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search 'in:title "Crumbs is down"' --json number -q '.[0].number')
+          note="Uptime check failed at $(date -u '+%Y-%m-%d %H:%M UTC') for $URL. Check Vercel and Supabase (a free Supabase project pauses after a week without use)."
+          if [ -n "$open" ]; then gh issue comment "$open" -R "$GITHUB_REPOSITORY" -b "$note"
+          else gh issue create -R "$GITHUB_REPOSITORY" -t "Crumbs is down" -b "$note"; fi
+          exit 1
+      - name: Close the issue when it's back
+        if: steps.probe.outputs.up == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search 'in:title "Crumbs is down"' --json number -q '.[0].number')
+          if [ -n "$open" ]; then gh issue close "$open" -R "$GITHUB_REPOSITORY" -c "Back up at $(date -u '+%Y-%m-%d %H:%M UTC')."; fi

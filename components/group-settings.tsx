@@ -1,4 +1,5 @@
 'use client'
+import { BlockButton } from './block-button'
 import { useState } from 'react'
 import { GroupBadge, BadgeDrawing } from './group-badge'
 import { Plus, X } from 'lucide-react'
@@ -422,6 +423,8 @@ export function GroupSettingsCard({
                           {role === 'admin' || role === 'guest' ? 'Make member' : 'Make admin'}
                         </button>
                       )}
+                      {/* #349 (Round 132) */}
+                      <BlockButton supabase={supabase} demo={demo} person={member.id} name={member.display_name} />
                       <button
                         className="text-xs font-bold text-destructive underline"
                         disabled={busy}

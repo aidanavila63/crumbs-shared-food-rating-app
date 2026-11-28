@@ -1,4 +1,6 @@
 'use client'
+import { SuggestionBox } from './suggestion-box'
+import { BlockedCard } from './block-button'
 import { buildLabel } from './site-notice'
 import { useState } from 'react'
 import { FileUp, LogOut } from 'lucide-react'
@@ -79,10 +81,9 @@ export function SettingsPanel({
   // Only rendered after a tap (inside the Settings overlay), so reading navigator here is safe.
   const [vibrates] = useState(canVibrate)
   const [displayName, setDisplayName] = useState(profile?.display_name || '')
-  const [saving, setSaving] = useState<'name' | 'feedback' | null>(null)
+  const [saving, setSaving] = useState<'name' | null>(null)
   const [importing, setImporting] = useState(false)
   const [weatherOn, setWeatherOn] = useState(weatherNudgesOn)
-  const [feedback, setFeedback] = useState('')
   const notify = profile?.notify ?? {}
   const muted: string[] = Array.isArray(notify.muted) ? notify.muted : []
   const quiet: { from: number; to: number } | null =
@@ -98,20 +99,6 @@ export function SettingsPanel({
       onProfile({ notify })
       toast.error(error.message)
     }
-  }
-
-  async function sendFeedback() {
-    const body = feedback.trim()
-    if (!body) return
-    setSaving('feedback')
-    const { error } = demo
-      ? { error: null }
-      : await supabase.from('feedback').insert({ body: body.slice(0, 2000), page: 'settings' })
-    setSaving(null)
-    if (error) return toast.error(error.message)
-    setFeedback('')
-    haptic('success')
-    toast.success('Thanks! Feedback sent.')
   }
 
   async function saveName() {
@@ -347,6 +334,9 @@ export function SettingsPanel({
         </div>
       </section>
 
+      {/* #349 (Round 132) */}
+      <BlockedCard supabase={supabase} demo={demo} />
+
       <section className="surface settings-card">
         <h3 className="settings-heading">Your profile</h3>
         <label className="text-sm font-semibold" htmlFor="display-name">
@@ -458,26 +448,8 @@ export function SettingsPanel({
         </section>
       )}
 
-      {v4 && (
-        <section className="surface settings-card">
-          <h3 className="settings-heading">Send feedback</h3>
-          <textarea
-            className="field"
-            aria-label="Your feedback"
-            placeholder="Something broken, confusing or that you’d love?"
-            maxLength={2000}
-            value={feedback}
-            onChange={(event) => setFeedback(event.target.value)}
-          />
-          <button
-            className="primary"
-            disabled={!feedback.trim() || saving === 'feedback'}
-            onClick={sendFeedback}
-          >
-            {saving === 'feedback' ? 'Sending…' : 'Send'}
-          </button>
-        </section>
-      )}
+      {/* #351 (Round 132): the suggestion box, with where each one you sent is */}
+      {v4 && <SuggestionBox supabase={supabase} demo={demo} page="settings" />}
 
       <section className="surface settings-card">
         <h3 className="settings-heading">Bring your places</h3>

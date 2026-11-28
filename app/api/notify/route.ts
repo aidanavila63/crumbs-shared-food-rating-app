@@ -283,6 +283,18 @@ async function handlePOST(request: Request) {
     others = (members ?? []).map((row: any) => row.user_id).filter((id: string) => id !== me.id)
   }
   if (only) others = others.filter((id: string) => only!.includes(id))
+  // #349 (Round 132): nobody gets a notification from someone they blocked
+  if (others.length) {
+    const { data: blocking, error: blockError } = await (service ?? db)
+      .from('blocks')
+      .select('blocker')
+      .eq('blocked', me.id)
+      .in('blocker', others)
+    if (!blockError && blocking?.length) {
+      const no = new Set(blocking.map((row: any) => row.blocker))
+      others = others.filter((id: string) => !no.has(id))
+    }
+  }
   const sent = await deliver(service ?? db, others, kind, text, tag)
   return Response.json({ sent })
 }

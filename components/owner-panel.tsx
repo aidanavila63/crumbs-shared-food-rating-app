@@ -1,4 +1,5 @@
 'use client'
+import { SuggestionBox } from './suggestion-box'
 import { refreshPublicPages } from '@/lib/refresh-public'
 // "Your restaurants": the area for verified owners (#100). Each page they run: what members
 // suggest (grouped, never who), every detail, and the menu — add, fix prices, remove dishes.
@@ -7,6 +8,7 @@ import { useEffect, useState } from 'react'
 import {
   BadgeCheck, BookOpen, CalendarCheck, CalendarClock, CalendarDays, ChartColumn, ChevronRight, Clock, Info, Megaphone,
   Printer, QrCode, Receipt, Signpost, Sparkles, Star, Tag, Users,
+  MessageSquarePlus,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -484,6 +486,11 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
       body: () => <OwnerPoster restaurantId={r.id} name={r.name} /> },
     { id: 'team', group: 'Grow', title: 'Team', icon: <Users size={19} />, sub: 'Who can edit this page',
       body: () => <OwnerTeam restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} onLeft={() => window.location.reload()} /> },
+    // #302 / #351 (Round 132): owners shape what gets built; tagged Owner in Admin
+    { id: 'ideas', group: 'Grow', title: 'Suggest something', icon: <MessageSquarePlus size={19} />, sub: 'What you’d like these tools to do',
+      body: () => (
+        <SuggestionBox supabase={supabase} demo={demo} kind="owner" page={`owner: ${r.name}`} title="Suggest something" placeholder="A tool you’d use, or something that’s in your way" />
+      ) },
   ]
   if (suggestions.length)
     pages.unshift({ id: 'suggest', group: '', title: 'Members suggest', icon: <Sparkles size={19} />, sub: `${suggestions.length} to check`, body: () => suggestionsPage })

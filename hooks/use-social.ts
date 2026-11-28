@@ -1,6 +1,7 @@
 'use client'
 // #11 Reactions + comments on ratings and feed items, and #45 the group feed itself.
 // One small store per group, shared through context so any card can show a reaction bar.
+import { loadBlocked, onBlocksChange, withoutBlocked } from '@/lib/blocks'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { notifyMates } from '@/lib/push'
@@ -239,14 +240,30 @@ export function useSocialStore({
     [comments, demo, supabase],
   )
 
+  // #349 (Round 132): hide what people you blocked add
+  const [blocked, setBlockedSet] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    let live = true
+    const refresh = () => loadBlocked(supabase, demo).then((set) => live && setBlockedSet(new Set(set)))
+    refresh()
+    const stop = onBlocksChange(refresh)
+    return () => {
+      live = false
+      stop()
+    }
+  }, [supabase, demo])
+  const shownReactions = useMemo(() => withoutBlocked(reactions, blocked, (r) => r.user_id), [reactions, blocked])
+  const shownComments = useMemo(() => withoutBlocked(comments, blocked, (c) => c.user_id), [comments, blocked])
+  const shownActivity = useMemo(() => withoutBlocked(activity, blocked, (a) => a.actor), [activity, blocked])
+
   return useMemo(
     () => ({
       enabled,
       userId,
       groupId,
-      reactions,
-      comments,
-      activity,
+      reactions: shownReactions,
+      comments: shownComments,
+      activity: shownActivity,
       toggleReaction,
       addComment,
       removeComment,
@@ -256,9 +273,9 @@ export function useSocialStore({
       enabled,
       userId,
       groupId,
-      reactions,
-      comments,
-      activity,
+      shownReactions,
+      shownComments,
+      shownActivity,
       toggleReaction,
       addComment,
       removeComment,

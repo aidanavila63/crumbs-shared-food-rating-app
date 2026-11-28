@@ -140,5 +140,69 @@ do $$ begin
   end if;
 end $$;
 
+-- ============================================================================================
+-- #349 (Round 132): block a person. You see your own list only. Someone you block can't send you
+-- notifications (the notify route checks this table with the service role), and their comments and
+-- reactions are hidden from you. They aren't told.
+-- ============================================================================================
+create table if not exists public.blocks (
+  blocker uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  blocked uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked),
+  check (blocker <> blocked)
+);
+create index if not exists blocks_blocked_idx on public.blocks (blocked);
+alter table public.blocks enable row level security;
+drop policy if exists blocks_own on public.blocks;
+create policy blocks_own on public.blocks for all to authenticated
+  using (blocker = (select auth.uid())) with check (blocker = (select auth.uid()));
+
+-- ============================================================================================
+-- #351 / #302 (Round 132): the suggestion box. Feedback gets a kind (General, or Owner from an
+-- owner's tools) and a status the admin sets (new / planned / building / shipped / not now); people
+-- see the status of what they sent.
+-- ============================================================================================
+alter table public.feedback add column if not exists kind text not null default 'general';
+alter table public.feedback add column if not exists status text not null default 'new';
+alter table public.feedback drop constraint if exists feedback_kind_ok;
+alter table public.feedback add constraint feedback_kind_ok check (kind in ('general', 'owner'));
+alter table public.feedback drop constraint if exists feedback_status_ok;
+alter table public.feedback add constraint feedback_status_ok
+  check (status in ('new', 'planned', 'building', 'shipped', 'not_now'));
+-- (you can already read what you sent: feedback_read)
+-- only the admin sets the status
+create or replace function public.set_feedback_status(item uuid, next text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_crumbs_admin() then raise exception 'Admins only'; end if;
+  update public.feedback set status = next where id = item;
+end $$;
+revoke execute on function public.set_feedback_status(uuid, text) from public, anon;
+grant execute on function public.set_feedback_status(uuid, text) to authenticated;
+
+-- #349: the phones to notify (Round 86) now leave out anyone who blocked the sender.
+create or replace function public.push_targets(kind text, target_group uuid default null,
+                                               people uuid[] default null, sender uuid default null)
+returns table (user_id uuid, endpoint text, p256dh text, auth text)
+language sql stable security definer set search_path = public as $$
+  with who as (
+    select m.user_id from public.group_members m
+     where target_group is not null and m.group_id = target_group
+       and (people is null or m.user_id = any (people))
+    union
+    select unnest(people) where target_group is null
+  )
+  select s.user_id, s.endpoint, s.p256dh, s.auth
+    from who
+    join public.push_subscriptions s on s.user_id = who.user_id
+    left join public.profiles p on p.id = who.user_id
+   where who.user_id is distinct from sender
+     and coalesce((p.notify ->> kind)::boolean, true)
+     and (sender is null or not exists (
+       select 1 from public.blocks b where b.blocker = who.user_id and b.blocked = sender))
+$$;
+revoke execute on function public.push_targets(text, uuid, uuid[], uuid) from public, anon, authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

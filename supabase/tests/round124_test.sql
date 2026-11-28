@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 8
+-- Expected refusals: 10
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -8,6 +8,8 @@
 --   6 someone signed out asks for a place's page
 --   7 someone who isn't an admin asks for the week's numbers
 --   8 a signed-in person runs the daily job's log clean-up
+--   9 someone writes a block for another person
+--  10 someone who isn't an admin sets a suggestion's status
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -84,3 +86,23 @@ rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.trim_old_logs();  -- [refusal 8]
 rollback;
+
+-- #349 / #351 (Round 132): blocks are your own; only the admin sets a suggestion's status
+insert into auth.users (id, email) values (:'wa', 'wa124@example.com'), (:'wb', 'wb124@example.com') on conflict do nothing;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wa';
+insert into blocks (blocked) values (:'wb');
+select 1 / (case when (select count(*) from blocks) = 1 then 1 else 0 end);
+commit;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select 1 / (case when (select count(*) from blocks) = 0 then 1 else 0 end);  -- wb can't see wa's list
+insert into blocks (blocker, blocked) values (:'wa', :'wb');  -- [refusal 9]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.set_feedback_status(gen_random_uuid(), 'shipped');  -- [refusal 10]
+rollback;
+-- a block stops the sender's notifications reaching the blocker
+insert into push_subscriptions (user_id, endpoint, p256dh, auth) values (:'wa', 'https://push.example/r124', 'k', 'a') on conflict do nothing;
+select 1 / (case when (select count(*) from public.push_targets('mention', null, array[:'wa'::uuid], :'wb'::uuid)) = 0 then 1 else 0 end);
+select 1 / (case when (select count(*) from public.push_targets('mention', null, array[:'wa'::uuid], null)) = 1 then 1 else 0 end);
+delete from push_subscriptions where endpoint = 'https://push.example/r124';
+delete from blocks where blocker = :'wa';

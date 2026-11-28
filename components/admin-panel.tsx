@@ -1,6 +1,7 @@
 'use client'
 // #21 Admin page (only for accounts with profiles.is_admin): usage counts (#111), feedback inbox
 // (#108), feature flags (#109), error log (#110) and the waitlist (#94).
+import { STATUS } from './suggestion-box'
 import { AdminWeek } from './admin-week'
 import { FACT_LABEL, filledPct, sourceSplit, type HealthRow } from '@/lib/data-health'
 import { useCallback, useEffect, useState } from 'react'
@@ -19,7 +20,7 @@ import { JobsCard, LaunchNumbersCard, NoticeCard, OvertureCard, PhotosCard, Quie
 import { buildLabel } from './site-notice'
 
 type Flag = { key: string; state: 'off' | 'admin' | 'everyone'; note: string | null }
-type Feedback = { id: string; body: string; page: string | null; created_at: string }
+type Feedback = { id: string; body: string; page: string | null; created_at: string; kind?: string; status?: string }
 type ClientError = {
   id: number
   message: string
@@ -75,8 +76,18 @@ const demoData = {
       body: 'Love the new home cooking tab!',
       page: 'settings',
       created_at: new Date().toISOString(),
+      kind: 'general',
+      status: 'shipped',
     },
-  ],
+    {
+      id: 'f2',
+      body: 'Could the specials show on the map pin?',
+      page: 'owner',
+      created_at: new Date().toISOString(),
+      kind: 'owner',
+      status: 'planned',
+    },
+  ] as Feedback[],
   flags: [{ key: 'ai_ideas', state: 'admin', note: 'AI dinner ideas' }] as Flag[],
   errors: [] as ClientError[],
   waitlist: [{ id: 'w1', email: 'friend@example.com', created_at: new Date().toISOString() }],
@@ -363,11 +374,17 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
     }
     const [s, f, fl, e, w] = await Promise.all([
       supabase.rpc('admin_stats'),
+      // #351 (Round 132): with its kind and status (before the Round 124 SQL: without)
       supabase
         .from('feedback')
-        .select('id,body,page,created_at')
+        .select('id,body,page,created_at,kind,status')
         .order('created_at', { ascending: false })
-        .limit(50),
+        .limit(50)
+        .then((result: any) =>
+          result.error
+            ? supabase.from('feedback').select('id,body,page,created_at').order('created_at', { ascending: false }).limit(50)
+            : result,
+        ),
       supabase.from('feature_flags').select('key,state,note').order('key'),
       supabase
         .from('client_errors')
@@ -695,9 +712,31 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
             <p className="text-sm">
               {item.body}
               <span className="block text-xs text-muted-foreground">
+                {item.kind === 'owner' && <span className="tag mr-1">Owner</span>}
                 {timeAgo(item.created_at)}
                 {item.page ? ` · ${item.page}` : ''}
               </span>
+              {item.status !== undefined && (
+                <select
+                  className="field mt-1 !min-h-8 !w-auto !py-1 text-xs"
+                  aria-label="Where this is"
+                  value={item.status}
+                  onChange={async (event) => {
+                    const next = event.target.value
+                    if (!demo) {
+                      const { error } = await supabase.rpc('set_feedback_status', { item: item.id, next })
+                      if (error) return toast.error(error.message)
+                    }
+                    setFeedback((c) => c.map((f) => (f.id === item.id ? { ...f, status: next } : f)))
+                  }}
+                >
+                  {Object.entries(STATUS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
             </p>
             <button
               className="icon-btn shrink-0"

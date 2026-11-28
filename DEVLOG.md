@@ -1396,3 +1396,13 @@ No SQL.
 - `round124_test` now has 8 refusals.
 **Checks:** unit tests (309); typecheck; eslint 0 errors; database tests; the CSP and screenshot runs above.
 **Not verified:** the screenshot job on GitHub itself (first run will show every screen as "new"); Google Maps under the CSP with a real key.
+
+## Round 132 - Uptime check, blocking people, the suggestion box (Nov 27, Claude)
+#350, #349, #351 (+ owner #302). **SQL: added to `20261206_round124`** (`blocks`, `push_targets` respects blocks, `feedback.kind`/`status`, `set_feedback_status`).
+- **#350 Uptime check** (`.github/workflows/uptime.yml`): every two hours GitHub opens the live welcome page and the new `/api/health` (which also asks the database). Two failures 3 minutes apart: the run fails (GitHub emails you) and an issue "Crumbs is down" is opened or commented on; when it's back up the issue is closed. Uses the repository variable `CRUMBS_URL`, or the vercel.app address. About 360 short runs a month.
+- **#349 Block** (Group settings › Members, next to each person; unblock in Settings › Blocked people): their comments, reactions and feed items are hidden from you, and they can't send you notifications (checked in `push_targets` and the older send path). They aren't told. `lib/blocks.ts` (+ test).
+- **#351 Suggestion box** replaces Settings' "Send feedback": what you've sent is listed with where it is (Sent, Planned, Being built, Shipped, Not now). **#302** Owners get the same box in their tools (Grow › Suggest something), tagged Owner. Admin's Feedback shows the Owner tag and a status picker for each.
+- The running tab (#348) was started and taken out: Aidan didn't want it.
+- `round124_test` 10 refusals (blocks are your own, a block stops the sender's notifications, only the admin sets a status).
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests.
+**Not verified:** the uptime workflow on GitHub (run it once by hand: Actions › Uptime › Run workflow).
