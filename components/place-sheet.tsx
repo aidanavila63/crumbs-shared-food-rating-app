@@ -1,4 +1,5 @@
 'use client'
+import { WaitLine } from './wait-line'
 import { House, Image as ImageIcon, Link2, MessageSquareQuote, RefreshCw, Star, ThumbsDown, ThumbsUp, UtensilsCrossed } from 'lucide-react'
 import { track } from '@/lib/analytics'
 import { useEffect, useRef, useState } from 'react'
@@ -1802,6 +1803,7 @@ export function PlaceSheet({
             ) : undefined
           }
           onShareChoices={() => setSharing(true)}
+          live={<WaitLine restaurantId={shared.id} supabase={supabase} demo={demo} />}
           onReport={async (text) => {
             if (demo) return
             const { error } = await supabase

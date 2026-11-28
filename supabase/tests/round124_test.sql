@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 10
+-- Expected refusals: 12
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -10,6 +10,8 @@
 --   8 a signed-in person runs the daily job's log clean-up
 --   9 someone writes a block for another person
 --  10 someone who isn't an admin sets a suggestion's status
+--  11 someone not on a restaurant's team sets its wait
+--  12 someone not on a restaurant's team replies to a tip on it
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -106,3 +108,14 @@ select 1 / (case when (select count(*) from public.push_targets('mention', null,
 select 1 / (case when (select count(*) from public.push_targets('mention', null, array[:'wa'::uuid], null)) = 1 then 1 else 0 end);
 delete from push_subscriptions where endpoint = 'https://push.example/r124';
 delete from blocks where blocker = :'wa';
+
+-- #248 / #278 (Round 133): live wait and tip replies are the restaurant team's alone
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.set_wait((select id from restaurants limit 1), '15');  -- [refusal 11]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_answer_tip(gen_random_uuid(), 'thanks');  -- [refusal 12]
+rollback;
+begin; set local role anon;
+select 1 / (case when public.restaurant_wait(gen_random_uuid()) is null then 1 else 0 end);
+rollback;

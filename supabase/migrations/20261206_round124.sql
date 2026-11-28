@@ -204,5 +204,68 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.push_targets(text, uuid, uuid[], uuid) from public, anon, authenticated;
 
+-- ============================================================================================
+-- #248 (Round 133): live wait. An owner or manager taps No wait / About 15 min / About 30 min /
+-- Full; it shows on the place for two hours, then goes by itself.
+-- ============================================================================================
+alter table public.restaurants add column if not exists wait_status text;
+alter table public.restaurants add column if not exists wait_until timestamptz;
+alter table public.restaurants drop constraint if exists restaurants_wait_ok;
+alter table public.restaurants add constraint restaurants_wait_ok
+  check (wait_status is null or wait_status in ('none', '15', '30', 'full'));
+
+create or replace function public.set_wait(target uuid, status text)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare
+  until timestamptz := case when status is null then null else now() + interval '2 hours' end;
+begin
+  if not public.manages_restaurant(target) then raise exception 'Only this restaurant''s team can set its wait'; end if;
+  update public.restaurants set wait_status = status, wait_until = until where id = target;
+  return until;
+end $$;
+revoke execute on function public.set_wait(uuid, text) from public, anon;
+grant execute on function public.set_wait(uuid, text) to authenticated;
+
+-- anyone (the public page too) can read the current wait; nothing once it's run out
+create or replace function public.restaurant_wait(target uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when r.wait_until > now()
+    then jsonb_build_object('status', r.wait_status, 'until', r.wait_until) end
+  from public.restaurants r where r.id = target
+$$;
+revoke execute on function public.restaurant_wait(uuid) from public;
+grant execute on function public.restaurant_wait(uuid) to anon, authenticated;
+
+-- ============================================================================================
+-- #278 / #281 (Round 133): the owner answers members' tips (Good to know): a short public reply,
+-- and a heart that tells the tip's author (the notify route looks the author up; the owner never
+-- sees who wrote it). Only the restaurant's team, through this function.
+-- ============================================================================================
+alter table public.restaurant_tips add column if not exists owner_reply text;
+alter table public.restaurant_tips add column if not exists owner_reply_at timestamptz;
+alter table public.restaurant_tips add column if not exists owner_heart boolean not null default false;
+alter table public.restaurant_tips drop constraint if exists restaurant_tips_reply_ok;
+alter table public.restaurant_tips add constraint restaurant_tips_reply_ok
+  check (owner_reply is null or char_length(owner_reply) between 1 and 280);
+
+create or replace function public.owner_answer_tip(tip uuid, reply text default null, heart boolean default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid;
+  clean text := nullif(btrim(coalesce(reply, '')), '');
+begin
+  select restaurant_id into rid from public.restaurant_tips where id = tip;
+  if rid is null or not public.manages_restaurant(rid) then
+    raise exception 'Only this restaurant''s team can answer its tips';
+  end if;
+  update public.restaurant_tips
+     set owner_reply = case when reply is null then owner_reply else clean end,
+         owner_reply_at = case when reply is null then owner_reply_at when clean is null then null else now() end,
+         owner_heart = coalesce(heart, owner_heart)
+   where id = tip;
+end $$;
+revoke execute on function public.owner_answer_tip(uuid, text, boolean) from public, anon;
+grant execute on function public.owner_answer_tip(uuid, text, boolean) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

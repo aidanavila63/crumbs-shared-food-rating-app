@@ -1,6 +1,7 @@
 'use client'
 // /r/<city>/<name> for whoever opens the link. Strangers read it; "Save to try" and "Log a visit"
 // need Crumbs, so signed-out visitors are sent to sign in first (and what they wanted is remembered).
+import { WaitLine } from './wait-line'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -14,6 +15,7 @@ import { ClaimForm } from './claim-form'
 import { SignInForm } from './sign-in-form'
 import type { PublicRestaurant } from '@/lib/public-page'
 import { LegalLinks } from '@/components/legal-page'
+const DEMO_PUBLIC = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
 
 const demo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
 
@@ -50,6 +52,7 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
       }
     >
       <RestaurantPage data={data} onSave={join} onLog={join} onReport={uid ? report : undefined}
+        live={<WaitLine restaurantId={data.id} supabase={createClient()} demo={DEMO_PUBLIC} />}
         claim={
           !canClaim ? undefined : uid ? (
             <ClaimForm restaurantId={data.id} name={data.name} supabase={createClient()} direct startOpen />

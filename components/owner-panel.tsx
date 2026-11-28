@@ -1,4 +1,6 @@
 'use client'
+import { OwnerWait } from './wait-line'
+import { OwnerTips } from './owner-tips'
 import { SuggestionBox } from './suggestion-box'
 import { refreshPublicPages } from '@/lib/refresh-public'
 // "Your restaurants": the area for verified owners (#100). Each page they run: what members
@@ -8,6 +10,7 @@ import { useEffect, useState } from 'react'
 import {
   BadgeCheck, BookOpen, CalendarCheck, CalendarClock, CalendarDays, ChartColumn, ChevronRight, Clock, Info, Megaphone,
   Printer, QrCode, Receipt, Signpost, Sparkles, Star, Tag, Users,
+  MessageSquare,
   MessageSquarePlus,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -462,6 +465,11 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
           <OwnerTags key={(r.owner_tags ?? []).join('|')} restaurant={r} supabase={supabase} demo={demo} onSaved={reload} />
         </>
       ) },
+    // #248 / #278 / #281 (Round 133)
+    { id: 'wait', group: 'Your page', title: 'Live wait', icon: <Clock size={19} />, sub: 'No wait, 15 min, 30 min or full',
+      body: () => <OwnerWait restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    { id: 'tips', group: 'Your page', title: 'Tips from members', icon: <MessageSquare size={19} />, sub: 'Reply or like',
+      body: () => <OwnerTips restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'booking', group: 'Your page', title: 'Book a table', icon: <CalendarCheck size={19} />, sub: 'Let groups ask for a table',
       body: () => <OwnerBooking restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'change', group: 'Your page', title: 'Moving or closing', icon: <Signpost size={19} />, sub: 'A new address, name or closing',

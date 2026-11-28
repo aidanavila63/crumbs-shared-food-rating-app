@@ -1406,3 +1406,11 @@ No SQL.
 - `round124_test` 10 refusals (blocks are your own, a block stops the sender's notifications, only the admin sets a status).
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests.
 **Not verified:** the uptime workflow on GitHub (run it once by hand: Actions › Uptime › Run workflow).
+
+## Round 133 - Owners: live wait, replies to tips, likes (Nov 27, Claude)
+#248, #278, #281. **SQL: added to `20261206_round124`** (`restaurants.wait_status`/`wait_until`, `set_wait`, `restaurant_wait`; `restaurant_tips.owner_reply`/`owner_heart`, `owner_answer_tip`).
+- **#248 Live wait** (owner tools › Your page › Live wait): No wait / About 15 min / About 30 min / Full. It shows under the name on the place (in the app and on the public page) as "🕒 About 15 min wait · from the restaurant, 20 min ago" for two hours, then goes by itself. Clear takes it off sooner. Not yet on map pins or Decide results.
+- **#278 Replies** (owner tools › Tips from members): the team sees members' tips (Good to know) without names and can post a short public reply (up to 280 characters), shown under the tip as "The restaurant: …". Edit or remove it any time.
+- **#281 Like**: a heart on a tip shows "❤️ by the restaurant" and sends the tip's author "Hana Ramen liked your tip ❤️" (under their Reactions notification switch). The notify route checks the heart is set and the sender is on that restaurant's team.
+- Only the restaurant's team can do any of this, through database functions (tips and restaurants have no update rules for anyone else). `lib/wait.ts` (+ test); `round124_test` 12 refusals.
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests.

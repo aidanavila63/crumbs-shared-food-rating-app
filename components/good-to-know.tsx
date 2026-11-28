@@ -21,6 +21,9 @@ type Tip = {
   user_id: string | null
   created_at: string
   restaurant_tip_votes?: { user_id: string; still: boolean }[]
+  /** #278 / #281 (Round 133): the restaurant's answer */
+  owner_reply?: string | null
+  owner_heart?: boolean
 }
 
 const KIND_LABEL: Record<Tip['kind'], string> = {
@@ -96,10 +99,20 @@ export function GoodToKnow({
       supabase.rpc('restaurant_attrs', { target: restaurantId }),
       supabase
         .from('restaurant_tips')
-        .select('id,kind,body,photo_path,user_id,created_at,restaurant_tip_votes(user_id,still)')
+        .select('id,kind,body,photo_path,user_id,created_at,owner_reply,owner_heart,restaurant_tip_votes(user_id,still)')
         .eq('restaurant_id', restaurantId)
         .order('created_at', { ascending: false })
-        .limit(30),
+        .limit(30)
+        .then((x: any) =>
+          x.error
+            ? supabase
+                .from('restaurant_tips')
+                .select('id,kind,body,photo_path,user_id,created_at,restaurant_tip_votes(user_id,still)')
+                .eq('restaurant_id', restaurantId)
+                .order('created_at', { ascending: false })
+                .limit(30)
+            : x,
+        ),
       supabase.rpc('reported_details', { target: restaurantId }).then(
         (x: any) => x,
         () => ({ data: [] }),
@@ -276,7 +289,17 @@ export function GoodToKnow({
                 </span>{' '}
                 {tip.body}
                 <span className="text-xs text-muted-foreground"> · {timeAgo(tip.created_at)}</span>
+                {tip.owner_heart && (
+                  <span className="ml-1 text-xs font-semibold text-primary" title="The restaurant liked this">
+                    ❤️ by the restaurant
+                  </span>
+                )}
               </p>
+              {tip.owner_reply && (
+                <p className="owner-reply">
+                  <span className="font-semibold">The restaurant:</span> {tip.owner_reply}
+                </p>
+              )}
               {tip.photo_path && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

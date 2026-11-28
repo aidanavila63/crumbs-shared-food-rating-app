@@ -143,6 +143,20 @@ async function handlePOST(request: Request) {
     only = body.userIds.map(String).slice(0, 1)
     text = `${who} let you into ${(mine as any).groups?.name ?? 'the group'} 🎉`
     tag = `crumbs-join-${groupId}`
+  } else if (body.type === 'owner_heart') {
+    // #281 (Round 133): a restaurant's team liked a member's tip. Only after the heart is really
+    // set, only by that restaurant's team, and only to the tip's author.
+    const { data: tip } = await supabase
+      .from('restaurant_tips')
+      .select('user_id,owner_heart,restaurant_id,restaurants(name)')
+      .eq('id', String(body.tip ?? ''))
+      .maybeSingle()
+    if (!tip?.owner_heart || !tip.user_id) return Response.json({ sent: 0 })
+    const { data: manages } = await supabase.rpc('manages_restaurant', { target: tip.restaurant_id })
+    if (!manages) return Response.json({ sent: 0 })
+    fixed = [tip.user_id]
+    text = `${(tip as any).restaurants?.name ?? 'A restaurant'} liked your tip ❤️`
+    tag = `crumbs-owner-heart-${String(body.tip).slice(0, 40)}`
   } else if (body.type === 'mention') {
     const said = String(body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
     const { data: member } = await supabase
@@ -247,7 +261,7 @@ async function handlePOST(request: Request) {
           ? 'dish'
           : body.type === 'mention'
             ? 'mention'
-            : body.type === 'reaction'
+            : body.type === 'reaction' || body.type === 'owner_heart'
               ? 'reaction'
             : body.type === 'join_request' || body.type === 'join_accepted'
               ? 'join'

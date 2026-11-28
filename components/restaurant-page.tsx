@@ -64,6 +64,7 @@ const COURSE: Record<string, string> = {
 
 export function RestaurantPage({
   onShareChoices,
+  live,
   data,
   ourGroup,
   ourSub,
@@ -101,6 +102,8 @@ export function RestaurantPage({
   onReport?: (text: string) => Promise<void> | void
   /** #330/#332 (Round 129): in a group, Share opens the choices (link, with a note, as a picture) */
   onShareChoices?: () => void
+  /** #248 (Round 133): the restaurant's live wait, under the name */
+  live?: React.ReactNode
   /** public page only: the owner's claim box (shown only while claims are open) */
   claim?: React.ReactNode
   /** already on this group's list */
@@ -228,6 +231,7 @@ export function RestaurantPage({
               </span>
             </div>
           </div>
+          {!closed && live}
           {(data.name_local && data.name_local !== data.name) ||
           !!data.aka?.length ||
           notice ||
