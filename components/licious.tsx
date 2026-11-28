@@ -153,26 +153,32 @@ export function AdminLicious({ supabase, demo }: { supabase: any; demo: boolean 
   return (
     <section className="surface flex flex-col gap-3">
       <h3 className="font-serif text-xl font-bold">Winterlicious and Summerlicious</h3>
-      <div className="flex flex-wrap items-end gap-2 text-xs">
-        <select className="field !w-auto" value={kind} onChange={(e) => setKind(e.target.value as 'winter' | 'summer')} aria-label="Which">
+      {/* Round 153: two clear steps, each field on its own line with its label above it */}
+      <h4 className="m-0 text-sm font-bold">1. Dates</h4>
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        Event
+        <select className="field" value={kind} onChange={(e) => setKind(e.target.value as 'winter' | 'summer')}>
           <option value="winter">Winterlicious</option>
           <option value="summer">Summerlicious</option>
         </select>
-        <label className="flex flex-col gap-1">
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Starts
-          <input className="field" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <input className="field min-w-0" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Ends
-          <input className="field" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <input className="field min-w-0" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </label>
-        <button className="secondary !min-h-10" onClick={add}>
-          Save dates
-        </button>
       </div>
+      <button className="secondary" onClick={add}>
+        Save dates
+      </button>
       {events.length > 0 && (
         <>
-          <select className="field" value={chosen} onChange={(e) => setEvent(e.target.value)} aria-label="Event">
+          <h4 className="m-0 mt-2 text-sm font-bold">2. Tag the restaurants</h4>
+          <select className="field" value={chosen} onChange={(e) => setEvent(e.target.value)} aria-label="Which event">
             {events.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name} {e.starts_on.slice(0, 4)} · {liciousDates(e)}
@@ -185,7 +191,7 @@ export function AdminLicious({ supabase, demo }: { supabase: any; demo: boolean 
             value={names}
             onChange={(e) => setNames(e.target.value)}
           />
-          <button className="primary self-start" onClick={tag}>
+          <button className="primary" onClick={tag}>
             Tag them
           </button>
         </>

@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { WAIT_CHOICES, waitText, type Wait } from '@/lib/wait'
 import { haptic } from '@/lib/motion'
+import { Check } from 'lucide-react'
+import { OsGroup, OsRow } from './owner-ui'
 
 // the sample shows About 15 min wait; the time is set when it first shows
 const demoWait = (): Wait => ({ status: '15', until: new Date(Date.now() + 100 * 60e3).toISOString() })
@@ -58,29 +60,25 @@ export function OwnerWait({ restaurantId, supabase, demo }: { restaurantId: stri
     }
   }, [wait])
   const current = now ? waitText(wait, now) : null
+  // Round 153: a list to pick from (no grid of boxed buttons), with what's showing now on top
+  const until = wait?.until && current ? new Date(wait.until).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null
   return (
-    <div className="flex flex-col gap-3">
-      <p className="os-note">Tap what it’s like right now. It shows on your page for 2 hours, then goes by itself.</p>
-      <div className="grid grid-cols-2 gap-2">
-        {WAIT_CHOICES.map((choice) => (
-          <button
-            key={choice.status}
-            className={wait?.status === choice.status && current ? 'primary' : 'secondary'}
-            aria-pressed={wait?.status === choice.status && !!current}
-            onClick={() => set(choice.status)}
-          >
-            {choice.label}
-          </button>
-        ))}
-      </div>
-      {current && (
-        <p className="os-note">
-          Showing: {current}.{' '}
-          <button className="font-bold underline" onClick={() => set(null)}>
-            Clear
-          </button>
-        </p>
-      )}
+    <div className="flex flex-col gap-5">
+      <OsGroup label="Right now" note="Shows on your page for 2 hours.">
+        {WAIT_CHOICES.map((choice) => {
+          const on = wait?.status === choice.status && !!current
+          return (
+            <OsRow
+              key={choice.status}
+              title={choice.label}
+              sub={on && until ? `Showing until ${until}` : undefined}
+              onClick={() => set(choice.status)}
+              right={on ? <Check size={18} className="text-primary" aria-label="Showing" /> : null}
+            />
+          )
+        })}
+        {current && <OsRow title="Clear it" danger onClick={() => set(null)} right={null} />}
+      </OsGroup>
     </div>
   )
 }

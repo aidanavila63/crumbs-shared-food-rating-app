@@ -2,8 +2,9 @@
 
 ## Current state (Nov 28 — read this first)
 - **Live:** Rounds 1–151 (`main` at `f6d2653`, Vercel Ready). 42 SQL files; the newest is `20261206_round124`, which Rounds 124–151 kept adding to. Run it again if it hasn't been run since Round 151.
-- **Round 152 (this patch, no SQL):** CI smoke test fixed for the redesign; What's new moved to Profile; Group activity shows your own photo or initial; Back goes to the screen you came from; owner print and table menu open inside the app; table tents and the paper menu download as PDFs.
-- **Next:** Aidan applies the Round 152 patch, pushes, checks CI is green, and tries the print PDFs and the Back flow on his phone. More screenshot fixes from him are coming. #361 Crumbs Crawl is parked to revisit. Still needs him: Turnstile keys (U7, U21), an email sender, staging.
+- **Round 153 (same patch as 152, no SQL):** owner tools are pages with Back at the top (no ✕), status bar follows the app's theme, Live wait and Specials & news as lists, Licious admin form, birthday picker, shorter location text.
+- **Round 152 (no SQL):** CI smoke test fixed for the redesign; What's new moved to Profile; Group activity shows your own photo or initial; Back goes to the screen you came from; owner print and table menu open inside the app; table tents and the paper menu download as PDFs.
+- **Next:** Aidan applies the Rounds 152–153 patch, pushes, checks CI is green, and tries the print PDFs and the Back flow on his phone. More screenshot fixes from him are coming. #361 Crumbs Crawl is parked to revisit. Still needs him: Turnstile keys (U7, U21), an email sender, staging.
 
 ## Earlier state (Nov 17)
 - `main` is live on Vercel with **Rounds 1–83**. Aidan applied `crumbs-rounds77-83.patch` and pushed on Nov 17 (7893900..a216922), ran all seven SQL files (Admin → Database updates: 28 of 28, newest `20261122_round83`) and tested everything on his phone: all good. A long group name ends in "…" in the header, as designed; he may want look-and-feel changes later.
@@ -1583,3 +1584,17 @@ Aidan: pass on #381. Removed `/api/neighbourhoods`, `lib/neighbourhoods.ts`, the
 - **Table tents offset (Aidan):** the page was drawn 7.8 in wide, wider than a phone, so it ran off the side. It now shrinks to fit the screen. Each tent half fills its half of the page.
 **Checks:** unit tests 346 pass (new: page breaks for the PDF); typecheck; eslint 0 errors (54 warnings, one more of the existing "set state in an effect" kind, for restoring what was open); smoke test passes against a demo build; checked on a phone-sized screen: the print page, both PDFs (a padded 3-page menu broke between dishes), What's new in Profile, the activity feed, Back from a public profile reopening Profile › Public profile, and the owner tools' print and diners' menu screens with Back (production headers).
 **Not verified:** the PDF download on a real iPhone (in the home-screen app it should open a preview with Share and Done); menu fonts loaded from Google in the PDF on a live restaurant; whether Back from the table menu after a real QR scan behaves the same on iOS.
+
+## Round 153 - Owner tools as pages, status bar in dark mode, Live wait and Specials as lists (Nov 28, Claude)
+**SQL: none.** From Aidan's phone screenshots (circled, no notes; read as below).
+- **Status bar (circled on three owner screens):** in dark mode the strip behind the time stayed the light page colour, and owner pages scrolled up into it. Owner tools now open as pages like Admin and Settings: "‹ Your restaurants" at the top of a restaurant, and on each tool one header ("‹ McDonald's" + the tool) that covers the status bar, with no ✕ at the bottom. "Your restaurants" opens with "‹ Profile". Other panels get a solid strip under the status bar. `theme-color` follows Crumbs' own Light/Dark setting (`components/theme-color.tsx`), light is now the app's off-white `#F3F1EC` (was the old mint).
+- **Names & tags:** the header was see-through at the top, so text showed above it; fixed by the header change.
+- **Live wait:** four boxed buttons became a list to pick from with a tick on what's showing, "Showing until 8:06 PM", and Clear it. Text: "Shows on your page for 2 hours."
+- **Specials & news:** the kinds ran off the side as chips; now a list (Weekly special, Limited time, Closed or holiday hours, News, Event, each with a line saying what it's for), then the form for the one you pick (✕ to cancel), then Posted with "Nothing posted yet." Day buttons wrap.
+- **Admin › Winterlicious and Summerlicious:** labels and fields were scattered; now 1. Dates (Event, Starts and Ends side by side, Save dates) and 2. Tag the restaurants.
+- **Birthday (Settings and the sign-up screen):** the month box was squeezed to nothing while the day box took the row; now month wide, day narrow. Text: "Month and day only. The day before, your groups get a reminder with your favourite places."
+- **Update location when Crumbs opens:** the long iPhone paragraph is gone from Settings (the steps are on Location setup). On: "Search, the map and distances use where you are. Stays on this phone." Off: "Only when you tap Locate me or Nearest."
+- **Print page screenshots:** those were the Round 151 page ("Print or save as PDF"); Round 152 replaced it (fits the phone, Download PDF, Back).
+- What's new: entry for 153.
+**Checks:** unit tests 346 pass; typecheck; eslint 0 errors (54 warnings, none new); smoke test passes; screenshots in dark mode at phone size of Your restaurants, a restaurant, Live wait (picked), Names & tags (scrolled), Specials & news (list and form), and Settings (birthday March 22, location).
+**Not verified:** the status bar colour on his iPhone (iOS picks it from the page; the sandbox can't show it); Admin › Licious (the demo account isn't an admin). **Asked Aidan:** what he meant by circling Menu "5 dishes · 2 categories" on the owner overview.

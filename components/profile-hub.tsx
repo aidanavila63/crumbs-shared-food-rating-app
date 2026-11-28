@@ -435,7 +435,7 @@ export function ProfileHub({
       )}
 
       {pages.at(-1) === 'restaurants' && profile?.restaurant_owner && (
-        <Overlay label="Your restaurants" title="Your restaurants" onClose={closeTop}>
+        <Overlay back="Profile" label="Your restaurants" title="Your restaurants" onClose={closeTop}>
           <OwnerPanel supabase={settings.supabase} demo={settings.demo} />
         </Overlay>
       )}

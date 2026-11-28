@@ -1436,3 +1436,11 @@ html[data-motion='off'] .oy-trend-line { animation: none; stroke-dashoffset: 0; 
 /* Round 152: a Crumbs page opened inside the app (table menu, print) */
 .page-frame { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; background: var(--background); animation: fade-in 0.2s ease backwards; }
 .page-frame-body { flex: 1; width: 100%; border: 0; background: #E9ECEA; }
+/* Round 153: owner tools on a phone are pages like the rest: one header at the top (it covers the
+   status bar, so nothing scrolls visibly behind it) and no ✕ at the bottom. */
+.overlay:has(.os-shell) .page-head { background: color-mix(in srgb, var(--card) 92%, transparent); }
+.overlay-page:not(:has(.os-wide)):has(.os-shell > .os-head, .os-inner .os-head) > .overlay-scroll > .page-head { display: none; }
+.overlay-page .os-shell > .os-head, .overlay-page .os-inner .os-head { margin: 0 -18px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.overlay-page .os-back > span { max-width: 26vw; }
+/* panels without a header: a solid strip under the status bar so lists don't scroll into it */
+.overlay-panel:not(.overlay-page)::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--background); z-index: 6; pointer-events: none; }

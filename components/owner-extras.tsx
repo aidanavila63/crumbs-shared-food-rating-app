@@ -4,7 +4,8 @@
 // Crumbs" poster with a QR code that adds the restaurant to the scanner's group.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Download, Trash2 } from 'lucide-react'
+import { CalendarDays, Download, Hourglass, Megaphone, Mic, Trash2, X as XIcon, Ban } from 'lucide-react'
+import { OsGroup, OsRow } from './owner-ui'
 import { DAY_SHORT, datesText, daysText, type PostKind, type RestaurantPost } from '@/lib/posts'
 import { haptic } from '@/lib/motion'
 import { notifyMates } from '@/lib/push'
@@ -13,13 +14,14 @@ import { specialHoursNote, type Hours } from '@/lib/place-info'
 import { coveredBySpecialHours, holidaysAhead, torontoToday } from '@/lib/holidays'
 import { siteOrigin } from '@/lib/site'
 
-const KINDS: { id: PostKind; label: string; hint: string }[] = [
-  { id: 'special', label: '📅 Weekly special', hint: 'e.g. Half-price wings, Tue & Thu' },
-  { id: 'limited', label: '⏳ Limited time', hint: 'e.g. Pumpkin ramen until Nov 30' },
-  { id: 'closure', label: '🚫 Closed / holiday hours', hint: 'e.g. Closed Dec 24–26' },
-  { id: 'news', label: '📣 News', hint: 'e.g. New patio is open' },
+// Round 153: rows to pick from (they ran off the side as a row of chips)
+const KINDS: { id: PostKind; label: string; hint: string; sub: string; icon: React.ReactNode }[] = [
+  { id: 'special', label: 'Weekly special', sub: 'On the days you pick, every week', hint: 'e.g. Half-price wings, Tue & Thu', icon: <CalendarDays size={19} /> },
+  { id: 'limited', label: 'Limited time', sub: 'A dish or deal between two dates', hint: 'e.g. Pumpkin ramen until Nov 30', icon: <Hourglass size={19} /> },
+  { id: 'closure', label: 'Closed or holiday hours', sub: 'Days you’re closed or open different hours', hint: 'e.g. Closed Dec 24–26', icon: <Ban size={19} /> },
+  { id: 'news', label: 'News', sub: 'Anything else worth knowing', hint: 'e.g. New patio is open', icon: <Megaphone size={19} /> },
   // #383 (Round 146)
-  { id: 'event', label: '🎤 Event', hint: 'e.g. Live jazz, trivia night, a tasting' },
+  { id: 'event', label: 'Event', sub: 'A night people can plan around', hint: 'e.g. Live jazz, trivia night, a tasting', icon: <Mic size={19} /> },
 ]
 
 export function OwnerPosts({
@@ -98,29 +100,31 @@ export function OwnerPosts({
     if (!demo) await supabase.from('restaurant_posts').delete().eq('id', p.id)
   }
 
+  const picked = KINDS.find((k) => k.id === kind)
+  const shown = posts.filter((p) => p.kind !== 'photo_request')
   return (
-    <section className="surface flex flex-col gap-3">
+    <section className="flex flex-col gap-5">
       <h3 className="font-serif text-xl font-bold">Specials & news</h3>
-      <p className="text-xs text-muted-foreground">
-        Shows as “From the restaurant” on your page for everyone who saved it.
-      </p>
-      <div className="chip-row">
-        {KINDS.map((k) => (
-          <button
-            key={k.id}
-            aria-pressed={kind === k.id}
-            className={`chip chip-sm ${kind === k.id ? 'chip-active' : ''}`}
-            onClick={() => setKind(kind === k.id ? null : k.id)}
-          >
-            {k.label}
-          </button>
-        ))}
-      </div>
-      {kind && (
+      {!kind && (
+        <OsGroup label="Post something" note="It shows on your page and table menu, and people who saved you see it.">
+          {KINDS.map((k) => (
+            <OsRow key={k.id} icon={k.icon} title={k.label} sub={k.sub} onClick={() => setKind(k.id)} />
+          ))}
+        </OsGroup>
+      )}
+      {kind && picked && (
         <div className="rise-panel flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="m-0 flex items-center gap-2 text-base font-bold">
+              {picked.icon} {picked.label}
+            </h4>
+            <button type="button" className="icon-btn" aria-label="Cancel" onClick={() => setKind(null)}>
+              <XIcon size={16} />
+            </button>
+          </div>
           <input
             className="field"
-            placeholder={KINDS.find((k) => k.id === kind)!.hint}
+            placeholder={picked.hint}
             maxLength={80}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -137,7 +141,7 @@ export function OwnerPosts({
             onChange={(event) => setBody(event.target.value)}
           />
           {kind === 'special' && (
-            <div className="chip-row" aria-label="Which days">
+            <div className="flex flex-wrap gap-2" aria-label="Which days">
               {DAY_SHORT.map((d, i) => (
                 <button
                   key={d}
@@ -185,7 +189,9 @@ export function OwnerPosts({
           </button>
         </div>
       )}
-      {posts.filter((p) => p.kind !== 'photo_request').map((p) => (
+      <h4 className="os-label m-0">Posted</h4>
+      {shown.length === 0 && <p className="os-note !mt-0">Nothing posted yet.</p>}
+      {shown.map((p) => (
         <div key={p.id} className="surface-soft flex items-start justify-between gap-2 text-sm">
           <span className="min-w-0">
             <strong>{p.title}</strong>

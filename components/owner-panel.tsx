@@ -242,6 +242,8 @@ export function OwnerPanel({ supabase, demo }: { supabase: any; demo: boolean })
       {open && (
         <Overlay
           label={`Manage ${open.name}`}
+          // Round 153: a page with "‹ Your restaurants" at the top, like every other page, not a ✕
+          back="Your restaurants"
           onClose={() => {
             setOpen(null)
             setRound((n) => n + 1)

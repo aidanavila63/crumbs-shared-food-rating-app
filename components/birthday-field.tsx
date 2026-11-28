@@ -35,8 +35,8 @@ export function BirthdayField({
   return (
     <div className="flex flex-col gap-1">
       <span className="text-sm font-semibold">Birthday</span>
-      <div className="flex gap-2">
-        <select className="field flex-1" aria-label="Birthday month" value={month} onChange={(e) => save(Number(e.target.value), day)}>
+      <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
+        <select className="field min-w-0" aria-label="Birthday month" value={month} onChange={(e) => save(Number(e.target.value), day)}>
           <option value={0}>Month</option>
           {MONTHS.map((m, i) => (
             <option key={m} value={i + 1}>
@@ -44,7 +44,7 @@ export function BirthdayField({
             </option>
           ))}
         </select>
-        <select className="field w-24" aria-label="Birthday day" value={day} onChange={(e) => save(month, Number(e.target.value))}>
+        <select className="field min-w-0" aria-label="Birthday day" value={day} onChange={(e) => save(month, Number(e.target.value))}>
           <option value={0}>Day</option>
           {Array.from({ length: 31 }, (_, i) => (
             <option key={i} value={i + 1}>
@@ -53,7 +53,7 @@ export function BirthdayField({
           ))}
         </select>
       </div>
-      <span className="text-xs text-muted-foreground">No year. Your groups see it and get your favourites the day before.</span>
+      <span className="text-xs text-muted-foreground">Month and day only. The day before, your groups get a reminder with your favourite places.</span>
     </div>
   )
 }

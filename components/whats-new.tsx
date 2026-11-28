@@ -7,8 +7,18 @@ export type WhatsNewEntry = { id: string; date: string; lines: string[] }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: '2026-11-r152',
+    id: '2026-11-r153',
     date: 'November 28, 2026',
+    lines: [
+      'Owner tools open as pages with Back at the top',
+      'Live wait and Specials & news are simple lists to pick from',
+      'The status bar matches the app in dark mode',
+      'Birthday and location settings are easier to read',
+    ],
+  },
+  {
+    id: '2026-11-r152',
+    date: 'November 28, 2026 (earlier)',
     lines: [
       'Back buttons take you to the screen you came from',
       'Owners: the printable menu and table tents download as PDFs',

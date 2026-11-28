@@ -10,28 +10,20 @@ import {
 } from '@/lib/location'
 import { Switch } from './switch'
 
-const IPHONE_TIP =
-  'On iPhone, Crumbs updates quietly only when Safari’s website Location is set to Allow: iPhone Settings → Apps → Safari → Settings for Websites → Location → Allow. (Not the Privacy → Location Services screen, where While Using the App is right.) Otherwise it uses your last spot until you tap Locate me or Nearest, and it won’t pop up when you open it.'
-
-function isIphone() {
-  return typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent)
-}
-
 /** The switch in Settings → Look & feel. */
 export function LocationSwitchRow() {
   const [on, setOn] = useState(() => autoLocation() === 'on')
   const [busy, setBusy] = useState(false)
-  const [iphone] = useState(isIphone)
   useEffect(() => onAutoLocation(() => setOn(autoLocation() === 'on')), [])
   return (
     <div className="settings-row">
       <span>
         <span className="font-semibold">Update location when Crumbs opens</span>
         <span className="block text-sm text-muted-foreground">
+          {/* Round 153: short; the iPhone steps are on Location setup */}
           {on
-            ? 'Search, the map, Nearest and distances use where you are now. Kept on this phone, never shown to your group.'
-            : 'Off: Crumbs only uses your location when you tap something like Locate me or Nearest.'}
-          {on && iphone && <span className="mt-1 block">{IPHONE_TIP}</span>}
+            ? 'Search, the map and distances use where you are. Stays on this phone.'
+            : 'Only when you tap Locate me or Nearest.'}
           <button
             type="button"
             className="mt-1 block font-semibold text-primary"

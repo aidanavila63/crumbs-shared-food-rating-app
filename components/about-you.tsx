@@ -89,8 +89,8 @@ export function AboutYouScreen({
         />
       </OnGroup>
       <OnGroup label="Your birthday (optional)">
-        <div className="flex gap-2">
-          <select className="field flex-1" aria-label="Birthday month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+        <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
+          <select className="field min-w-0" aria-label="Birthday month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
             <option value={0}>Month</option>
             {MONTHS.map((m, i) => (
               <option key={m} value={i + 1}>
@@ -98,7 +98,7 @@ export function AboutYouScreen({
               </option>
             ))}
           </select>
-          <select className="field w-24" aria-label="Birthday day" value={day} onChange={(e) => setDay(Number(e.target.value))}>
+          <select className="field min-w-0" aria-label="Birthday day" value={day} onChange={(e) => setDay(Number(e.target.value))}>
             <option value={0}>Day</option>
             {Array.from({ length: 31 }, (_, i) => (
               <option key={i} value={i + 1}>
@@ -108,7 +108,7 @@ export function AboutYouScreen({
           </select>
         </div>
         <p className="m-0 text-sm text-muted-foreground">
-          {halfDone ? 'Pick both the month and a day that month has.' : 'No year. Your groups get your favourite places the day before.'}
+          {halfDone ? 'Pick both the month and a day that month has.' : 'Month and day only. The day before, your groups get a reminder with your favourite places.'}
         </p>
       </OnGroup>
       <button className="primary w-full" disabled={busy || !!halfDone} onClick={() => save(false)}>
