@@ -70,6 +70,7 @@ import { useFlags } from '@/hooks/use-flags'
 import { useDecide } from '@/hooks/use-decide'
 import { installErrorReporter } from '@/lib/report-errors'
 import { flushQueue } from '@/lib/offline-queue'
+import { flushPhotos } from '@/lib/photo-queue'
 import { addFoundPlace } from '@/lib/add-found'
 import { fromShare } from '@/lib/maps-link'
 import { inArea } from '@/lib/decide-more'
@@ -114,6 +115,9 @@ const MapTab = dynamic(() => import('./map-tab').then((m) => m.MapTab), { ssr: f
 const ListsTab = dynamic(() => import('./lists-tab').then((m) => m.ListsTab), { ssr: false, loading: () => <PaneSkeleton /> })
 const DecideTab = dynamic(() => import('./decide-tab').then((m) => m.DecideTab), { ssr: false, loading: () => <PaneSkeleton /> })
 const GroupTab = dynamic(() => import('./group-tab').then((m) => m.GroupTab), { ssr: false, loading: () => <PaneSkeleton /> })
+// #369 (Round 142): Import from Getting started
+const ImportPlaces = dynamic(() => import('./import-places').then((m) => m.ImportPlaces), { ssr: false })
+const ImportOverlay = dynamic(() => import('./overlay').then((m) => m.Overlay), { ssr: false })
 const HomeTab = dynamic(() => import('./home-tab').then((m) => m.HomeTab), { ssr: false, loading: () => <PaneSkeleton /> })
 // Round 121: the first-run pictures load only on that screen
 const CriticArt = dynamic(() => import('./first-run-art').then((m) => m.CriticArt), {
@@ -214,8 +218,14 @@ function CrumbsShell() {
     if (data.demo || !uid) return
     const sync = async () => {
       const sent = await flushQueue(data.supabase, uid)
-      if (!sent) return
-      toast.success(`Synced ${sent} saved log${sent === 1 ? '' : 's'}`)
+      // #370 (Round 142): then the photos that waited (after the visits they belong to)
+      const photos = await flushPhotos(data.supabase, uid)
+      if (!sent && !photos) return
+      const parts = [
+        sent ? `${sent} saved log${sent === 1 ? '' : 's'}` : null,
+        photos ? `${photos} photo${photos === 1 ? '' : 's'}` : null,
+      ].filter(Boolean)
+      toast.success(`Synced ${parts.join(' and ')}`)
       data.load().catch(() => {})
     }
     sync()
@@ -530,6 +540,7 @@ function CrumbsShell() {
   const here = useUserLocation(sort === 'Nearest' || sort === 'Open now, closest', { ask: true })
   const origin = here ?? home
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
   // Round 105: the + asks what you're adding
   const [choosing, setChoosing] = useState(false)
   // #163/#164 Home-screen shortcuts (?do=log, ?do=add) and things shared to Crumbs (?title=&text=&url=).
@@ -1399,6 +1410,7 @@ function CrumbsShell() {
                       members={data.members.length}
                       onAdd={() => setAdding(true)}
                       onLog={() => openLog()}
+                      onImport={inTry() ? undefined : () => setImporting(true)}
                     />
                   )}
                   {!data.loading && data.places.length > 0 && !inTry() && <WhatsNew />}
@@ -1901,6 +1913,25 @@ function CrumbsShell() {
             },
           }}
         />
+      )}
+      {importing && (
+        <ImportOverlay label="Import places" title="Import places" onClose={() => setImporting(false)}>
+          <ImportPlaces
+            supabase={data.supabase}
+            demo={data.demo}
+            groupId={data.group.id}
+            userId={data.user.id}
+            places={data.places}
+            lists={plainLists}
+            near={home}
+            onImported={(added, newLists) => {
+              if (data.demo) {
+                data.setPlaces((current) => [...added, ...current])
+                if (newLists.length) setPlainLists([...plainLists, ...newLists])
+              } else data.load().catch(() => {})
+            }}
+          />
+        </ImportOverlay>
       )}
       {surprising && (
         <SurpriseSheet

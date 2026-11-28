@@ -1489,3 +1489,11 @@ No SQL.
 - `featuredChallenge`, `challengesWon` in `lib/goals.ts` (+ test).
 **Checks:** unit tests; typecheck; eslint 0 errors.
 **Not verified:** New near you against the live City data (the sandbox can't reach it; the column names are matched loosely, and the ID filter is assumed to accept a list as CKAN documents). If it shows nothing in Toronto, check `/api/new-nearby` in the browser's network tab.
+
+## Round 142 - Google Maps import steps (#369), photos without signal (#370) (Nov 28, Claude)
+No SQL.
+- **#369 Import from Google Maps:** importing a Takeout .zip already worked (#87, Settings › Bring your places). New: a numbered **From Google Maps** guide at the top of Import (takeout.google.com → Deselect all → tick Saved and Maps (your places) → Create export → Download from Google's email → choose the .zip; where it lands on an iPhone; lists shared with you aren't in the export, paste those instead). **Getting started** now has an Import button next to Add, opening the same import.
+- **#370 Offline:** logging visits without signal already worked (#75 Quick log queue, drafts for ratings and notes). New: **visit photos** taken without signal wait on the phone (IndexedDB) with a ⏳ on the thumbnail and upload when the signal is back, after the visit itself; the banner counts them and the "Synced" message includes them. A photo whose visit never arrives is dropped after a week.
+- `components/maps-import-guide.tsx`, `lib/photo-queue.ts` (+ test).
+**Checks:** unit tests; typecheck; eslint 0 errors.
+**Not verified:** a real Takeout file from his account; airplane-mode photo test on his iPhone.

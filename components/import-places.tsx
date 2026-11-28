@@ -19,6 +19,7 @@ import { matchAll, saveImports, type ImportOptions, type Match } from '@/lib/imp
 import { haptic } from '@/lib/motion'
 import { track } from '@/lib/analytics'
 import { Switch } from './switch'
+import { MapsImportGuide } from './maps-import-guide'
 
 type Stage = 'choose' | 'matching' | 'review' | 'saving' | 'done'
 const MAX_ITEMS = 500
@@ -192,6 +193,8 @@ export function ImportPlaces({
             Bring in places you’ve saved or rated somewhere else. Your file is read on this phone;
             each place is matched to the real restaurant and you choose what to add.
           </p>
+          {/* #369 (Round 142) */}
+          <MapsImportGuide />
           <input
             ref={input}
             type="file"
@@ -205,14 +208,9 @@ export function ImportPlaces({
           </button>
           <details className="tier-ladder">
             <summary className="cursor-pointer text-sm font-semibold text-primary">
-              Where do I get my file?
+              From a spreadsheet or another app
             </summary>
             <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 text-sm text-muted-foreground">
-              <li>
-                <strong>Google Maps:</strong> go to takeout.google.com, press “Deselect all”, tick{' '}
-                <em>Saved</em> (your lists) and <em>Maps (your places)</em> (starred places and your
-                reviews), then export. Choose the .zip it emails you here.
-              </li>
               <li>
                 <strong>A spreadsheet:</strong> save it as CSV with a <em>Name</em> column. Address,
                 City, Rating, Notes and Date columns come along if you have them.

@@ -1371,3 +1371,11 @@ html[data-motion='off'] .board-card, html[data-motion='off'] .board-card * { ani
 .challenge-done .challenge-ring > span { animation: wx-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
 .challenge-kicker { display: block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
 .challenge-helper { padding: 2px 8px; border-radius: 999px; background: var(--muted); font-size: 0.72rem; font-weight: 700; }
+
+/* #369 (Round 142): Google Maps import steps */
+.maps-guide { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
+.maps-guide-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.maps-guide-steps li { display: flex; gap: 10px; align-items: flex-start; }
+.maps-guide-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 0.8rem; font-weight: 800; }
+.visit-photo-waiting { position: relative; display: inline-flex; opacity: 0.6; }
+.visit-photo-waiting::after { content: '⏳'; position: absolute; right: 2px; bottom: 2px; font-size: 0.75rem; }

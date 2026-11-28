@@ -40,12 +40,15 @@ export function GettingStarted({
   members,
   onAdd,
   onLog,
+  onImport,
 }: {
   group: Group
   places: Place[]
   members: number
   onAdd: () => void
   onLog: () => void
+  /** #369 (Round 142): bring in saved places from Google Maps */
+  onImport?: () => void
 }) {
   const [hidden, setHidden] = useState(() => typeof window !== 'undefined' && read(hideKey(group.id)) === '1')
   const [homeScreen] = useState(homeScreenNow)
@@ -80,8 +83,15 @@ export function GettingStarted({
   const rows = {
     place: {
       title: 'Add your first place',
-      sub: 'Search, tap the map, or bring in a saved list from your maps app.',
-      action: button('Add', onAdd, true),
+      sub: onImport ? 'Search, tap the map, or bring in your saved places from Google Maps.' : 'Search, tap the map, or bring in a saved list from your maps app.',
+      action: onImport ? (
+        <span className="flex flex-col gap-1.5">
+          {button('Add', onAdd, true)}
+          {button('Import', onImport)}
+        </span>
+      ) : (
+        button('Add', onAdd, true)
+      ),
     },
     invite: {
       title: 'Invite your people',
