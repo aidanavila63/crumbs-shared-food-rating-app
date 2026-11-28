@@ -308,3 +308,8 @@ select 1 / (case when public.record_group_referral('99999999-0000-0000-0000-0000
 select 1 / (case when (public.group_connections('99999999-0000-0000-0000-0000000001f2') ->> 'from') = 'r147 from' then 1 else 0 end);
 select 1 / (case when not public.record_group_referral('99999999-0000-0000-0000-0000000001f2', '99999999-0000-0000-0000-0000000001f2') then 1 else 0 end);
 rollback;
+-- #374 (Round 150): you can mark your own "about you" screen as shown
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+update profiles set about_asked_at = now(), birthday = '03-14' where id = :'wb';
+select 1 / (case when (select about_asked_at is not null from profiles where id = :'wb') then 1 else 0 end);
+rollback;

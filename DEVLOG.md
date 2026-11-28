@@ -1554,3 +1554,9 @@ No SQL.
 
 ## Round 149 - Neighbourhood passport taken out (Nov 28, Claude)
 Aidan: pass on #381. Removed `/api/neighbourhoods`, `lib/neighbourhoods.ts`, the passport map and its test; Profile › Passport is the Cuisine passport again. No SQL.
+
+## Round 150 - Birthday at sign-up (#374) (Nov 28, Claude)
+**SQL: added to `20261206_round124`** (`profiles.about_asked_at`).
+- Aidan: pull the birthday from the account or ask on a sign-up screen. Google only shares a birthday with an extra permission that Google has to review for the app, so Crumbs asks instead: right after a **new** account is made (from Nov 28 on), one **A bit about you** screen asks for your name (filled in from Google when there is one; email sign-ups had no way to set it before) and your birthday (month and day, optional), with Skip for now. Asked once; Settings still has both. Older accounts don't see it.
+- `components/about-you.tsx`.
+**Checks:** typecheck; eslint 0 errors; database tests (own row can be marked).

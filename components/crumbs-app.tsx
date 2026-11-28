@@ -72,6 +72,7 @@ import { installErrorReporter } from '@/lib/report-errors'
 import { flushQueue } from '@/lib/offline-queue'
 import { flushPhotos } from '@/lib/photo-queue'
 import { forgetGroupFrom, groupFrom } from '@/lib/group-from'
+import { AboutYouScreen, useAboutYou } from './about-you'
 import { addFoundPlace } from '@/lib/add-found'
 import { fromShare } from '@/lib/maps-link'
 import { inArea } from '@/lib/decide-more'
@@ -352,6 +353,7 @@ function CrumbsShell() {
   const userId = data.user?.id
   // Round 78: agree to the Terms and Privacy Policy once (and again when they change).
   const consent = useConsentNeeded(data.supabase, userId, data.demo)
+  const about = useAboutYou(data.supabase, userId, data.demo)
   // Round 78 (hibernation): the account counts as active; at most once a day.
   useEffect(() => {
     if (!userId || data.demo) return
@@ -1029,7 +1031,21 @@ function CrumbsShell() {
         onSignOut={() => data.supabase.auth.signOut()}
       />
     )
-  if (!data.groupsLoaded)
+  // #374 (Round 150): new accounts: name and birthday, once
+  if (about.needed && data.user)
+    return (
+      <AboutYouScreen
+        supabase={data.supabase}
+        userId={data.user.id}
+        me={about.me}
+        onDone={() => {
+          about.done()
+          data.load().catch(() => {})
+        }}
+        onSignOut={() => data.supabase.auth.signOut()}
+      />
+    )
+  if (!data.groupsLoaded || (about.needed === null && data.user))
     return (
       <main className="grid min-h-screen place-items-center bg-background">
         <p className="text-muted-foreground">Loading Crumbs…</p>

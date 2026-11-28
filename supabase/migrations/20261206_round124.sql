@@ -989,5 +989,9 @@ $$;
 revoke execute on function public.restaurant_extras(uuid) from public;
 grant execute on function public.restaurant_extras(uuid) to anon, authenticated;
 
+-- #374 (Round 150): new accounts get one "A bit about you" screen (name and birthday) right after
+-- signing up; this records that it was shown, so it's asked once.
+alter table public.profiles add column if not exists about_asked_at timestamptz;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;
