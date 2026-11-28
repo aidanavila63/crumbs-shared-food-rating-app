@@ -1,4 +1,5 @@
 'use client'
+import { MenuWishes, PlaceQuestions } from './place-asks'
 import { StandingChips } from './standing'
 import { TellOwner } from './tell-owner'
 import { WaitLine } from './wait-line'
@@ -1752,6 +1753,8 @@ export function PlaceSheet({
         </div>
         {/* #236–#238 (Round 134): an unclaimed place you've been to */}
         {shared && <TellOwner restaurant={shared} supabase={supabase} demo={demo} />}
+        {shared && <PlaceQuestions restaurantId={shared.id} userId={userId ?? null} supabase={supabase} demo={demo} />}
+        {shared && <MenuWishes restaurantId={shared.id} supabase={supabase} demo={demo} />}
         <PlaceHistory placeId={place.id} supabase={supabase} demo={demo} names={names} userId={userId} />
         {onMerged && (
           <MergePlaces

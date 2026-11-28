@@ -1432,3 +1432,14 @@ No SQL.
 - **#242 Fill in from your website** on the setup card (when the page has a website): reads hours, phone and the rest from the restaurant's own site, as the place page already could (same monthly limit and budget).
 - `lib/standing.ts` (+ test).
 **Checks:** unit tests; typecheck; eslint 0 errors; `restaurant_standing` tried on the test database.
+
+## Round 136 - Questions, photo requests, menu wishes, special alerts (Nov 27, Claude)
+#280, #282, #284, #354. **SQL: added to `20261206_round124`** (`restaurant_questions`, `restaurant_answers`, `restaurant_wishes`, `restaurant_wish_totals`, `recent_visitors`, `restaurant_savers`, `restaurant_posts.notified_at`, the `photo_request` post kind).
+- **#280 Questions** on a place sheet ("Is the patio dog-friendly?"). Any signed-in member can answer; an answer from the restaurant's team is marked "The restaurant" by the database (nobody can set it themselves) and goes on top. You get a notification when your question is answered. Owners get a **Questions** page that lists the unanswered ones first.
+- **#282 Ask for photos** (owner tools, Grow): name a dish; it shows on the page as "📸 We'd love a photo of …" for 30 days, and people who logged a visit in the last 30 days get one notification. One request a week.
+- **#284 Menu wishes** on a place sheet: tap what you'd like added (vegan, kids menu, open later and 7 more). Members see totals from 3; the owner's **Menu wishes** page shows every total as bars. Never who.
+- **#354 Special alerts:** posting a weekly special or a limited-time item sends one notification to everyone whose group saved the place (at most one every 3 days per restaurant). New Settings switch "From places you saved".
+- **Fix:** Round 132's `push_targets` (the block filter) had dropped Round 87's muted groups and quiet hours. Both are back; `round87_test` caught it.
+- `lib/asks.ts` (+ test).
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 17 refusals).
+**Not verified:** the notifications themselves (needs push keys and the server key on Vercel).

@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Download, Trash2 } from 'lucide-react'
 import { DAY_SHORT, datesText, daysText, type PostKind, type RestaurantPost } from '@/lib/posts'
 import { haptic } from '@/lib/motion'
+import { notifyMates } from '@/lib/push'
 import { hoursToText, parseHoursText } from '@/lib/hours-text'
 import { specialHoursNote, type Hours } from '@/lib/place-info'
 import { coveredBySpecialHours, holidaysAhead, torontoToday } from '@/lib/holidays'
@@ -77,6 +78,8 @@ export function OwnerPosts({
     }
     haptic('success')
     toast.success('Posted. Everyone who saves your restaurant sees it')
+    // #354 (Round 136): specials and limited-time items also send one notification to savers
+    if (!demo && (kind === 'special' || kind === 'limited')) notifyMates({ type: 'restaurant_post', post: saved.id })
     setPosts((all) => [saved, ...all])
     setKind(null)
     setTitle('')
@@ -171,7 +174,7 @@ export function OwnerPosts({
           </button>
         </div>
       )}
-      {posts.map((p) => (
+      {posts.filter((p) => p.kind !== 'photo_request').map((p) => (
         <div key={p.id} className="surface-soft flex items-start justify-between gap-2 text-sm">
           <span className="min-w-0">
             <strong>{p.title}</strong>

@@ -199,6 +199,9 @@ language sql stable security definer set search_path = public as $$
     left join public.profiles p on p.id = who.user_id
    where who.user_id is distinct from sender
      and coalesce((p.notify ->> kind)::boolean, true)
+     and not (target_group is not null and kind <> 'join'
+              and coalesce(p.notify -> 'muted', '[]'::jsonb) ? target_group::text)
+     and not public.in_quiet_hours(p.notify -> 'quiet')
      and (sender is null or not exists (
        select 1 from public.blocks b where b.blocker = who.user_id and b.blocked = sender))
 $$;
@@ -362,6 +365,122 @@ begin
 end $$;
 revoke execute on function public.restaurant_standing(uuid) from public;
 grant execute on function public.restaurant_standing(uuid) to anon, authenticated;
+
+-- ============================================================================================
+-- #280 (Round 136): questions on a place ("is the patio dog-friendly?"), answered by members or the
+-- restaurant (marked "The restaurant" when someone on its team answers). Signed-in members read and
+-- ask; you can delete your own.
+-- ============================================================================================
+create table if not exists public.restaurant_questions (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 3 and 200),
+  user_id uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists restaurant_questions_idx on public.restaurant_questions (restaurant_id, created_at desc);
+create table if not exists public.restaurant_answers (
+  id uuid primary key default gen_random_uuid(),
+  question_id uuid not null references public.restaurant_questions(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 300),
+  by_owner boolean not null default false,
+  user_id uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists restaurant_answers_idx on public.restaurant_answers (question_id, created_at);
+alter table public.restaurant_questions enable row level security;
+alter table public.restaurant_answers enable row level security;
+drop policy if exists rq_read on public.restaurant_questions;
+drop policy if exists rq_ask on public.restaurant_questions;
+drop policy if exists rq_delete on public.restaurant_questions;
+create policy rq_read on public.restaurant_questions for select to authenticated using (true);
+create policy rq_ask on public.restaurant_questions for insert to authenticated with check (user_id = (select auth.uid()));
+create policy rq_delete on public.restaurant_questions for delete to authenticated using (user_id = (select auth.uid()));
+drop policy if exists ra_read on public.restaurant_answers;
+drop policy if exists ra_answer on public.restaurant_answers;
+drop policy if exists ra_delete on public.restaurant_answers;
+create policy ra_read on public.restaurant_answers for select to authenticated using (true);
+create policy ra_answer on public.restaurant_answers for insert to authenticated with check (user_id = (select auth.uid()));
+create policy ra_delete on public.restaurant_answers for delete to authenticated using (user_id = (select auth.uid()));
+-- "The restaurant" is set by the database, never by the person answering
+create or replace function public.answer_by_owner()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.by_owner := public.manages_restaurant(
+    (select restaurant_id from public.restaurant_questions where id = new.question_id));
+  return new;
+end $$;
+drop trigger if exists answer_by_owner on public.restaurant_answers;
+create trigger answer_by_owner before insert on public.restaurant_answers
+  for each row execute function public.answer_by_owner();
+
+-- ============================================================================================
+-- #284 (Round 136): menu wishes. Members tap what they'd like a place to add (a fixed list, so
+-- it adds up); everyone sees a wish's total once 3 people want it; never who.
+-- ============================================================================================
+create table if not exists public.restaurant_wishes (
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  wish text not null check (wish in ('vegan', 'vegetarian', 'gluten_free', 'kids', 'smaller', 'spicier',
+    'dessert', 'brunch', 'late', 'takeout')),
+  created_at timestamptz not null default now(),
+  primary key (restaurant_id, user_id, wish)
+);
+alter table public.restaurant_wishes enable row level security;
+drop policy if exists rw_own on public.restaurant_wishes;
+create policy rw_own on public.restaurant_wishes for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create or replace function public.restaurant_wish_totals(target uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(wish, n), '{}'::jsonb)
+  from (select wish, count(*) as n from public.restaurant_wishes where restaurant_id = target
+        group by wish having count(*) >= 3 or public.manages_restaurant(target)) w
+$$;
+revoke execute on function public.restaurant_wish_totals(uuid) from public, anon;
+grant execute on function public.restaurant_wish_totals(uuid) to authenticated;
+
+-- ============================================================================================
+-- #282 (Round 136): photo requests. An owner asks for a photo of a dish (a post of kind
+-- photo_request); people who logged a visit there in the last 30 days get one notification
+-- (sent by /api/notify, at most one request per restaurant a week).
+-- ============================================================================================
+alter table public.restaurant_posts drop constraint if exists restaurant_posts_kind_check;
+alter table public.restaurant_posts add constraint restaurant_posts_kind_check
+  check (kind in ('news', 'special', 'limited', 'closure', 'photo_request'));
+create or replace function public.recent_visitors(target uuid)
+returns uuid[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct v.created_by), '{}')
+    from public.place_visits v join public.places p on p.id = v.place_id
+   where p.restaurant_id = target and v.created_by is not null
+     and v.visited_on > current_date - 30
+$$;
+revoke execute on function public.recent_visitors(uuid) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.recent_visitors(uuid) to service_role;
+  end if;
+end $$;
+
+-- ============================================================================================
+-- #354 (Round 136): special alerts. When a restaurant posts a weekly special or a limited-time
+-- item, everyone whose group saved it gets one notification (at most one every 3 days per
+-- restaurant; photo requests at most one a week). notified_at records the send.
+-- ============================================================================================
+alter table public.restaurant_posts add column if not exists notified_at timestamptz;
+create or replace function public.restaurant_savers(target uuid)
+returns uuid[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(u), '{}') from (
+    select distinct m.user_id as u
+      from public.places p join public.group_members m on m.group_id = p.group_id
+     where p.restaurant_id = target
+     limit 500) s
+$$;
+revoke execute on function public.restaurant_savers(uuid) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.restaurant_savers(uuid) to service_role;
+  end if;
+end $$;
 
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

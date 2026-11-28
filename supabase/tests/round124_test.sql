@@ -126,3 +126,29 @@ begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select 1 / (case when public.tell_owner_check((select id from restaurants r where not exists (select 1 from restaurant_managers m where m.restaurant_id = r.id) limit 1)) = 'no_visit' then 1 else 0 end);
 select public.record_owner_nudge((select id from restaurants r where not exists (select 1 from restaurant_managers m where m.restaurant_id = r.id) limit 1));  -- [refusal 13]
 rollback;
+
+-- #286 (Round 135): anyone can read a restaurant's standing
+begin; set local role anon;
+select 1 / (case when coalesce((public.restaurant_standing(gen_random_uuid()) ->> 'claimed')::boolean, false) = false then 1 else 0 end);
+rollback;
+
+-- #280 (Round 136): questions; "The restaurant" can't be claimed by a member
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into restaurant_questions (restaurant_id, body) values ((select id from restaurants limit 1), 'Dog-friendly patio?');
+insert into restaurant_answers (question_id, body, by_owner) values ((select id from restaurant_questions limit 1), 'Yes', true);
+select 1 / (case when (select bool_or(by_owner) from restaurant_answers) = false then 1 else 0 end);
+insert into restaurant_questions (restaurant_id, body, user_id) values ((select id from restaurants limit 1), 'Someone else asking?', :'wa');  -- [refusal 14]
+rollback;
+-- #284: wishes are your own; totals hide under 3
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into restaurant_wishes (restaurant_id, wish) values ((select id from restaurants limit 1), 'vegan');
+select 1 / (case when public.restaurant_wish_totals((select id from restaurants limit 1)) = '{}'::jsonb then 1 else 0 end);
+insert into restaurant_wishes (restaurant_id, wish, user_id) values ((select id from restaurants limit 1), 'kids', :'wa');  -- [refusal 15]
+rollback;
+-- #282 / #354: who gets a photo request or a special is the server's to look up
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.recent_visitors((select id from restaurants limit 1));  -- [refusal 16]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.restaurant_savers((select id from restaurants limit 1));  -- [refusal 17]
+rollback;

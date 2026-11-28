@@ -29,6 +29,7 @@ const NOTIFY_TYPES = [
   ['craving', 'Cravings', 'Maya is craving ramen'],
   ['mention', 'Mentions', 'Maya mentioned you in a comment'],
   ['reaction', 'Reactions', 'Maya reacted ❤️ to your rating of Hana Ramen'],
+  ['restaurant', 'From places you saved', 'Hana Ramen: Half-price gyoza on Tuesdays'],
   ['plan', 'Plan reminders', 'Coming up: Friday dinner at Hana Ramen'],
   ['rate', 'Rate yesterday’s visit', 'How was Hana Ramen?'],
   ['join', 'Joining', 'Sam asked to join · Maya let you in'],

@@ -10,6 +10,8 @@ export type NotifyPayload =
   | { type: 'craving'; groupId: string; text: string }
   | { type: 'mention'; groupId: string; userIds: string[]; text: string }
   | { type: 'reaction'; groupId: string; target: string; emoji: string }
+  | { type: 'restaurant_post'; post: string }
+  | { type: 'question_answered'; answer: string }
 
 export function notifyMates(payload: NotifyPayload) {
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || isDemo()) return
@@ -19,6 +21,8 @@ export function notifyMates(payload: NotifyPayload) {
     (payload as any).dishName,
     (payload as any).text,
     (payload as any).target,
+    (payload as any).post,
+    (payload as any).answer,
   ])
   if (Date.now() - (recent.get(key) ?? 0) < 60_000) return
   recent.set(key, Date.now())

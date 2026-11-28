@@ -157,6 +157,57 @@ async function handlePOST(request: Request) {
     fixed = [tip.user_id]
     text = `${(tip as any).restaurants?.name ?? 'A restaurant'} liked your tip ❤️`
     tag = `crumbs-owner-heart-${String(body.tip).slice(0, 40)}`
+  } else if (body.type === 'restaurant_post') {
+    // #354 / #282 (Round 136): a restaurant posted a special or asked for a photo. Only its team can
+    // send this, only once per post, and not more than once every 3 days (a week for photo
+    // requests). Specials go to everyone whose group saved the place; photo requests to people who
+    // logged a visit there in the last 30 days. Needs the server key.
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    if (!serviceKey || !projectUrl) return Response.json({ sent: 0, reason: 'not-configured' })
+    const svc = createServiceClient(projectUrl, serviceKey, { auth: { persistSession: false } })
+    const { data: post } = await svc
+      .from('restaurant_posts')
+      .select('id,kind,title,restaurant_id,notified_at,restaurants(name)')
+      .eq('id', String(body.post ?? ''))
+      .maybeSingle()
+    if (!post || post.notified_at || !['special', 'limited', 'photo_request'].includes(post.kind))
+      return Response.json({ sent: 0 })
+    const { data: manages } = await supabase.rpc('manages_restaurant', { target: post.restaurant_id })
+    if (!manages) return Response.json({ sent: 0 })
+    const photo = post.kind === 'photo_request'
+    const since = new Date(Date.now() - (photo ? 7 : 3) * 86_400_000).toISOString()
+    let recent = svc
+      .from('restaurant_posts')
+      .select('id', { count: 'exact', head: true })
+      .eq('restaurant_id', post.restaurant_id)
+      .gte('notified_at', since)
+    recent = photo ? recent.eq('kind', 'photo_request') : recent.in('kind', ['special', 'limited'])
+    const { count } = await recent
+    if (count) return Response.json({ sent: 0, reason: 'too-soon' })
+    await svc.from('restaurant_posts').update({ notified_at: new Date().toISOString() }).eq('id', post.id)
+    const { data: people } = await svc.rpc(photo ? 'recent_visitors' : 'restaurant_savers', {
+      target: post.restaurant_id,
+    })
+    fixed = (people ?? []) as string[]
+    const name = (post as any).restaurants?.name ?? 'A restaurant'
+    text = photo
+      ? `${name} would love a photo of ${post.title}. Add one next time you're there 📸`
+      : `${name}: ${post.title}`
+    tag = `crumbs-post-${post.id}`
+  } else if (body.type === 'question_answered') {
+    // #280 (Round 136): someone answered your question about a place
+    const { data: answer } = await supabase
+      .from('restaurant_answers')
+      .select('user_id,by_owner,restaurant_questions(user_id,restaurants(name))')
+      .eq('id', String(body.answer ?? ''))
+      .maybeSingle()
+    const question = (answer as any)?.restaurant_questions
+    if (!answer || answer.user_id !== me.id || !question?.user_id) return Response.json({ sent: 0 })
+    fixed = [question.user_id]
+    const place = question.restaurants?.name ?? 'a place'
+    text = answer.by_owner ? `${place} answered your question` : `${who} answered your question about ${place}`
+    tag = `crumbs-answer-${String(body.answer).slice(0, 40)}`
   } else if (body.type === 'mention') {
     const said = String(body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
     const { data: member } = await supabase
@@ -263,6 +314,10 @@ async function handlePOST(request: Request) {
             ? 'mention'
             : body.type === 'reaction' || body.type === 'owner_heart'
               ? 'reaction'
+            : body.type === 'restaurant_post'
+              ? 'restaurant'
+            : body.type === 'question_answered'
+              ? 'mention'
             : body.type === 'join_request' || body.type === 'join_accepted'
               ? 'join'
               : 'craving'

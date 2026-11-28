@@ -1,4 +1,5 @@
 'use client'
+import { OwnerPhotoAsk, OwnerQuestions, OwnerWishes } from './owner-asks'
 import { OwnerSetup } from './standing'
 import { OwnerInstagram, OwnerSticker } from './owner-kit'
 import { OwnerWait } from './wait-line'
@@ -15,6 +16,7 @@ import {
   Camera,
   MessageSquare,
   MessageSquarePlus,
+  MessageCircleQuestion,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -473,6 +475,13 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
       body: () => <OwnerWait restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'tips', group: 'Your page', title: 'Tips from members', icon: <MessageSquare size={19} />, sub: 'Reply or like',
       body: () => <OwnerTips restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    // #280 / #282 / #284 (Round 136)
+    { id: 'questions', group: 'Your page', title: 'Questions', icon: <MessageCircleQuestion size={19} />, sub: 'Answer as the restaurant',
+      body: () => <OwnerQuestions restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    { id: 'photos', group: 'Grow', title: 'Ask for photos', icon: <Camera size={19} />, sub: 'Of a dish you want shown',
+      body: () => <OwnerPhotoAsk restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    { id: 'wishes', group: 'Grow', title: 'Menu wishes', icon: <Sparkles size={19} />, sub: 'What members want you to add',
+      body: () => <OwnerWishes restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'booking', group: 'Your page', title: 'Book a table', icon: <CalendarCheck size={19} />, sub: 'Let groups ask for a table',
       body: () => <OwnerBooking restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'change', group: 'Your page', title: 'Moving or closing', icon: <Signpost size={19} />, sub: 'A new address, name or closing',

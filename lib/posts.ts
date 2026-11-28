@@ -1,6 +1,6 @@
 // #153 #154 #155 What a restaurant's owner posts: news, weekly specials, limited-time items and
 // holiday closures / hours. Worked out for "today" on the phone.
-export type PostKind = 'news' | 'special' | 'limited' | 'closure'
+export type PostKind = 'news' | 'special' | 'limited' | 'closure' | 'photo_request'
 export type RestaurantPost = {
   id: string
   restaurant_id: string
@@ -42,6 +42,8 @@ export function currentPosts(posts: RestaurantPost[], now = new Date()) {
     news: posts.filter(
       (p) => p.kind === 'news' && (p.ends_on ? p.ends_on >= today : p.created_at >= monthAgo),
     ),
+    // #282 (Round 136): "we'd love a photo of …", for 30 days
+    photos: posts.filter((p) => p.kind === 'photo_request' && p.created_at >= monthAgo),
   }
 }
 

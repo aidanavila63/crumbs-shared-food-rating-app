@@ -77,7 +77,7 @@ export function RestaurantPosts({
   }, [demo, restaurantId, supabase, verified])
   const c = currentPosts(posts)
   const any =
-    c.today.length + c.weekly.length + c.limited.length + c.closures.length + c.news.length
+    c.today.length + c.weekly.length + c.limited.length + c.closures.length + c.news.length + c.photos.length
   if (!any) return null
   return (
     <div className="surface-soft from-owner flex flex-col gap-2">
@@ -118,6 +118,11 @@ export function RestaurantPosts({
         <p key={p.id} className="text-sm">
           📣 <strong>{p.title}</strong>
           {p.body ? `: ${p.body}` : ''}
+        </p>
+      ))}
+      {c.photos.map((p) => (
+        <p key={p.id} className="text-sm">
+          📸 We&apos;d love a photo of <strong>{p.title}</strong>. Add one when you rate it.
         </p>
       ))}
     </div>
