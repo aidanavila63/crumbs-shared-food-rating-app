@@ -13,6 +13,7 @@ import { JoinRequestsCard } from './join-requests'
 import { AccessRequestsCard } from './access-requests'
 import { RecentlyDeleted } from './group-ownership'
 import { UnderlineTabs } from './underline-tabs'
+import { GroupBoards } from './group-boards'
 
 function Stat({ value, label }: { value: number; label: string }) {
   const shown = useCountUp(value)
@@ -60,7 +61,7 @@ export function GroupTab({
   const myRole = userId === group.created_by ? 'owner' : members.find((m) => m.id === userId)?.role
   const canManage = myRole === 'owner' || myRole === 'admin'
   const [openMember, setOpenMember] = useState<string | null>(null)
-  const [section, setSection] = useState<'activity' | 'members' | 'memories'>('activity')
+  const [section, setSection] = useState<'activity' | 'rankings' | 'members' | 'memories'>('activity')
   const cover = photoUrl(group.cover_path)
   return (
     <section className="stagger flex flex-col gap-4">
@@ -87,6 +88,8 @@ export function GroupTab({
         onChange={setSection}
         tabs={[
           { id: 'activity', label: 'Activity' },
+          // #364 (Round 139)
+          { id: 'rankings', label: 'Rankings' },
           { id: 'members', label: 'Members', count: group.is_personal ? undefined : members.length },
           { id: 'memories', label: 'Memories' },
         ]}
@@ -111,6 +114,11 @@ export function GroupTab({
               onRestored={onReload}
             />
           )}
+        </div>
+      )}
+      {section === 'rankings' && (
+        <div key="rankings" className="rise-panel flex flex-col gap-4">
+          <GroupBoards groupId={group.id} places={view ?? places} scale={settingsOf(group).scale} onSelect={onSelect} />
         </div>
       )}
       {section === 'members' && (

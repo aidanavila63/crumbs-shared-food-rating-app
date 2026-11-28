@@ -1464,3 +1464,9 @@ Aidan: most loved categories and foods in Wrapped "with their pedestal", and mor
 - `lib/wrapped.ts`: `topCuisines`, `topFoods`, `topPlaces`, `crew`, `foodPersona` (+ test).
 **Checks:** unit tests; typecheck; eslint 0 errors; every slide screenshotted in the demo (390 px).
 **Not verified:** with a real year of data on his phone (Wrapped opens Dec 1; admins can open it now).
+
+## Round 139 - Group rankings boards (#364) (Nov 28, Claude)
+No SQL.
+- **Group › Rankings** (new tab between Activity and Members): switch Foods / Cuisines, then a chip for every board (Ramen, Burgers, Pizza…; Thai, Japanese…) with at least 2 rated entries. Each board: the top 3 on a podium (photos, a crown on the winner, the blocks rise 3rd → 1st), places 4–10 with bars that grow to their score, and **arrows for what moved since you last looked** (▲2, ▼1, New), remembered on the phone per group. Tap any entry to open the place. Scores follow the group's scale.
+- `lib/boards.ts` (`groupBoards`, `rankMoves`) + test; `components/group-boards.tsx`.
+**Checks:** unit tests; typecheck; eslint 0 errors.
