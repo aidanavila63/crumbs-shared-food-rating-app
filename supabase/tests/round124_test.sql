@@ -313,3 +313,32 @@ begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 update profiles set about_asked_at = now(), birthday = '03-14' where id = :'wb';
 select 1 / (case when (select about_asked_at is not null from profiles where id = :'wb') then 1 else 0 end);
 rollback;
+
+-- #378 (Round 151): trending counts saves, or visits the group rates 4+; 2 per area at most
+do $$
+declare
+  u uuid := '99999999-0000-0000-0000-000000000124';
+  r uuid; g uuid; p uuid; got jsonb; names text[];
+begin
+  for k in 1..4 loop
+    r := gen_random_uuid();
+    insert into public.restaurants (id, source_key, name, latitude, longitude)
+      values (r, 'r151-' || k, 'R151 ' || k, 45.0001 + k * 0.0001, -75.0001);
+    for i in 1..3 loop
+      g := gen_random_uuid(); p := gen_random_uuid();
+      insert into public.groups (id, name, created_by, join_code) values (g, 'r151 ' || k || i, u, 'TRDQ' || chr(64 + k) || chr(64 + i));
+      -- restaurant 4: visits only, rated low, so it doesn't count
+      insert into public.places (id, group_id, google_place_id, name, created_by, restaurant_id, created_at)
+        values (p, g, 'r151-' || k || i, 'R151 ' || k, u, r, case when k = 4 then now() - interval '90 days' else now() - interval '1 hour' end);
+      if k = 4 then
+        insert into public.place_visits (place_id, visited_on, created_by) values (p, current_date - 2, u);
+        insert into public.place_ratings (place_id, user_id, score, points) values (p, u, 2, 40);
+      end if;
+    end loop;
+  end loop;
+  got := public.trending_near(45.0003, -75.0001, 2);
+  select array_agg(e->>'name') into names from jsonb_array_elements(got) e where e->>'name' like 'R151 %';
+  if coalesce(array_length(names, 1), 0) <> 2 or 'R151 4' = any(names) then raise exception 'trending_near: %', got; end if;
+  delete from public.groups where name like 'r151 %';
+  delete from public.restaurants where source_key like 'r151-%';
+end $$;

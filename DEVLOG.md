@@ -1560,3 +1560,11 @@ Aidan: pass on #381. Removed `/api/neighbourhoods`, `lib/neighbourhoods.ts`, the
 - Aidan: pull the birthday from the account or ask on a sign-up screen. Google only shares a birthday with an extra permission that Google has to review for the app, so Crumbs asks instead: right after a **new** account is made (from Nov 28 on), one **A bit about you** screen asks for your name (filled in from Google when there is one; email sign-ups had no way to set it before) and your birthday (month and day, optional), with Skip for now. Asked once; Settings still has both. Older accounts don't see it.
 - `components/about-you.tsx`.
 **Checks:** typecheck; eslint 0 errors; database tests (own row can be marked).
+
+## Round 151 - Trending reworked (#378) (Nov 28, Claude)
+**SQL: changed in `20261206_round124`** (`trend_counts`, `trending_near`).
+- Aidan: count saves, or visits with a high rating; limit how many trend per area; keep suggestions within each person's range.
+- **What counts:** a group saved the place in the last 30 days, **or** visited it in that time and its members rate it 4+ on average (drafts left out). Still needs 3+ groups. Owners' trending card and Admin › Trending, not claimed use the same rule (wording updated).
+- **Per area:** at most 2 trending places from any one area (squares of about 1.5 km), 8 in all, busiest first.
+- **Each person's range:** For you › Trending on Crumbs now looks around where you are when you've let Crumbs see your location (it never asks from here), else your Home, else the group's most-visited place, within 2, 5 or 10 km (your pick, remembered on the phone). Each row shows how far it is.
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57, plus a trending check (a place visited but rated low doesn't count; 3 trending places in one area show as 2).

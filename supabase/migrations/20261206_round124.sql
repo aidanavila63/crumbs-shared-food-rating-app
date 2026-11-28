@@ -838,29 +838,42 @@ grant execute on function public.last_chance(uuid) to authenticated;
 create or replace function public.trend_counts(since timestamptz, until timestamptz)
 returns table (restaurant_id uuid, groups bigint)
 language sql stable security definer set search_path = public as $$
+  -- Round 151 (Aidan): a group counts if it saved the place in the window, or visited it in the
+  -- window and rates it highly (its members average 4 or more, drafts left out)
   select p.restaurant_id, count(distinct p.group_id)
     from public.places p
    where p.restaurant_id is not null
      and (p.created_at >= since and p.created_at < until
-          or exists (select 1 from public.place_visits v where v.place_id = p.id
-                      and v.visited_on >= since::date and v.visited_on < until::date))
+          or (exists (select 1 from public.place_visits v where v.place_id = p.id
+                       and v.visited_on >= since::date and v.visited_on < until::date)
+              and (select avg(coalesce(r.points, r.score * 20)) from public.place_ratings r
+                    where r.place_id = p.id and not coalesce(r.draft, false)) >= 80))
    group by 1
 $$;
 revoke execute on function public.trend_counts(timestamptz, timestamptz) from public, anon, authenticated;
 
 create or replace function public.trending_near(lat double precision, lng double precision, km double precision default 5)
 returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(row order by (row ->> 'groups')::int desc), '[]'::jsonb) from (
-    select jsonb_build_object('restaurant_id', r.id, 'name', r.name, 'cuisine', r.cuisine,
-             'address', r.formatted_address, 'latitude', r.latitude, 'longitude', r.longitude,
-             'groups', t.groups) as row
+  -- Round 151: within the person's own range (up to 25 km), at most 2 per area (about 1.5 km
+  -- squares) so one busy strip doesn't fill the list, 8 in all
+  with near as (
+    select r.id, r.name, r.cuisine, r.formatted_address, r.latitude, r.longitude, t.groups,
+           6371 * 2 * asin(sqrt(power(sin(radians(r.latitude - lat) / 2), 2)
+             + cos(radians(lat)) * cos(radians(r.latitude)) * power(sin(radians(r.longitude - lng) / 2), 2))) as km_away,
+           floor(r.latitude / 0.0135)::text || ':' || floor(r.longitude / 0.0185)::text as area
       from public.trend_counts(now() - interval '30 days', now()) t
       join public.restaurants r on r.id = t.restaurant_id
      where t.groups >= 3 and r.latitude is not null
        and coalesce(r.business_status, 'OPERATIONAL') <> 'CLOSED_PERMANENTLY'
-       and 6371 * 2 * asin(sqrt(power(sin(radians(r.latitude - lat) / 2), 2)
-             + cos(radians(lat)) * cos(radians(r.latitude)) * power(sin(radians(r.longitude - lng) / 2), 2))) <= least(km, 25)
-     order by t.groups desc limit 12) x
+  ),
+  ranked as (
+    select *, row_number() over (partition by area order by groups desc, km_away) as in_area
+      from near where km_away <= least(greatest(km, 0.5), 25)
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('restaurant_id', id, 'name', name, 'cuisine', cuisine,
+           'address', formatted_address, 'latitude', latitude, 'longitude', longitude, 'groups', groups,
+           'km', round(km_away::numeric, 1)) order by groups desc, km_away), '[]'::jsonb)
+    from (select * from ranked where in_area <= 2 order by groups desc, km_away limit 8) x
 $$;
 revoke execute on function public.trending_near(double precision, double precision, double precision) from public, anon;
 grant execute on function public.trending_near(double precision, double precision, double precision) to authenticated;

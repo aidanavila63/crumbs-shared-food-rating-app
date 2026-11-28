@@ -1,23 +1,28 @@
 'use client'
-// #378 (Round 145): trending on Crumbs. Places 3+ groups saved or visited in the last 30 days.
-// For diners, near you in For you; for a restaurant's team, how they're doing and what to do with
-// it; for admins, trending places nobody has claimed yet, with a hello to send.
+// #378 (Round 145): trending on Crumbs. Places 3+ groups saved, or visited and rate 4 or more, in
+// the last 30 days (Round 151). For diners, in their own range in For you (at most 2 per area);
+// for a restaurant's team, how they're doing and what to do with it; for admins, trending places
+// nobody has claimed yet, with a hello to send.
 import { useEffect, useMemo, useState } from 'react'
 import { Copy, Flame, TrendingUp } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Place } from '@/hooks/use-crumbs-data'
 import { normName } from '@/lib/inspection'
 import { siteOrigin } from '@/lib/site'
+import { useUserLocation } from '@/lib/use-user-location'
 
-type Trend = { restaurant_id: string; name: string; cuisine: string | null; address: string | null; groups: number }
+type Trend = { restaurant_id: string; name: string; cuisine: string | null; address: string | null; groups: number; km?: number }
+
+const RANGE_KEY = 'crumbs-trending-km'
 
 const DEMO: Trend[] = [
-  { restaurant_id: 'demo-t1', name: 'Bar Isabel', cuisine: 'Spanish', address: '797 College St', groups: 9 },
-  { restaurant_id: 'demo-t2', name: 'Pai', cuisine: 'Thai', address: '18 Duncan St', groups: 7 },
+  { restaurant_id: 'demo-t1', name: 'Bar Isabel', cuisine: 'Spanish', address: '797 College St', groups: 9, km: 2.1 },
+  { restaurant_id: 'demo-t2', name: 'Pai', cuisine: 'Thai', address: '18 Duncan St', groups: 7, km: 1.4 },
 ]
 
-/** Where to look: Home, else the group's most-visited place. */
-function anchor(places: Place[], home: { lat: number; lng: number } | null) {
+/** Where to look: where you are (if you've let Crumbs see that), else Home, else the group's most-visited place. */
+function anchor(places: Place[], here: { lat: number; lng: number } | null, home: { lat: number; lng: number } | null) {
+  if (here) return here
   if (home) return home
   const p = [...places].filter((x) => x.latitude !== null).sort((a, b) => (b.place_visits?.length ?? 0) - (a.place_visits?.length ?? 0))[0]
   return p ? { lat: p.latitude!, lng: p.longitude! } : null
@@ -36,33 +41,59 @@ export function TrendingNear({
   demo: boolean
   onSelect: (p: Place) => void
 }) {
-  const at = useMemo(() => anchor(places, home), [places, home])
+  // each person's own range: their location when they've allowed it (never asks here)
+  const here = useUserLocation(!demo)
+  const at = useMemo(() => anchor(places, here, home), [places, here, home])
+  const [km, setKm] = useState(() => {
+    try {
+      return Number(localStorage.getItem(RANGE_KEY)) || 5
+    } catch {
+      return 5
+    }
+  })
   const [list, setList] = useState<Trend[] | null>(demo ? DEMO : null)
   const key = at ? `${at.lat.toFixed(2)},${at.lng.toFixed(2)}` : ''
   useEffect(() => {
     if (demo || !at || !supabase) return
     let live = true
-    supabase.rpc('trending_near', { lat: at.lat, lng: at.lng, km: 5 }).then(({ data }: any) => live && setList(data ?? []))
+    supabase.rpc('trending_near', { lat: at.lat, lng: at.lng, km }).then(({ data }: any) => live && setList(data ?? []))
     return () => {
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demo, key, supabase])
-  if (!list?.length) return null
+  }, [demo, key, km, supabase])
+  const pickKm = (n: number) => {
+    setKm(n)
+    try {
+      localStorage.setItem(RANGE_KEY, String(n))
+    } catch {}
+  }
+  if (!list || (!list.length && km === 10)) return null
   const saved = new Map(places.filter((p) => p.restaurant_id).map((p) => [p.restaurant_id!, p]))
   const savedNames = new Map(places.map((p) => [normName(p.name), p]))
   return (
     <section className="surface flex flex-col gap-3">
-      <h3 className="card-heading flex items-center gap-2">
-        <Flame size={16} className="text-primary" aria-hidden="true" /> Trending on Crumbs
-      </h3>
-      {list.slice(0, 5).map((t) => {
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="card-heading flex items-center gap-2">
+          <Flame size={16} className="text-primary" aria-hidden="true" /> Trending on Crumbs
+        </h3>
+        <div className="flex gap-1" role="radiogroup" aria-label="How far">
+          {[2, 5, 10].map((n) => (
+            <button key={n} role="radio" aria-checked={km === n} className={`chip chip-sm ${km === n ? 'chip-active' : ''}`} onClick={() => pickKm(n)}>
+              {n} km
+            </button>
+          ))}
+        </div>
+      </div>
+      {!list.length && <p className="text-sm text-muted-foreground">Nothing trending within {km} km right now.</p>}
+      {list.slice(0, 8).map((t) => {
         const mine = saved.get(t.restaurant_id) ?? savedNames.get(normName(t.name))
         return (
           <div key={t.restaurant_id} className="surface-soft flex items-center gap-3">
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{t.name}</span>
               <span className="block truncate text-xs text-muted-foreground">
+                {t.km !== undefined ? `${t.km} km · ` : ''}
                 {t.groups} groups this month{t.cuisine ? ` · ${t.cuisine}` : ''}
               </span>
             </span>
@@ -81,7 +112,9 @@ export function TrendingNear({
           </div>
         )
       })}
-      <p className="text-xs text-muted-foreground">Saved or visited by 3 or more groups in the last 30 days, within 5 km.</p>
+      <p className="text-xs text-muted-foreground">
+        Saved, or visited and rated 4 or more, by 3+ groups in the last 30 days. At most 2 from any one area.
+      </p>
     </section>
   )
 }
@@ -102,7 +135,7 @@ export function OwnerTrend({ restaurantId, supabase, demo, go }: { restaurantId:
         {trending ? 'You’re trending on Crumbs' : 'This month on Crumbs'}
       </p>
       <p className="text-sm">
-        {t.now} group{t.now === 1 ? '' : 's'} saved or visited you in the last 30 days{t.before ? ` (${t.before} the month before)` : ''}.
+        {t.now} group{t.now === 1 ? '' : 's'} saved you, or visited and rated you 4+, in the last 30 days{t.before ? ` (${t.before} the month before)` : ''}.
       </p>
       {trending && (
         <>
@@ -136,7 +169,7 @@ export function AdminTrendingLeads({ supabase, demo }: { supabase: any; demo: bo
     supabase.rpc('admin_trending_unclaimed').then(({ data }: any) => setLeads(data ?? []))
   }, [demo, supabase])
   const hello = (l: Lead) =>
-    `Hi ${l.name}! ${l.groups} groups on Crumbs saved or visited you in the last month. Crumbs is a free app where friends keep track of where they eat. You can claim your page for free to post specials, answer questions and see how you're doing: ${siteOrigin()}/for-restaurants`
+    `Hi ${l.name}! ${l.groups} groups on Crumbs saved you or rated you highly in the last month. Crumbs is a free app where friends keep track of where they eat. You can claim your page for free to post specials, answer questions and see how you're doing: ${siteOrigin()}/for-restaurants`
   async function copy(l: Lead) {
     try {
       await navigator.clipboard.writeText(hello(l))
