@@ -4,6 +4,7 @@
 import { STATUS } from './suggestion-box'
 import { AdminWeek } from './admin-week'
 import { AdminLicious } from './licious'
+import { AdminTrendingLeads } from './trending'
 import { FACT_LABEL, filledPct, sourceSplit, type HealthRow } from '@/lib/data-health'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -496,6 +497,8 @@ export function AdminPanel({ supabase, demo }: { supabase: any; demo: boolean })
     <div className="stagger flex flex-col gap-4">
       <AdminWeek supabase={supabase} demo={demo} />
       <AdminLicious supabase={supabase} demo={demo} />
+      {/* #378 (Round 145) */}
+      <AdminTrendingLeads supabase={supabase} demo={demo} />
       <section className="surface settings-card">
         <div className="flex items-center justify-between">
           <h3 className="settings-heading">Usage</h3>

@@ -1517,3 +1517,13 @@ Aidan: yes, but later. Notes for when we pick it up: it should be **near the gro
 - `lib/birthday.ts`, `nightOut` / `lateNightPicks` / `favouritesOf` in `lib/spot.ts` (+ tests); `components/birthday-field.tsx`, `components/last-chance.tsx`; daily job chores `birthdays` and `last_chance`.
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 31 refusals, plus a Feb 29 birthday check).
 **Not verified:** the daily notifications (need the cron run with push keys).
+
+## Round 145 - Trending as business (#378), owner rating over time (#376) (Nov 28, Claude)
+SQL is in Round 144's addition to `20261206_round124`.
+- **#378 Trending on Crumbs:** a place counts as trending when 3+ groups saved or visited it in the last 30 days.
+  - **Diners:** For you › Trending on Crumbs, within 5 km of Home (or the group's most-visited place): Open if you have it, Add if you don't.
+  - **Owners:** a card on the owner overview: "You're trending on Crumbs: 7 groups in the last 30 days (3 the month before)", with Post a special, Add an event and Ask for photos buttons while it's hot.
+  - **Admins (Aidan: "an opportunity to propose more business"):** Admin › Trending, not claimed: trending places with nobody running their page, their phone and website, and **Copy a hello** (a short message pointing them to /for-restaurants).
+- **#376 Rating over time** (owner tools › Year in review, at the top): the member rating by quarter for the last two years as a line that draws itself, with "4.4 now, up 0.5 since 2025 Q1". Quarters count only with 3+ groups rating.
+- `components/trending.tsx`; `RatingTrend` in `components/owner-year.tsx`.
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests (refusals 27–29 cover these).

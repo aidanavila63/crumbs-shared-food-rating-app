@@ -10,6 +10,7 @@ import { placeAverage } from './place-card'
 import { DecideSpot } from './decide-spot'
 import { NewNearby } from './new-nearby'
 import { LastChance } from './last-chance'
+import { TrendingNear } from './trending'
 import { CravingButton } from './craving-button'
 import { ChallengesCard, GroupGoalsCard } from './goals-cards'
 import { WeatherNudge } from './weather-nudge'
@@ -480,6 +481,8 @@ export function DecideTab({
       <LastChance groupId={groupId} places={allPlaces} supabase={supabase} demo={demo} onSelect={onSelect} />
       {/* #367 (Round 141) */}
       <NewNearby places={allPlaces} home={home} demo={demo} />
+      {/* #378 (Round 145) */}
+      <TrendingNear places={allPlaces} home={home} supabase={supabase} demo={demo} onSelect={onSelect} />
 
       {whileAgo.length > 0 && (
         <div className="surface flex flex-col gap-3">

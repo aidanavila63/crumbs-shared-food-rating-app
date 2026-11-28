@@ -77,6 +77,65 @@ function Bars({ values, labels, label }: { values: number[]; labels: string[]; l
   )
 }
 
+type Quarter = { quarter: string; rating: number; groups: number }
+const DEMO_TREND: Quarter[] = [
+  { quarter: '2025-Q1', rating: 3.9, groups: 3 },
+  { quarter: '2025-Q2', rating: 4.0, groups: 4 },
+  { quarter: '2025-Q3', rating: 4.1, groups: 5 },
+  { quarter: '2025-Q4', rating: 4.0, groups: 4 },
+  { quarter: '2026-Q1', rating: 4.2, groups: 6 },
+  { quarter: '2026-Q2', rating: 4.3, groups: 7 },
+  { quarter: '2026-Q3', rating: 4.5, groups: 8 },
+  { quarter: '2026-Q4', rating: 4.4, groups: 6 },
+]
+
+/** #376 (Round 145): the member rating by quarter over two years, so you can see it move. */
+function RatingTrend({ restaurantId, supabase, demo }: { restaurantId: string; supabase: any; demo: boolean }) {
+  const [rows, setRows] = useState<Quarter[] | null>(demo ? DEMO_TREND : null)
+  useEffect(() => {
+    if (demo) return
+    supabase.rpc('owner_rating_trend', { target: restaurantId }).then(({ data }: any) => setRows(data ?? []))
+  }, [demo, supabase, restaurantId])
+  if (!rows) return null
+  if (rows.length < 2)
+    return (
+      <section className="oy-card">
+        <h3 className="oy-h">Your rating over time</h3>
+        <p className="text-sm text-muted-foreground">Shows once 3 or more groups have rated you in two different quarters.</p>
+      </section>
+    )
+  const lo = Math.max(0, Math.floor(Math.min(...rows.map((r) => r.rating)) * 2) / 2 - 0.5)
+  const hi = 5
+  const w = 320
+  const h = 120
+  const x = (i: number) => 16 + (i * (w - 32)) / (rows.length - 1)
+  const y = (v: number) => 10 + ((hi - v) / (hi - lo)) * (h - 30)
+  const path = rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(r.rating).toFixed(1)}`).join(' ')
+  const delta = Math.round((rows.at(-1)!.rating - rows[0].rating) * 10) / 10
+  return (
+    <section className="oy-card">
+      <h3 className="oy-h">Your rating over time</h3>
+      <p className="text-sm">
+        {rows.at(-1)!.rating.toFixed(1)} now{delta ? `, ${delta > 0 ? 'up' : 'down'} ${Math.abs(delta).toFixed(1)} since ${rows[0].quarter.replace('-', ' ')}` : ''}
+      </p>
+      <svg viewBox={`0 0 ${w} ${h}`} className="oy-trend" role="img" aria-label={rows.map((r) => `${r.quarter} ${r.rating.toFixed(1)}`).join(', ')}>
+        <path d={`${path} L${x(rows.length - 1)} ${h - 20} L${x(0)} ${h - 20} Z`} className="oy-trend-area" />
+        <path d={path} className="oy-trend-line" pathLength={1} />
+        {rows.map((r, i) => (
+          <g key={r.quarter}>
+            <circle cx={x(i)} cy={y(r.rating)} r={i === rows.length - 1 ? 5 : 3.5} className="oy-trend-dot" />
+            <text x={x(i)} y={h - 4} textAnchor="middle" className="oy-trend-label">
+              {r.quarter.slice(5)}
+              {r.quarter.endsWith('Q1') ? ` ’${r.quarter.slice(2, 4)}` : ''}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <p className="text-xs text-muted-foreground">By quarter, from quarters with 3 or more groups rating.</p>
+    </section>
+  )
+}
+
 export function OwnerYearReview({ restaurantId, supabase, demo }: { restaurantId: string; supabase: any; demo: boolean }) {
   const now = new Date().getFullYear()
   const [year, setYear] = useState(now)
@@ -107,6 +166,7 @@ export function OwnerYearReview({ restaurantId, supabase, demo }: { restaurantId
       </div>
     )
   const lines = takeaways(data)
+  const trend = <RatingTrend restaurantId={restaurantId} supabase={supabase} demo={demo} />
   const ratingDelta = data.rating !== null && data.rating_before !== null ? Math.round((data.rating - data.rating_before) * 10) / 10 : null
   const went = data.saved ? Math.round((data.saved_then_went / data.saved) * 100) : 0
   return (
@@ -122,6 +182,7 @@ export function OwnerYearReview({ restaurantId, supabase, demo }: { restaurantId
           </ul>
         </section>
       )}
+      {trend}
       <div className="oy-tiles">
         <Tile label="Visits logged" value={String(data.visits)} delta={<Delta value={change(data.visits, data.visits_before)} />} note={data.visits_before ? `vs ${data.visits_before}` : undefined} />
         <Tile label="Groups" value={String(data.groups)} note={data.new_groups ? `${data.new_groups} new to you` : undefined} />

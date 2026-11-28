@@ -3,6 +3,7 @@ import { OwnerPhotoAsk, OwnerQuestions, OwnerWishes } from './owner-asks'
 import { OwnerSetup } from './standing'
 import { OwnerLicious } from './licious'
 import { OwnerYearReview } from './owner-year'
+import { OwnerTrend } from './trending'
 import { OwnerInstagram, OwnerSticker } from './owner-kit'
 import { OwnerWait } from './wait-line'
 import { OwnerTips } from './owner-tips'
@@ -535,7 +536,13 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   const current = pages.find((p) => p.id === page) ?? null
 
   // #241 / #242 / #286 / #290 (Round 135): standing, setup checklist, fill in from the website
-  const setup = <OwnerSetup restaurantId={r.id} website={r.website} supabase={supabase} demo={demo} onChanged={reload} />
+  const setup = (
+    <>
+      <OwnerSetup restaurantId={r.id} website={r.website} supabase={supabase} demo={demo} onChanged={reload} />
+      {/* #378 (Round 145) */}
+      <OwnerTrend restaurantId={r.id} supabase={supabase} demo={demo} go={go} />
+    </>
+  )
   const hero = (
     <div className="os-hero">
       <h2>{r.name}</h2>

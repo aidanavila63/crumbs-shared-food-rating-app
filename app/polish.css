@@ -1409,3 +1409,17 @@ html[data-motion='off'] .oy-bar-fill { animation: none; }
 .spot-row { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, transparent); text-align: left; }
 .spot-night .spot-row { background: rgb(255 255 255 / 10%); color: #fff; }
 .spot-row-photo { position: relative; width: 40px; height: 40px; flex: none; border-radius: 10px; overflow: hidden; }
+
+/* #378 (Round 145): trending */
+.owner-trend { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 18px; background: var(--card); box-shadow: 0 1px 2px rgb(28 42 35 / 6%); }
+.owner-trend-hot { background: linear-gradient(135deg, #e4572e, #7b2d5b); color: #fff; }
+.owner-trend-hot .chip { background: rgb(255 255 255 / 18%); color: #fff; border-color: transparent; }
+/* #376 (Round 145): rating over time */
+.oy-trend { width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.oy-trend-area { fill: color-mix(in srgb, var(--primary) 12%, transparent); }
+.oy-trend-line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: oy-draw 1.1s ease forwards 0.2s; }
+.oy-trend-dot { fill: var(--card); stroke: var(--primary); stroke-width: 2; }
+.oy-trend-label { font-size: 9px; fill: var(--muted-foreground); }
+@keyframes oy-draw { to { stroke-dashoffset: 0; } }
+html[data-motion='off'] .oy-trend-line { animation: none; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) { .oy-trend-line { animation: none; stroke-dashoffset: 0; } }
