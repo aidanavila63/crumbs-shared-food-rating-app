@@ -1480,3 +1480,12 @@ Aidan: polls "occasionally", switching with Tonight's suggestions, "on a rotatio
 - `lib/spot.ts` (+ test), `components/decide-spot.tsx`.
 **Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 22 refusals).
 **Not verified:** the poll notification on a phone.
+
+## Round 141 - Group challenge of the month (#362), New near you (#367) (Nov 28, Claude)
+No SQL.
+- **#362 Group challenge:** the monthly challenges already existed (Decide › For you, 5 a month plus a seasonal one). New: one **group challenge** a month on Group › Activity, taking turns (new cuisines, new places, cross off your list, meals out), with a progress ring, days left and **who helped** (counts go to whoever logged the visit). New achievement **🏅 Challenge champs**: finish it in 3 different months (worked out from your visits, so past months count).
+- **#367 New near you** (Decide › For you, Toronto only): food places within 1, 2 or 5 km (your pick, remembered) of Home, or of the group's three most-visited places, whose first City food-safety inspection on record is in the last ~10 weeks (a new place gets inspected soon after opening). Places the group already saved are left out. **Add** opens the add sheet searching for it. Credit line and link to DineSafe as on the inspection line.
+  - `/api/new-nearby` (signed in, 10 per 10 min): the latest 8,000 inspections are kept for 12 hours and shared, then one lookup of the nearby places' older inspections. `lib/dinesafe.ts`, `lib/new-nearby.ts` (+ test).
+- `featuredChallenge`, `challengesWon` in `lib/goals.ts` (+ test).
+**Checks:** unit tests; typecheck; eslint 0 errors.
+**Not verified:** New near you against the live City data (the sandbox can't reach it; the column names are matched loosely, and the ID filter is assumed to accept a list as CKAN documents). If it shows nothing in Toronto, check `/api/new-nearby` in the browser's network tab.

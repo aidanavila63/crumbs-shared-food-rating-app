@@ -14,6 +14,7 @@ import { AccessRequestsCard } from './access-requests'
 import { RecentlyDeleted } from './group-ownership'
 import { UnderlineTabs } from './underline-tabs'
 import { GroupBoards } from './group-boards'
+import { GroupChallengeCard } from './goals-cards'
 
 function Stat({ value, label }: { value: number; label: string }) {
   const shown = useCountUp(value)
@@ -96,6 +97,8 @@ export function GroupTab({
       />
       {section === 'activity' && (
         <div key="activity" className="rise-panel flex flex-col gap-4">
+          {/* #362 (Round 141) */}
+          {!group.is_personal && members.length > 1 && <GroupChallengeCard places={places} names={names} />}
           <ActivityFeed
             places={view ?? places}
             meals={meals}

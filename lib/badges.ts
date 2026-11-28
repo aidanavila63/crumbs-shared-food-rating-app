@@ -1,6 +1,7 @@
 // Achievements (#53). Everything is worked out from data you already log — nothing is stored.
 import type { Place } from '../hooks/use-crumbs-data'
 import { allVisits, cuisineBingo, tasteTwin } from './stats.ts'
+import { challengesWon } from './goals.ts'
 import { visitStreak } from './goals.ts'
 
 export type Badge = {
@@ -67,6 +68,8 @@ export function badges(places: Place[], userId?: string, today = new Date()): Ba
     make('shutterbug', '📸', 'Shutterbug', 'Add 10 photos', photos, 10),
     make('on-a-roll', '🔥', 'On a roll', 'Keep a 4-week eating-out streak', streak.best, 4),
     make('bingo', '🎯', 'Bingo!', 'Get a cuisine bingo', bingo.bingos, 1),
+    // #362 (Round 141)
+    make('challenger', '🏅', 'Challenge champs', 'Finish the group challenge in 3 different months', challengesWon(places), 3),
     make('taste-twins', '👯', 'Taste twins', 'Agree 90% or more with someone over 10 places you both rated', twinShared, 10),
   ]
 }

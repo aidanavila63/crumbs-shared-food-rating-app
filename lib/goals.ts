@@ -211,3 +211,55 @@ export function seasonalChallenge(places: Place[], today = new Date()): Challeng
     note: `Seasonal, until ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
   }
 }
+
+/**
+ * #362 (Round 141): one group challenge a month, taking turns through the monthly list, with who
+ * helped. Visits count for whoever logged them.
+ */
+const FEATURED = ['cuisines', 'places', 'wishlist', 'visits'] as const
+export function featuredChallenge(places: Place[], today = new Date()) {
+  const month = isoToday(today).slice(0, 7)
+  const index = (Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))) % FEATURED.length
+  const id = FEATURED[index]
+  const challenge = monthlyChallenges(places, today).find((c) => c.id === id)!
+  const visits = allVisits(places).sort((a, b) => a.visited_on.localeCompare(b.visited_on))
+  const counted: typeof visits = []
+  const seenPlace = new Set<string>()
+  const seenCuisine = new Set<string>()
+  for (const v of visits) {
+    const inMonth = v.visited_on.startsWith(month)
+    const cuisine = v.place.cuisine
+    if (id === 'visits' && inMonth) counted.push(v)
+    if ((id === 'places' || id === 'wishlist') && !seenPlace.has(v.place.id) && inMonth) {
+      if (id === 'places' || (v.place.created_at ?? '9') < `${month}-01`) counted.push(v)
+    }
+    if (id === 'cuisines' && cuisine && !seenCuisine.has(cuisine) && inMonth) counted.push(v)
+    seenPlace.add(v.place.id)
+    if (cuisine) seenCuisine.add(cuisine)
+  }
+  const by = new Map<string, number>()
+  for (const v of counted.slice(0, challenge.target)) {
+    const who = (v as { created_by?: string | null }).created_by
+    if (who) by.set(who, (by.get(who) ?? 0) + 1)
+  }
+  const [y, m] = month.split('-').map(Number)
+  const daysLeft = Math.max(0, Math.round((new Date(y, m, 1).getTime() - new Date(isoToday(today) + 'T00:00:00').getTime()) / 864e5) - 1)
+  return {
+    ...challenge,
+    month,
+    daysLeft,
+    helpers: [...by.entries()].map(([userId, n]) => ({ userId, n })).sort((a, b) => b.n - a.n),
+  }
+}
+
+/** Months (of the last 12, this one included) where the group finished its challenge. */
+export function challengesWon(places: Place[], today = new Date()) {
+  let won = 0
+  for (let back = 0; back < 12; back++) {
+    const end = new Date(today.getFullYear(), today.getMonth() - back + 1, 0, 12)
+    const at = back === 0 ? today : end
+    const c = featuredChallenge(places, at)
+    if (c.done >= c.target) won++
+  }
+  return won
+}

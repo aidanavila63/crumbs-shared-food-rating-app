@@ -5,6 +5,7 @@ import type { HomeMeal, List, Place } from '@/hooks/use-crumbs-data'
 import { passport } from '@/lib/passport'
 import {
   GOAL_KINDS,
+  featuredChallenge,
   goalProgress,
   monthlyChallenges,
   seasonalChallenge,
@@ -275,5 +276,40 @@ export function PassportCard({ places, lists = [] }: { places: Place[]; lists?: 
         ))}
       </div>
     </div>
+  )
+}
+
+const CHALLENGE_EMOJI: Record<string, string> = { cuisines: '🌍', places: '🧭', wishlist: '✅', visits: '🍽️' }
+
+/** #362 (Round 141): this month's group challenge, on the Group tab, with who helped. */
+export function GroupChallengeCard({ places, names }: { places: Place[]; names: Record<string, string> }) {
+  const c = useMemo(() => featuredChallenge(places), [places])
+  const shown = useCountUp(c.done)
+  const done = c.done >= c.target
+  const month = new Date(`${c.month}-15T12:00:00`).toLocaleDateString(undefined, { month: 'long' })
+  return (
+    <section className={`challenge-card ${done ? 'challenge-done' : ''}`}>
+      <span className="challenge-ring" style={{ ['--p' as string]: `${(c.done / c.target) * 100}%` }} aria-hidden="true">
+        <span>{done ? '🏅' : CHALLENGE_EMOJI[c.id]}</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="challenge-kicker">{month} group challenge</span>
+        <span className="block font-serif text-xl leading-tight">{c.title}</span>
+        <span className="block text-sm text-muted-foreground">
+          {done
+            ? 'Done. That counts toward Challenge champs.'
+            : `${shown} of ${c.target} · ${c.daysLeft} day${c.daysLeft === 1 ? '' : 's'} left`}
+        </span>
+        {c.helpers.length > 0 && (
+          <span className="mt-1 flex flex-wrap gap-1">
+            {c.helpers.map((h) => (
+              <span key={h.userId} className="challenge-helper">
+                {names[h.userId] ?? 'Someone'} {h.n}
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+    </section>
   )
 }

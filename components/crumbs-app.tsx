@@ -534,6 +534,17 @@ function CrumbsShell() {
   const [choosing, setChoosing] = useState(false)
   // #163/#164 Home-screen shortcuts (?do=log, ?do=add) and things shared to Crumbs (?title=&text=&url=).
   const [shared, setShared] = useState<{ link: string | null; name: string | null } | null>(null)
+  // #367 (Round 141): "Add" on New near you opens the add sheet searching for that place
+  useEffect(() => {
+    const onAdd = (event: Event) => {
+      const name = (event as CustomEvent<{ name?: string }>).detail?.name
+      if (!name) return
+      setShared({ link: null, name })
+      setAdding(true)
+    }
+    window.addEventListener('crumbs:add', onAdd)
+    return () => window.removeEventListener('crumbs:add', onAdd)
+  }, [])
   const launched = useRef(false)
   const [surprising, setSurprising] = useState(false)
   const [query, setQuery] = useState('')
