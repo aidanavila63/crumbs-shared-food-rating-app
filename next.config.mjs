@@ -20,7 +20,8 @@ export const contentSecurityPolicy = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
   `connect-src 'self' ${supabase} ${supabaseWs} https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://places.googleapis.com https://api.open-meteo.com ${posthog} https://*.posthog.com https://challenges.cloudflare.com`,
-  "frame-src https://challenges.cloudflare.com",
+  // Round 152: 'self' so the owner tools can show the table menu and print page inside the app
+  "frame-src 'self' https://challenges.cloudflare.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "media-src 'self' blob:",
@@ -29,6 +30,19 @@ export const contentSecurityPolicy = [
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ')
+
+// Round 152: the table menu and its print page may be shown inside Crumbs itself (the owner tools
+// open them with a Back button instead of a new tab). Still nobody else's site.
+const framedByCrumbs = [
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  {
+    key: 'Content-Security-Policy',
+    value:
+      process.env.NODE_ENV === 'production'
+        ? contentSecurityPolicy.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+        : "frame-ancestors 'self'",
+  },
+]
 
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -58,7 +72,12 @@ const nextConfig = {
     unoptimized: true,
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    // later rules win for the same header, so the two menu pages come last
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/r/:city/:slug/menu', headers: framedByCrumbs },
+      { source: '/r/:city/:slug/menu/print', headers: framedByCrumbs },
+    ]
   },
 }
 

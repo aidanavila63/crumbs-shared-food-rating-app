@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { listEmoji } from '@/lib/group-look'
 import dynamic from 'next/dynamic'
 import { toast } from 'sonner'
-import { BarChart3, Camera, Gift, Globe2, Link2, Settings, ShieldCheck, Store, Trophy } from 'lucide-react'
+import { BarChart3, Camera, Gift, Globe2, Link2, Settings, ShieldCheck, Sparkles, Store, Trophy } from 'lucide-react'
 import type { Group, HomeMeal, Place, Profile } from '@/hooks/use-crumbs-data'
 import { favouritePlace } from '@/lib/banner'
 import { Photo, placeEmoji, placePhoto } from './photo-first'
@@ -14,6 +14,7 @@ import { Overlay } from './overlay'
 import { pathFromUrl, photoUrl, removePhoto, uploadPhoto } from '@/lib/photos'
 import { wrappedSeason } from '@/lib/wrapped'
 import { ChevronDown } from 'lucide-react'
+import { WhatsNewPage, useWhatsNewSeen } from './whats-new'
 
 // Round 121: everything below opens only when you tap into it, so it loads then (keeps the first
 // download smaller).
@@ -49,6 +50,7 @@ export type HubPage =
   | 'restaurants'
   | 'wrapped'
   | 'public'
+  | 'whatsnew'
 
 const initial = (name?: string | null) => (name?.trim()?.[0] ?? '?').toUpperCase()
 
@@ -60,15 +62,25 @@ export function ProfileButton({
   profile: Profile | null
   onClick: () => void
 }) {
+  // Round 152: a dot while there's a What's new you haven't opened
+  const seen = useWhatsNewSeen()
   return (
-    <button type="button" className="avatar-btn" aria-label="Open your profile" onClick={onClick}>
-      {profile?.avatar_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" />
-      ) : (
-        <span>{initial(profile?.display_name)}</span>
-      )}
-    </button>
+    <span className="avatar-wrap">
+      <button
+        type="button"
+        className="avatar-btn"
+        aria-label={seen ? 'Open your profile' : 'Open your profile (What’s new)'}
+        onClick={onClick}
+      >
+        {profile?.avatar_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" />
+        ) : (
+          <span>{initial(profile?.display_name)}</span>
+        )}
+      </button>
+      {!seen && <span className="hub-dot" aria-hidden="true" />}
+    </span>
   )
 }
 
@@ -114,6 +126,7 @@ export function ProfileHub({
   const earned = useMemo(() => badges(allPlaces, userId), [allPlaces, userId])
   // #336 (Round 129): your favourite place behind your profile picture
   const fav = useMemo(() => favouritePlace(allPlaces, userId), [allPlaces, userId])
+  const whatsNewSeen = useWhatsNewSeen()
   const earnedCount = earned.filter((badge) => badge.earned).length
   // #61 Wrapped is an event (Dec–Jan for the year, July for the first half); admins can peek.
   const season = wrappedSeason()
@@ -151,7 +164,13 @@ export function ProfileHub({
     }
   }
 
-  const buttons: { page: HubPage; label: string; icon: React.ReactNode; note?: string }[] = [
+  const buttons: {
+    page: HubPage
+    label: string
+    icon: React.ReactNode
+    note?: string
+    dot?: boolean
+  }[] = [
     {
       page: 'achievements',
       label: 'Achievements',
@@ -167,6 +186,8 @@ export function ProfileHub({
       note: season.open ? (season.half ? 'First half' : 'Open now') : `Opens ${season.opens}`,
     },
     { page: 'public', label: 'Public profile', icon: <Link2 /> },
+    // Round 152: moved here from the Places home card
+    { page: 'whatsnew', label: 'What’s new', icon: <Sparkles />, dot: !whatsNewSeen },
     // #100 Verified restaurant owners get their own area.
     ...(profile?.restaurant_owner
       ? [{ page: 'restaurants' as const, label: 'Your restaurants', icon: <Store /> }]
@@ -274,8 +295,14 @@ export function ProfileHub({
                   style={{ '--i': index } as React.CSSProperties}
                   onClick={() => open(button.page)}
                 >
-                  <span className="hub-circle">{button.icon}</span>
-                  <span className="hub-label">{button.label}</span>
+                  <span className="hub-circle">
+                    {button.icon}
+                    {button.dot && <span className="hub-dot" aria-hidden="true" />}
+                  </span>
+                  <span className="hub-label">
+                    {button.label}
+                    {button.dot && <span className="sr-only">, unread</span>}
+                  </span>
                   {button.note && <span className="hub-note">{button.note}</span>}
                 </button>
               ))}
@@ -410,6 +437,12 @@ export function ProfileHub({
       {pages.at(-1) === 'restaurants' && profile?.restaurant_owner && (
         <Overlay label="Your restaurants" title="Your restaurants" onClose={closeTop}>
           <OwnerPanel supabase={settings.supabase} demo={settings.demo} />
+        </Overlay>
+      )}
+
+      {pages.at(-1) === 'whatsnew' && (
+        <Overlay back="Profile" label="What’s new" title="What’s new" onClose={closeTop}>
+          <WhatsNewPage />
         </Overlay>
       )}
 

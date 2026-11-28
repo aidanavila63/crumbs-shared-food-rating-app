@@ -56,7 +56,6 @@ import { headGuess } from '@/lib/value'
 import { undoableDelete } from '@/lib/undoable'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
-import { WhatsNew } from './whats-new'
 import { StatusRow } from './places-filter'
 import { Sheet } from './sheet'
 import { DnCard, DnRow } from './diner-ui'
@@ -153,6 +152,9 @@ const tabs = [
 ] as const
 type Tab = (typeof tabs)[number]['id']
 // Old tab names (before the Oct 2026 layout) map onto the new ones.
+/** Round 152: what was open (your profile pages, a place), kept for this visit only */
+const OPEN_KEY = 'crumbs-open'
+type SavedOpen = { hub: HubPage[]; place: string | null; at: number }
 const OLD_TABS: Record<string, Tab> = { Lists: 'Places', Goals: 'Decide', 'For you': 'Decide' }
 const tabIndex = (id: Tab) => tabs.findIndex((item) => item.id === id)
 /** Where you stand with Crumbs itself (everyone new waits for the gatekeeper's OK). */
@@ -350,6 +352,23 @@ function CrumbsShell() {
     }
   }, [])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Round 152: coming back from a page outside the app (a shared restaurant page, a profile)
+  // reopens what you had open, like the tab above, so Back lands where you left.
+  useLayoutEffect(() => {
+    try {
+      const open = JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? 'null') as SavedOpen | null
+      if (open && Date.now() - open.at < 60 * 60 * 1000) {
+        if (open.hub?.length) setHub(open.hub)
+        if (open.place) setSelectedId(open.place)
+      }
+    } catch {}
+  }, [])
+  useEffect(() => {
+    try {
+      const open: SavedOpen = { hub: hub.filter((page) => page !== 'whatsnew'), place: selectedId, at: Date.now() }
+      sessionStorage.setItem(OPEN_KEY, JSON.stringify(open))
+    } catch {}
+  }, [hub, selectedId])
   const userId = data.user?.id
   // Round 78: agree to the Terms and Privacy Policy once (and again when they change).
   const consent = useConsentNeeded(data.supabase, userId, data.demo)
@@ -1448,7 +1467,6 @@ function CrumbsShell() {
                       onImport={inTry() ? undefined : () => setImporting(true)}
                     />
                   )}
-                  {!data.loading && data.places.length > 0 && !inTry() && <WhatsNew />}
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <Search

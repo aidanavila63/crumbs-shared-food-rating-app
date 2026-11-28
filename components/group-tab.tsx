@@ -105,6 +105,7 @@ export function GroupTab({
             meals={meals}
             names={names}
             userId={userId}
+            members={members}
             onSelect={onSelect}
           />
           {v4 && (

@@ -8,7 +8,8 @@
 // that aren't served right now tucked away (Round 97's served-at times). Night mode, holiday
 // decorations and "today" are worked out on the phone, so the hour-long cached page stays right.
 import { logLink, rememberPendingAdd } from '@/lib/pending-add'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { goBack as back, isEmbedded } from '@/lib/back'
 import Link from 'next/link'
 import { Wordmark } from './wordmark'
 import { MenuView } from './menu-view'
@@ -28,6 +29,8 @@ function Pill({ on, onClick, children, label, t }: { on: boolean; onClick: () =>
   )
 }
 
+const noop = () => () => {}
+
 function readPreview(): unknown {
   try {
     return decodePreview(new URLSearchParams(window.location.search).get('preview'))
@@ -42,14 +45,14 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
   useEffect(() => {
     const p = readPreview()
     if (p) setTimeout(() => setPreview(p), 0)
-    else countTap(data.id, 'table_menu', data.claimed)
+    // the owner looking at it inside their tools isn't a diner scanning a table
+    else if (!isEmbedded()) countTap(data.id, 'table_menu', data.claimed)
   }, [data.id, data.claimed])
   const design = useMemo(() => normalizeDesign(preview ?? data.menu_design, data.menu_theme), [preview, data.menu_design, data.menu_theme])
-  // Round 101: a way back — to wherever you came from, or the restaurant's Crumbs page
-  const goBack = () => {
-    if (window.history.length > 1) window.history.back()
-    else window.location.href = data.city && data.slug ? restaurantPath(data.city, data.slug) : '/'
-  }
+  // Round 101: a way back. Round 152: to the Crumbs screen you came from (a scan from the camera
+  // has none, so it goes to the restaurant's Crumbs page); inside the owner tools, they have their own.
+  const embedded = useSyncExternalStore(noop, isEmbedded, () => false)
+  const goBack = () => back(data.city && data.slug ? restaurantPath(data.city, data.slug) : '/')
   // the phone's clock (not the server's: the page is kept for up to an hour)
   const [clock, setClock] = useState<Date | null>(null)
   useEffect(() => {
@@ -103,9 +106,9 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
             </p>
           )}
           <div className="flex gap-1.5 overflow-x-auto">
-            <Pill t={bar} on={false} onClick={goBack} label="Back">‹ Back</Pill>
+            {!embedded && <Pill t={bar} on={false} onClick={goBack} label="Back">‹ Back</Pill>}
             {/* #385 (Round 146): eating here? log it in Crumbs (adds the place if your group doesn't have it) */}
-            {!preview && (
+            {!preview && !embedded && (
               <Pill t={bar} on={false} onClick={() => { rememberPendingAdd(data.id, true); window.location.href = logLink(data.id) }} label="Log this visit on Crumbs">✓ Log visit</Pill>
             )}
             {built.diets.map((d) => (

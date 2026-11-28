@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 
 const url = process.argv[2] ?? 'http://localhost:3000'
 const problems = []
-const browser = await chromium.launch()
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
 page.on('pageerror', (error) => problems.push(`page error: ${error.message}`))
 
@@ -29,9 +29,9 @@ await step('home loads', async () => {
 await step('open a place', async () => {
   await page.getByLabel('Search places').fill('Hana')
   await page.getByRole('button', { name: 'Open Hana Ramen' }).click()
-  await page.getByRole('tab', { name: 'Our group' }).click() // the place page opens on the shared Overview
-  await page.getByText('Group average').waitFor({ timeout: 10000 })
-  await page.getByRole('button', { name: 'Close Hana Ramen' }).click()
+  // Round 106+: a place is one page with sections; the group's part is "Your group"
+  await page.getByText('Your group').first().waitFor({ timeout: 10000 })
+  await page.getByRole('button', { name: 'Back', exact: true }).first().click()
   await page.waitForTimeout(600)
   await page.getByLabel('Search places').fill('')
   await page.getByLabel('Search places').blur() // the tab bar hides while typing
@@ -47,7 +47,9 @@ for (const tab of ['Map', 'Decide', 'Group', 'Places']) {
   })
 }
 await step('quick log opens', async () => {
-  await page.getByRole('button', { name: 'Quick log a visit' }).click()
+  // Round 105: one + button, then Log a visit
+  await page.getByRole('button', { name: 'Add or log' }).first().click()
+  await page.getByRole('button', { name: /^Log a visit/ }).first().click()
   await page.getByText('Where are you eating?').waitFor({ timeout: 5000 })
   await page.getByRole('button', { name: 'Close', exact: true }).first().click()
   await page.waitForTimeout(600)
@@ -66,11 +68,9 @@ await step('settings and guidebook', async () => {
 // Public pages: anyone with the link (no sign-in)
 await step('public restaurant page', async () => {
   await page.goto(`${url}/r/etobicoke/lantern-pho`, { waitUntil: 'networkidle' })
-  await page.getByRole('heading', { name: 'Lantern Pho' }).waitFor({ timeout: 10000 })
-  await page.getByRole('tab', { name: 'Menu' }).click()
+  await page.getByRole('heading', { name: 'Lantern Pho' }).first().waitFor({ timeout: 10000 })
+  // Round 113: one page with sections that open (no tabs)
   await page.getByText('Beef pho').first().waitFor({ timeout: 5000 })
-  await page.getByRole('tab', { name: 'Info' }).click()
-  await page.getByText('Hours').first().waitFor({ timeout: 5000 })
 })
 await step('unknown restaurant link', async () => {
   await page.goto(`${url}/r/etobicoke/nope`, { waitUntil: 'networkidle' })

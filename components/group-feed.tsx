@@ -5,12 +5,28 @@ import { useState } from 'react'
 import { Bookmark, CalendarDays, CookingPot, House, Star, UserPlus, UtensilsCrossed } from 'lucide-react'
 import { DnCard } from './diner-ui'
 import { Photo, placePhoto, placeEmoji } from './photo-first'
-import type { HomeMeal, Place } from '@/hooks/use-crumbs-data'
+import type { HomeMeal, Place, Profile } from '@/hooks/use-crumbs-data'
 import { useSocial, type Activity } from '@/hooks/use-social'
 import { milestones, onThisDay } from '@/lib/memories'
 import { KINDS, OCCASIONS } from './visits-panel'
 import { ReactionBar, timeAgo } from './social'
 import { Overlay } from './overlay'
+
+/** Who did it, on the photo's corner: their profile photo, or the first letter of their name
+ * (yours too: "You" used to show a Y). */
+function FeedWho({ member, name, me }: { member?: Profile; name: string; me: boolean }) {
+  const label = (member?.display_name || name).trim()
+  return (
+    <span className={me ? 'feed-who feed-who-me' : 'feed-who'}>
+      {member?.avatar_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={member.avatar_url} alt="" referrerPolicy="no-referrer" />
+      ) : (
+        (label[0] ?? '?').toUpperCase()
+      )}
+    </span>
+  )
+}
 
 // Round 105: plain line icons, like the rest of the clean look
 const ICON: Record<string, React.ReactNode> = {
@@ -33,12 +49,15 @@ export function ActivityFeed({
   meals,
   names,
   userId,
+  members = [],
   onSelect,
 }: {
   places: Place[]
   meals: HomeMeal[]
   names: Record<string, string>
   userId?: string
+  /** for each person's photo (or their real initial) on the corner of a row */
+  members?: Profile[]
   onSelect: (place: Place) => void
 }) {
   const social = useSocial()
@@ -100,9 +119,11 @@ export function ActivityFeed({
               alt=""
               className="feed-photo-img"
             />
-            <span className={item.actor === userId ? 'feed-who feed-who-me' : 'feed-who'}>
-              {who.slice(0, 1).toUpperCase()}
-            </span>
+            <FeedWho
+              member={members.find((m) => m.id === item.actor)}
+              name={names[item.actor ?? ''] ?? (item.actor === userId ? '' : who)}
+              me={item.actor === userId}
+            />
           </span>
         ) : (
           <span className="feed-icon" aria-hidden="true">

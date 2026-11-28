@@ -1,4 +1,5 @@
 'use client'
+import { BackOrOpen } from './back-or-open'
 // /r/<city>/<name> for whoever opens the link. Strangers read it; "Save to try" and "Log a visit"
 // need Crumbs, so signed-out visitors are sent to sign in first (and what they wanted is remembered).
 import { StandingChips } from './standing'
@@ -48,11 +49,7 @@ export function PublicRestaurantView({ data }: { data: PublicRestaurant }) {
   return (
     // Round 113: the app's look (off-white page, photo on top, round buttons, sections that open).
     <OnboardPage
-      right={
-        <Link href="/" className="onboard-pill">
-          Open Crumbs
-        </Link>
-      }
+      right={<BackOrOpen />}
     >
       <RestaurantPage data={data} onSave={join} onLog={join} onReport={uid ? report : undefined}
         live={

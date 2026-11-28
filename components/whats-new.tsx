@@ -1,12 +1,45 @@
 'use client'
-// U19 (Round 87): a "What's new" card after an update, once per batch. Bump WHATS_NEW.id and the
-// lines whenever there's something worth telling people about.
-import { useState, useSyncExternalStore } from 'react'
-import { Sparkles, X } from 'lucide-react'
+// U19 (Round 87): What's new. Round 152: it lives in Profile now (a button with a dot while there's
+// something you haven't read) and keeps every update, newest first. Add an entry at the top each update.
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
-export const WHATS_NEW = {
-  id: '2026-11-r120',
-  lines: [
+export type WhatsNewEntry = { id: string; date: string; lines: string[] }
+
+export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: '2026-11-r152',
+    date: 'November 28, 2026',
+    lines: [
+      'Back buttons take you to the screen you came from',
+      'Owners: the printable menu and table tents download as PDFs',
+      'Group activity shows your own photo or initial',
+      'What’s new is here in Profile',
+    ],
+  },
+  {
+    id: '2026-11-r151',
+    date: 'November 27, 2026',
+    lines: [
+      'Wrapped is redesigned: your top cuisines, dishes and places on a podium, and it plays like a story',
+      'Group › Rankings: your group’s top places and dishes',
+      'Decide’s top card changes through the day: tonight’s pick, group polls, challenges, birthdays and a night out',
+      'Trending near you, within the distance you pick',
+      'New near you: places that just opened around you',
+      'Ask a place a question, ask for a dish you want on the menu, and see how a place is doing on Crumbs',
+      'Taste twins, a calendar feed of your plans and an outing collage to share',
+      'Winterlicious places are marked',
+      'Import your saved places from Google Maps',
+      'Photos you add offline upload once you’re back online',
+      'Add your birthday in Settings, and get a heads up before a place you saved closes',
+      'Restaurant events you can plan with your group, and Log visit from a table’s menu',
+      'Bring another group to Crumbs',
+      'Owners: a setup checklist, a year in review, rating over time and your top dish',
+    ],
+  },
+  {
+    id: '2026-11-r120',
+    date: 'November 2026',
+    lines: [
     'A fresh look: a warm off-white page, big titles, and a tab bar that floats',
     'Want to try is a row of photo cards; places you’ve been show “4.5 /5” with a round photo',
     'A place opens on a big photo with its name over it, round buttons (Menu where Share was; Share is under More) and your group’s scores as tiles',
@@ -22,49 +55,59 @@ export const WHATS_NEW = {
     'Shared restaurant pages and public profiles match the rest of the app',
     'Wrapped has a new look for this year',
     'Settings › Accessibility: text size, bold text, higher contrast, solid backgrounds and underlined links',
-  ],
-}
+    ],
+  },
+]
 
 const KEY = 'crumbs-whats-new'
-const subscribe = () => () => {}
+const LATEST = WHATS_NEW[0].id
+const listeners = new Set<() => void>()
+const subscribe = (fn: () => void) => {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
 function readSeen() {
   try {
-    return localStorage.getItem(KEY) === WHATS_NEW.id
+    return localStorage.getItem(KEY) === LATEST
   } catch {
     return true
   }
 }
 
-export function WhatsNew() {
-  // The server can't see this phone's storage, so it draws nothing; the phone then checks.
-  const stored = useSyncExternalStore(subscribe, readSeen, () => true)
-  const [closed, setClosed] = useState(false)
-  const seen = stored || closed
-  if (seen) return null
+/** true once you've opened the latest What's new on this phone */
+export function useWhatsNewSeen() {
+  // The server can't see this phone's storage, so it says seen; the phone then checks.
+  return useSyncExternalStore(subscribe, readSeen, () => true)
+}
+
+export function markWhatsNewSeen() {
+  try {
+    localStorage.setItem(KEY, LATEST)
+  } catch {}
+  listeners.forEach((fn) => fn())
+}
+
+/** The page in Profile: every update, newest first. Opening it marks the latest as read. */
+export function WhatsNewPage() {
+  const [seenBefore] = useState(readSeen)
+  useEffect(markWhatsNewSeen, [])
   return (
-    <div className="surface rise-panel flex flex-col gap-2" role="status">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="card-heading flex items-center gap-2">
-          <Sparkles size={18} className="text-primary" aria-hidden="true" /> What’s new
-        </h2>
-        <button
-          className="icon-btn"
-          aria-label="Got it"
-          onClick={() => {
-            try {
-              localStorage.setItem(KEY, WHATS_NEW.id)
-            } catch {}
-            setClosed(true)
-          }}
-        >
-          <X size={16} />
-        </button>
-      </div>
-      <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
-        {WHATS_NEW.lines.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+    <div className="stagger flex flex-col gap-4">
+      {WHATS_NEW.map((entry, index) => (
+        <section key={entry.id} className="surface flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="card-heading">{entry.date}</h2>
+            {index === 0 && !seenBefore && <span className="whats-new-badge">New</span>}
+          </div>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+            {entry.lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 'use client'
+import { BackOrOpen } from './back-or-open'
 // /u/<handle>: what someone chose to show — name, photo, bio, favourite places and dishes, badges,
 // passport, food map. No email, no groups, no ratings of anyone else. Round 113: the app's look.
 import dynamic from 'next/dynamic'
@@ -35,7 +36,7 @@ export function PublicProfileView({ profile }: { profile: PublicProfile | null }
         ),
     [profile],
   )
-  const open = <Link href="/" className="onboard-pill">Open Crumbs</Link>
+  const open = <BackOrOpen />
   if (!profile)
     return (
       <OnboardPage right={open}>

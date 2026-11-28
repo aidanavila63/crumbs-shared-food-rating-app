@@ -34,6 +34,7 @@ import { MenuLookStudio, Scaled } from './menu-studio'
 import { MenuView } from './menu-view'
 import { Sheet } from './sheet'
 import { PhotoButton } from './photo-button'
+import { PageFrame } from './page-frame'
 import { OsCheck, OsGroup, OsPageHead, OsRow, OsSegmented, OsToggleRow, useWide } from './owner-ui'
 import { dishKey } from '@/lib/restaurants'
 
@@ -123,6 +124,8 @@ export function OwnerTableQr({
   const [logo, setLogo] = useState<string | null>(restaurant?.logo_path ?? null)
   // Round 102: on a computer the studio opens full screen. Round 103: on a phone it opens as its own page.
   const computer = useWide('(min-width: 1024px)')
+  // Round 152: the diners' menu and the print page open here with a Back, not in a new tab
+  const [frame, setFrame] = useState<{ src: string; title: string } | null>(null)
   const [open, setOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
   const close = () => {
@@ -205,6 +208,9 @@ export function OwnerTableQr({
   }
   if (!tools?.city || !tools.slug) return null
   const link = `${siteOrigin()}${restaurantPath(tools.city, tools.slug)}/menu`
+  const menuPath = `${restaurantPath(tools.city, tools.slug)}/menu`
+  const openMenu = (src = menuPath) => setFrame({ src, title: 'What diners see' })
+  const openPrint = () => setFrame({ src: `${menuPath}/print`, title: 'Print' })
   async function make() {
     setBusy(true)
     try {
@@ -232,7 +238,8 @@ export function OwnerTableQr({
       today={today}
       saving={saving}
       onSave={async (next) => { if (await saveDesign(next)) { setDirty(false); if (!computer) setOpen(false) } }}
-      previewLink={link}
+      previewLink={menuPath}
+      onOpenLink={openMenu}
       onDirtyChange={setDirty}
       logoSlot={<PhotoButton path={logo} folder={restaurant.id} supabase={supabase} demo={!!demo} label="Your logo" aspect={1} onChange={saveLogo} />}
     />
@@ -243,6 +250,7 @@ export function OwnerTableQr({
       <div className="os-inner flex min-w-0 flex-col gap-4">
         <OsPageHead back="Table menu" onBack={close} title="Change the look" />
         {studio}
+        {frame && <PageFrame src={frame.src} title={frame.title} onClose={() => setFrame(null)} />}
       </div>
     )
   const lookName = design.mode === 'style' ? styleById(design.style)?.label ?? 'Ready-made' : 'Your own colours'
@@ -265,7 +273,7 @@ export function OwnerTableQr({
             <span className="font-serif text-xl">{lookName}</span>
             <span className="os-sub">{design.mode === 'style' ? `Colourway ${design.way + 1}` : 'Build your own'}</span>
             <button type="button" className="os-pill-btn mt-2 !min-h-10 !px-4" onClick={() => setOpen(true)}>Change the look</button>
-            <a className="os-link !min-h-9" href={link} target="_blank" rel="noopener noreferrer">See what diners see</a>
+            <button type="button" className="os-link !min-h-9" onClick={() => openMenu()}>See what diners see</button>
           </div>
         </div>
       )}
@@ -301,14 +309,14 @@ export function OwnerTableQr({
       )}
       <OsGroup label="For your tables">
         <OsRow icon={<Download size={19} />} title={busy ? 'Making it…' : 'Download table QR'} sub="A poster for each table" onClick={make} right={null} />
-        <OsRow icon={<Printer size={19} />} title="Print table tents or a paper menu" sub="Matches your look" href={`${link}/print`} />
+        <OsRow icon={<Printer size={19} />} title="Table tents and a paper menu" sub="PDFs to print, in your look" onClick={openPrint} />
       </OsGroup>
       {open && computer && studio && createPortal(
         <div className="fixed inset-0 z-[80] flex flex-col bg-[var(--card)]" role="dialog" aria-modal="true" aria-label={`Menu designer for ${name}`}>
           <header className="flex items-center gap-3 border-b border-border px-5 py-3">
             <QrCode size={20} aria-hidden="true" />
             <h2 className="min-w-0 flex-1 truncate font-serif text-xl font-bold">Menu designer · {name}</h2>
-            <a className="text-sm font-semibold text-primary underline" href={`${link}/print`} target="_blank" rel="noopener noreferrer">Print</a>
+            <button type="button" className="text-sm font-semibold text-primary underline" onClick={openPrint}>Print</button>
             <button type="button" className="secondary !min-h-10" onClick={close}>Done</button>
           </header>
           <div className="flex-1 overflow-y-auto">
@@ -317,6 +325,7 @@ export function OwnerTableQr({
         </div>,
         document.body,
       )}
+      {frame && <PageFrame src={frame.src} title={frame.title} onClose={() => setFrame(null)} />}
     </section>
   )
 }

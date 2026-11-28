@@ -52,6 +52,7 @@ export function MenuLookStudio({
   saving,
   onSave,
   previewLink,
+  onOpenLink,
   logoSlot,
   onDirtyChange,
 }: {
@@ -63,6 +64,8 @@ export function MenuLookStudio({
   saving?: boolean
   onSave: (d: MenuDesign) => void
   previewLink?: string
+  /** Round 152: open the preview inside the app (with a Back) instead of a new tab */
+  onOpenLink?: (href: string) => void
   /** the logo upload button (it lives on the restaurant page settings) */
   logoSlot?: React.ReactNode
   /** told when there are unsaved changes (the computer designer asks before closing) */
@@ -261,9 +264,15 @@ export function MenuLookStudio({
       {dirty && <button type="button" className="os-link !text-muted-foreground" onClick={() => setD(initial)}>Undo changes</button>}
       {previewLink && (
         // Round 101: unsaved changes open as a preview of this look (diners still see the saved one)
-        <a className="os-link" href={dirty ? `${previewLink}?preview=${encodePreview(d)}` : previewLink} target="_blank" rel="noopener noreferrer">
-          {dirty ? 'Preview on your menu' : 'See what diners see'}
-        </a>
+        onOpenLink ? (
+          <button type="button" className="os-link" onClick={() => onOpenLink(dirty ? `${previewLink}?preview=${encodePreview(d)}` : previewLink)}>
+            {dirty ? 'Preview on your menu' : 'See what diners see'}
+          </button>
+        ) : (
+          <a className="os-link" href={dirty ? `${previewLink}?preview=${encodePreview(d)}` : previewLink} target="_blank" rel="noopener noreferrer">
+            {dirty ? 'Preview on your menu' : 'See what diners see'}
+          </a>
+        )
       )}
     </div>
   )
