@@ -27,7 +27,7 @@ const NOTIFY_TYPES = [
   ['rating', 'Ratings', 'Maya rated Hana Ramen 5★'],
   ['place', 'New places', 'Maya added Baan Thai'],
   ['dish', 'Dish scores', 'Maya gave Tonkotsu 92/100'],
-  ['craving', 'Cravings', 'Maya is craving ramen'],
+  ['craving', 'Cravings and polls', 'Maya asked: Thai or sushi tonight?'],
   ['mention', 'Mentions', 'Maya mentioned you in a comment'],
   ['reaction', 'Reactions', 'Maya reacted ❤️ to your rating of Hana Ramen'],
   ['restaurant', 'From places you saved', 'Hana Ramen: Half-price gyoza on Tuesdays'],

@@ -271,6 +271,17 @@ async function handlePOST(request: Request) {
     only = [...new Set(owners)].slice(0, 20)
     text = `${who} reacted ${emoji} to ${about}`
     tag = `crumbs-reaction-${target}`
+  } else if (body.type === 'poll') {
+    // #365 (Round 140): a quick poll; only the person who asked can send it, once
+    const { data: poll } = await supabase
+      .from('group_polls')
+      .select('id,group_id,question,created_by')
+      .eq('id', String(body.poll ?? ''))
+      .maybeSingle()
+    if (!poll || poll.created_by !== me.id) return Response.json({ sent: 0 })
+    groupId = poll.group_id
+    text = `${who} asked: ${poll.question}`
+    tag = `crumbs-poll-${poll.id}`
   } else if (body.type === 'craving') {
     // "I'm craving ___": no place involved, just make sure the sender is in that group.
     const what = String(body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)

@@ -7,7 +7,7 @@ import { ChevronRight, Dices, Footprints, Heart, Search, Telescope, Timer } from
 import { toast } from 'sonner'
 import type { Place, PlaceVisit, Profile } from '@/hooks/use-crumbs-data'
 import { placeAverage } from './place-card'
-import { TonightCard } from './tonight-card'
+import { DecideSpot } from './decide-spot'
 import { CravingButton } from './craving-button'
 import { ChallengesCard, GroupGoalsCard } from './goals-cards'
 import { WeatherNudge } from './weather-nudge'
@@ -272,7 +272,21 @@ export function DecideTab({
 
       {!loading && weather && <WeatherNudge places={places} home={home} onSelect={onSelect} />}
 
-      {!loading && <TonightCard places={places} members={members} onOpen={onSelect} home={home} />}
+      {/* #365 / #368 (Round 140): Tonight shares its spot with polls, patios and old favourites */}
+      {!loading && (
+        <DecideSpot
+          places={places}
+          members={members}
+          groupId={groupId}
+          userId={userId}
+          names={names}
+          supabase={supabase}
+          demo={demo}
+          weatherOn={weather}
+          home={home}
+          onOpen={onSelect}
+        />
+      )}
       <button className="primary" onClick={onSurprise}>
         <Dices size={20} /> Surprise us
       </button>

@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 19
+-- Expected refusals: 22
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -19,6 +19,9 @@
 --  17 a signed-in person asks who saved a place
 --  18 a Winterlicious tag from someone not on the restaurant's team
 --  19 someone who isn't an admin tags from the City's list
+--  20 a poll in a group you're not in
+--  21 a vote for an answer the poll doesn't have
+--  22 a vote in someone else's group
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -184,3 +187,29 @@ rollback;
 begin; set local role anon;
 select count(*) from licious_restaurants;
 rollback;
+
+-- #365 (Round 140): quick polls are the group's; one vote each, inside the answers
+\set pg '99999999-0000-0000-0000-0000000001e1'
+\set pp '99999999-0000-0000-0000-0000000001d1'
+delete from groups where id = :'pg';
+insert into groups (id, name, created_by, join_code) values (:'pg', 'r140 polls', :'wa', 'WKPXAM');
+insert into group_members (group_id, user_id, role) values (:'pg', :'wa', 'owner') on conflict do nothing;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wa';
+insert into group_polls (group_id, question, options) values (:'pg', 'Thai or sushi?', array['Thai', 'Sushi']);
+insert into group_poll_votes (poll_id, choice) values ((select id from group_polls where group_id = :'pg'), 1);
+select 1 / (case when (select count(*) from group_poll_votes) = 1 then 1 else 0 end);
+insert into group_poll_votes (poll_id, choice) values ((select id from group_polls where group_id = :'pg'), 0)
+  on conflict (poll_id, user_id) do update set choice = excluded.choice;
+select 1 / (case when (select choice from group_poll_votes) = 0 then 1 else 0 end);
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into group_polls (group_id, question, options) values (:'pg', 'Not my group?', array['a', 'b']);  -- [refusal 20]
+rollback;
+insert into group_polls (id, group_id, question, options, created_by) values (:'pp', :'pg', 'Thai or sushi?', array['Thai', 'Sushi'], :'wa');
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wa';
+insert into group_poll_votes (poll_id, choice) values (:'pp', 3);  -- [refusal 21]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into group_poll_votes (poll_id, choice) values (:'pp', 0);  -- [refusal 22]
+rollback;
+delete from groups where id = :'pg';

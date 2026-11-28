@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Place } from '@/hooks/use-crumbs-data'
 import { currentWeather, fitsNudge, weatherNudge, type Weather } from '@/lib/weather'
 import { ROUGH, locate } from '@/lib/location'
+import { patioPick, patioWeather, spotDay } from '@/lib/spot'
 
 export const WEATHER_KEY = 'crumbs-weather-nudges'
 export const weatherNudgesOn = () => {
@@ -52,7 +53,8 @@ export function WeatherNudge({
         : null,
     [places, nudge],
   )
-  if (!nudge) return null
+  // #368 (Round 140): warm and clear with a patio place goes in the Decide spot instead
+  if (!nudge || (patioWeather(weather) && patioPick(places, spotDay()))) return null
   return (
     <div className="weather-nudge preview-pop">
       <span className="weather-emoji" aria-hidden="true">

@@ -595,5 +595,46 @@ end $$;
 revoke execute on function public.admin_tag_licious(text, text[]) from public, anon;
 grant execute on function public.admin_tag_licious(text, text[]) to authenticated;
 
+-- ============================================================================================
+-- #365 (Round 140): quick polls ("Thai or sushi tonight?"). 2 to 4 answers, open for a day,
+-- one vote each (you can change it). Only the group sees them.
+-- ============================================================================================
+create table if not exists public.group_polls (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups(id) on delete cascade,
+  question text not null check (char_length(btrim(question)) between 3 and 120),
+  options text[] not null check (array_length(options, 1) between 2 and 4),
+  created_by uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now(),
+  closes_at timestamptz not null default now() + interval '1 day'
+);
+create index if not exists group_polls_group_idx on public.group_polls (group_id, created_at desc);
+create table if not exists public.group_poll_votes (
+  poll_id uuid not null references public.group_polls(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  choice smallint not null check (choice between 0 and 3),
+  created_at timestamptz not null default now(),
+  primary key (poll_id, user_id)
+);
+alter table public.group_polls enable row level security;
+alter table public.group_poll_votes enable row level security;
+drop policy if exists polls_read on public.group_polls;
+drop policy if exists polls_add on public.group_polls;
+drop policy if exists polls_delete on public.group_polls;
+create policy polls_read on public.group_polls for select to authenticated using (public.is_group_member(group_id));
+create policy polls_add on public.group_polls for insert to authenticated
+  with check (public.is_group_member(group_id) and created_by = (select auth.uid())
+    and closes_at <= now() + interval '2 days');
+create policy polls_delete on public.group_polls for delete to authenticated using (created_by = (select auth.uid()));
+drop policy if exists poll_votes_read on public.group_poll_votes;
+drop policy if exists poll_votes_own on public.group_poll_votes;
+create policy poll_votes_read on public.group_poll_votes for select to authenticated
+  using (exists (select 1 from public.group_polls p where p.id = poll_id and public.is_group_member(p.group_id)));
+create policy poll_votes_own on public.group_poll_votes for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()) and exists (
+    select 1 from public.group_polls p where p.id = poll_id and public.is_group_member(p.group_id)
+      and p.closes_at > now() and choice < array_length(p.options, 1)));
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

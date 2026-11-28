@@ -1470,3 +1470,13 @@ No SQL.
 - **Group › Rankings** (new tab between Activity and Members): switch Foods / Cuisines, then a chip for every board (Ramen, Burgers, Pizza…; Thai, Japanese…) with at least 2 rated entries. Each board: the top 3 on a podium (photos, a crown on the winner, the blocks rise 3rd → 1st), places 4–10 with bars that grow to their score, and **arrows for what moved since you last looked** (▲2, ▼1, New), remembered on the phone per group. Tap any entry to open the place. Scores follow the group's scale.
 - `lib/boards.ts` (`groupBoards`, `rankMoves`) + test; `components/group-boards.tsx`.
 **Checks:** unit tests; typecheck; eslint 0 errors.
+
+## Round 140 - Decide's top spot takes turns: Tonight, quick polls, patio weather, old favourites (#365 #368) (Nov 28, Claude)
+Aidan: polls "occasionally", switching with Tonight's suggestions, "on a rotation with some others sharing that spot"; the sunny patio nudge mixed in. **SQL: added to `20261206_round124`** (`group_polls`, `group_poll_votes`).
+- **One spot, several cards:** swipe sideways between them (dots underneath); which one leads changes every day (Toronto midnight). Cards: **Tonight?** (as before), **Ask the group**, **Patio at …?**, **Back to …?**.
+- **#365 Quick polls:** on poll days (one in three, groups of 2+) the card suggests one from your list ("Thai or Sushi tonight?"), with Another and Write one (2–4 answers). Asking notifies the group (under "Cravings and polls" in Settings). While a poll is open (a day) it goes first for everyone: tap to vote or change, results show after you vote with initials and bars; the person who asked can end it.
+- **#368 Patio weather:** May to September, 11 am to 8 pm, 18° or warmer and clear: a patio place from your list (or one you liked). Patio = tagged patio/rooftop/terrace or in the name. The old weather line steps aside when this shows.
+- **Back to a favourite:** a place rated 4.3+ you haven't been to in 3 months.
+- `lib/spot.ts` (+ test), `components/decide-spot.tsx`.
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 22 refusals).
+**Not verified:** the poll notification on a phone.
