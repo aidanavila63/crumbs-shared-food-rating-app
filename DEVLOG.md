@@ -1431,7 +1431,7 @@ No SQL.
 - **#241 Setup card** at the top of the owner tools: a ring with how much of the Complete list is done, the list with ticks, and the next step in a line ("For Complete: add your logo.").
 - **#242 Fill in from your website** on the setup card (when the page has a website): reads hours, phone and the rest from the restaurant's own site, as the place page already could (same monthly limit and budget).
 - `lib/standing.ts` (+ test).
-**Checks:** unit tests; typecheck; eslint 0 errors; `restaurant_standing` tried on the test database.
+**Checks:** unit tests; typecheck; eslint 0 errors; `restaurant_standing` tried on the test database. Owner overview checked in the demo (the demo sample is Claimed with the logo missing).
 
 ## Round 136 - Questions, photo requests, menu wishes, special alerts (Nov 27, Claude)
 #280, #282, #284, #354. **SQL: added to `20261206_round124`** (`restaurant_questions`, `restaurant_answers`, `restaurant_wishes`, `restaurant_wish_totals`, `recent_visitors`, `restaurant_savers`, `restaurant_posts.notified_at`, the `photo_request` post kind).

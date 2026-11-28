@@ -10,7 +10,7 @@ import { CHECK_LABEL, TIER_LABEL, nextStep, setupDone, type Standing } from '@/l
 const DEMO: Standing = {
   claimed: true,
   founding: true,
-  tier: 'complete',
+  tier: 'claimed',
   checks: { hours: true, phone: true, logo: false, menu: true },
   dishes: 12,
   tips: 2,
