@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 23
+-- Expected refusals: 31
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -23,6 +23,14 @@
 --  21 a vote for an answer the poll doesn't have
 --  22 a vote in someone else's group
 --  23 someone off the restaurant's team opens its year in review
+--  24 a birthday with a year in it
+--  25 a signed-in person asks for the day's birthdays
+--  26 a signed-in person asks for the closure list
+--  27 someone off the team opens a restaurant's trend
+--  28 someone who isn't an admin opens the unclaimed trending list
+--  29 someone off the team opens the rating over time
+--  30 an event without a date
+--  31 a group link written straight into the table
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -244,3 +252,47 @@ begin
   if got->>'groups' <> '3' or (got->>'score')::numeric <> 4.6 then raise exception 'top dish: %', got; end if;
   delete from public.groups where name like 'r143 %';
 end $$;
+
+-- #374 / #379 (Round 144): birthdays are month-day only; the daily lists are the server's
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+update profiles set birthday = '11-28' where id = :'wb';
+update profiles set birthday = '1990-11-28' where id = :'wb';  -- [refusal 24]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.birthdays_on(current_date);  -- [refusal 25]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.closures_to_alert();  -- [refusal 26]
+rollback;
+do $$
+declare got jsonb; g uuid := gen_random_uuid();
+begin
+  insert into public.groups (id, name, created_by, join_code) values (g, 'r144 bday', '99999999-0000-0000-0000-0000000001a1', 'BDAYXQ');
+  insert into public.group_members (group_id, user_id, role) values (g, '99999999-0000-0000-0000-0000000001a1', 'owner'), (g, '99999999-0000-0000-0000-0000000001a2', 'member');
+  update public.profiles set birthday = '02-29' where id = '99999999-0000-0000-0000-0000000001a1';
+  got := public.birthdays_on(date '2027-02-28');
+  if not exists (select 1 from jsonb_array_elements(got) e where e->>'group_id' = g::text and e->'tell' ? '99999999-0000-0000-0000-0000000001a2') then
+    raise exception 'birthdays_on: %', got;
+  end if;
+  update public.profiles set birthday = null where id = '99999999-0000-0000-0000-0000000001a1';
+  delete from public.groups where id = g;
+end $$;
+
+-- #378 / #376 (Round 145): trends for owners and admins only
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.restaurant_trend((select id from restaurants limit 1));  -- [refusal 27]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.admin_trending_unclaimed();  -- [refusal 28]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_rating_trend((select id from restaurants limit 1));  -- [refusal 29]
+rollback;
+-- #383 (Round 146): an event needs its date
+begin;
+insert into restaurant_posts (restaurant_id, kind, title) values ((select id from restaurants limit 1), 'event', 'Trivia');  -- [refusal 30]
+rollback;
+-- #386 (Round 147): only the new group's maker links it, only to a group they're not in
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into group_referrals (new_group, from_group) values (gen_random_uuid(), gen_random_uuid());  -- [refusal 31]
+rollback;

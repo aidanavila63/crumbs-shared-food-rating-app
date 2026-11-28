@@ -6,19 +6,47 @@ import type { Weather } from './weather.ts'
 import { hasPatio } from './weather.ts'
 import { average5 } from './ratings.ts'
 
-export type SpotKind = 'tonight' | 'poll' | 'patio' | 'again'
+export type SpotKind = 'tonight' | 'poll' | 'patio' | 'again' | 'birthday' | 'late'
 
 /** Day number in Toronto, so the turn changes at midnight there. */
 export const spotDay = (now = new Date()) =>
   Math.floor(new Date(now.toLocaleString('en-US', { timeZone: 'America/Toronto' })).getTime() / 864e5)
 
-/** Today's order: an open poll first; otherwise the list turned by the day. */
+/** Today's order: a birthday first, then an open poll; the rest turned by the day. Night out
+ *  leads after 9 pm. */
 export function spotOrder(available: SpotKind[], day: number, openPoll: boolean) {
   if (!available.length) return []
-  const rest = available.filter((k) => !(openPoll && k === 'poll'))
+  const first: SpotKind[] = []
+  if (available.includes('birthday')) first.push('birthday')
+  if (openPoll && available.includes('poll')) first.push('poll')
+  if (available.includes('late')) first.push('late')
+  const rest = available.filter((k) => !first.includes(k))
+  if (!rest.length) return first
   const start = day % rest.length
-  const turned = [...rest.slice(start), ...rest.slice(0, start)]
-  return openPoll ? (['poll', ...turned] as SpotKind[]) : turned
+  return [...first, ...rest.slice(start), ...rest.slice(0, start)]
+}
+
+/** #380 (Round 144): Night out runs 9 pm to 2 am (the same window as the Night out filter). */
+export const nightOut = (now = new Date()) => now.getHours() >= 21 || now.getHours() < 2
+
+/** Up to 3 places for tonight: open now (or tagged late night), from your list or rated 4+. */
+export function lateNightPicks(places: Place[], isOpen: (p: Place) => boolean | null) {
+  const good = (p: Place) => p.status === 'Want to try' || average5(p.place_ratings) >= 4
+  const late = (p: Place) => (p.tags ?? []).some((t) => /late night/i.test(t))
+  return places
+    .filter((p) => good(p) && (isOpen(p) === true || (isOpen(p) === null && late(p))))
+    .sort((a, b) => Number(b.status === 'Want to try') - Number(a.status === 'Want to try') || average5(b.place_ratings) - average5(a.place_ratings))
+    .slice(0, 3)
+}
+
+/** #374 (Round 144): someone's 3 favourite places in this group, by their own score. */
+export function favouritesOf(places: Place[], userId: string) {
+  return places
+    .map((p) => ({ place: p, mine: p.place_ratings.find((r) => r.user_id === userId) }))
+    .filter((x): x is { place: Place; mine: NonNullable<typeof x.mine> } => !!x.mine)
+    .sort((a, b) => (b.mine.points ?? b.mine.score * 20) - (a.mine.points ?? a.mine.score * 20))
+    .slice(0, 3)
+    .map((x) => x.place)
 }
 
 /** Suggesting a new poll is for now and then: one day in three. */

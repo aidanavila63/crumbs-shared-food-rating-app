@@ -210,6 +210,8 @@ export type Profile = {
   handle?: string | null
   /** #135 guests can look but not change anything */
   role?: 'owner' | 'admin' | 'member' | 'guest' | null
+  /** #374 (Round 144) "MM-DD", no year; group-mates see it */
+  birthday?: string | null
   /** #190 when they joined this group */
   joined_at?: string | null
   /** #181 hottest spice that's fine (0-3, null = anything) */

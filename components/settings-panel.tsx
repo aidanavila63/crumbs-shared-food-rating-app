@@ -2,6 +2,7 @@
 import { SuggestionBox } from './suggestion-box'
 import { BlockedCard } from './block-button'
 import { CalendarLink } from './calendar-link'
+import { BirthdayField } from './birthday-field'
 import { buildLabel } from './site-notice'
 import { useState } from 'react'
 import { FileUp, LogOut } from 'lucide-react'
@@ -359,6 +360,8 @@ export function SettingsPanel({
             {saving === 'name' ? 'Saving…' : 'Save'}
           </button>
         </div>
+        {/* #374 (Round 144) */}
+        <BirthdayField userId={userId} supabase={supabase} demo={demo} value={profile?.birthday ?? null} onProfile={onProfile} />
       </section>
 
       <PreferencesCard

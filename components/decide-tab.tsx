@@ -9,6 +9,7 @@ import type { Place, PlaceVisit, Profile } from '@/hooks/use-crumbs-data'
 import { placeAverage } from './place-card'
 import { DecideSpot } from './decide-spot'
 import { NewNearby } from './new-nearby'
+import { LastChance } from './last-chance'
 import { CravingButton } from './craving-button'
 import { ChallengesCard, GroupGoalsCard } from './goals-cards'
 import { WeatherNudge } from './weather-nudge'
@@ -475,6 +476,8 @@ export function DecideTab({
         </button>
       )}
 
+      {/* #379 (Round 144) */}
+      <LastChance groupId={groupId} places={allPlaces} supabase={supabase} demo={demo} onSelect={onSelect} />
       {/* #367 (Round 141) */}
       <NewNearby places={allPlaces} home={home} demo={demo} />
 

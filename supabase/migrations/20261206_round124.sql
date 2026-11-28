@@ -724,5 +724,252 @@ $$;
 revoke execute on function public.restaurant_top_dish(uuid) from public;
 grant execute on function public.restaurant_top_dish(uuid) to anon, authenticated;
 
+-- ============================================================================================
+-- #374 (Round 144): birthdays, month and day only (no year), if you add one. Your groups see it,
+-- so they get your favourites the day before.
+-- ============================================================================================
+alter table public.profiles add column if not exists birthday text
+  check (birthday is null or birthday ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+create or replace function public.group_profiles(target_group uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_group_member(target_group) then
+    coalesce((select jsonb_agg(jsonb_build_object(
+        'id', p.id, 'display_name', p.display_name, 'avatar_url', p.avatar_url, 'created_at', p.created_at,
+        'avoid', p.avoid, 'spice_max', p.spice_max, 'restaurant_owner', p.restaurant_owner,
+        'profile_public', p.profile_public, 'handle', case when p.profile_public then p.handle end,
+        'birthday', p.birthday))
+      from public.group_members m join public.profiles p on p.id = m.user_id
+     where m.group_id = target_group), '[]'::jsonb)
+  else '[]'::jsonb end
+$$;
+revoke execute on function public.group_profiles(uuid) from public, anon;
+grant execute on function public.group_profiles(uuid) to authenticated;
+
+-- for the daily job: whose birthday is on `day` (Feb 29 birthdays count on Feb 28 in other years),
+-- who to tell (their group-mates in shared groups) and the 3 places they rate highest there
+create or replace function public.birthdays_on(day date)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with md as (select to_char(day, 'MM-DD') as d,
+                     (extract(month from day) = 2 and extract(day from day) = 28
+                      and not (extract(year from day)::int % 4 = 0)) as feb28),
+  who as (
+    select p.id, p.display_name from public.profiles p, md
+     where p.birthday = md.d or (md.feb28 and p.birthday = '02-29')
+  )
+  select coalesce(jsonb_agg(row), '[]'::jsonb) from (
+    select jsonb_build_object(
+      'user_id', who.id, 'name', who.display_name, 'group_id', g.id,
+      'tell', (select coalesce(jsonb_agg(m2.user_id), '[]') from public.group_members m2
+                 where m2.group_id = g.id and m2.user_id <> who.id),
+      'favourites', (select coalesce(jsonb_agg(name), '[]') from (
+                       select pl.name from public.place_ratings r join public.places pl on pl.id = r.place_id
+                        where r.user_id = who.id and pl.group_id = g.id and not coalesce(r.draft, false)
+                        order by coalesce(r.points, r.score * 20) desc limit 3) f)) as row
+      from who
+      join public.group_members m on m.user_id = who.id
+      join public.groups g on g.id = m.group_id and not coalesce(g.is_personal, false)
+  ) rows
+$$;
+revoke execute on function public.birthdays_on(date) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.birthdays_on(date) to service_role;
+  end if;
+end $$;
+
+-- ============================================================================================
+-- #379 (Round 144): last chance. A saved place that closed for good, says it's closing, or that
+-- 2+ groups said looked closed: the groups with it on their list hear once (per kind).
+-- ============================================================================================
+create table if not exists public.closure_alerts (
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  kind text not null check (kind in ('closed', 'closing', 'maybe')),
+  created_at timestamptz not null default now(),
+  primary key (restaurant_id, kind)
+);
+alter table public.closure_alerts enable row level security;
+create or replace function public.closures_to_alert()
+returns jsonb language sql stable security definer set search_path = public as $$
+  with c as (
+    select r.id, r.name,
+           case when r.business_status = 'CLOSED_PERMANENTLY' and r.updated_at > now() - interval '14 days' then 'closed'
+                when r.owner_verified and r.owner_notice ->> 'kind' = 'closed' then 'closing'
+                when public.maybe_closed(r.id) is not null then 'maybe' end as kind
+      from public.restaurants r
+     where exists (select 1 from public.places p where p.restaurant_id = r.id and p.status = 'Want to try')
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'restaurant_id', c.id, 'name', c.name, 'kind', c.kind,
+           'people', (select coalesce(jsonb_agg(distinct m.user_id), '[]') from public.places p
+                        join public.group_members m on m.group_id = p.group_id
+                       where p.restaurant_id = c.id and p.status = 'Want to try'))), '[]'::jsonb)
+    from c
+   where c.kind is not null
+     and not exists (select 1 from public.closure_alerts a where a.restaurant_id = c.id and a.kind = c.kind)
+$$;
+revoke execute on function public.closures_to_alert() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.closures_to_alert() to service_role;
+  end if;
+end $$;
+-- in the app: your group's want-to-try places with a closing signal
+create or replace function public.last_chance(target_group uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_group_member(target_group) then
+    coalesce((select jsonb_agg(jsonb_build_object('place_id', p.id, 'kind', k.kind, 'until', k.until))
+      from public.places p join public.restaurants r on r.id = p.restaurant_id
+      cross join lateral (select
+          case when r.business_status = 'CLOSED_PERMANENTLY' then 'closed'
+               when r.owner_verified and r.owner_notice ->> 'kind' = 'closed' then 'closing'
+               when public.maybe_closed(r.id) is not null then 'maybe' end as kind,
+          case when r.owner_verified and r.owner_notice ->> 'kind' = 'closed' then r.owner_notice ->> 'at' end as until) k
+     where p.group_id = target_group and p.status = 'Want to try' and k.kind is not null), '[]'::jsonb)
+  else '[]'::jsonb end
+$$;
+revoke execute on function public.last_chance(uuid) from public, anon;
+grant execute on function public.last_chance(uuid) to authenticated;
+
+-- ============================================================================================
+-- #378 (Round 145): trending. Restaurants that 3+ groups saved or visited in the last 30 days,
+-- near a point, busiest first; for owners, how they're doing against the 30 days before; for
+-- admins, trending places nobody has claimed yet (worth a hello).
+-- ============================================================================================
+create or replace function public.trend_counts(since timestamptz, until timestamptz)
+returns table (restaurant_id uuid, groups bigint)
+language sql stable security definer set search_path = public as $$
+  select p.restaurant_id, count(distinct p.group_id)
+    from public.places p
+   where p.restaurant_id is not null
+     and (p.created_at >= since and p.created_at < until
+          or exists (select 1 from public.place_visits v where v.place_id = p.id
+                      and v.visited_on >= since::date and v.visited_on < until::date))
+   group by 1
+$$;
+revoke execute on function public.trend_counts(timestamptz, timestamptz) from public, anon, authenticated;
+
+create or replace function public.trending_near(lat double precision, lng double precision, km double precision default 5)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(row order by (row ->> 'groups')::int desc), '[]'::jsonb) from (
+    select jsonb_build_object('restaurant_id', r.id, 'name', r.name, 'cuisine', r.cuisine,
+             'address', r.formatted_address, 'latitude', r.latitude, 'longitude', r.longitude,
+             'groups', t.groups) as row
+      from public.trend_counts(now() - interval '30 days', now()) t
+      join public.restaurants r on r.id = t.restaurant_id
+     where t.groups >= 3 and r.latitude is not null
+       and coalesce(r.business_status, 'OPERATIONAL') <> 'CLOSED_PERMANENTLY'
+       and 6371 * 2 * asin(sqrt(power(sin(radians(r.latitude - lat) / 2), 2)
+             + cos(radians(lat)) * cos(radians(r.latitude)) * power(sin(radians(r.longitude - lng) / 2), 2))) <= least(km, 25)
+     order by t.groups desc limit 12) x
+$$;
+revoke execute on function public.trending_near(double precision, double precision, double precision) from public, anon;
+grant execute on function public.trending_near(double precision, double precision, double precision) to authenticated;
+
+create or replace function public.restaurant_trend(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.manages_restaurant(target) or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  return jsonb_build_object(
+    'now', coalesce((select groups from public.trend_counts(now() - interval '30 days', now()) where restaurant_id = target), 0),
+    'before', coalesce((select groups from public.trend_counts(now() - interval '60 days', now() - interval '30 days') where restaurant_id = target), 0));
+end $$;
+revoke execute on function public.restaurant_trend(uuid) from public, anon;
+grant execute on function public.restaurant_trend(uuid) to authenticated;
+
+create or replace function public.admin_trending_unclaimed()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_crumbs_admin() then raise exception 'Admins only'; end if;
+  return (select coalesce(jsonb_agg(row order by (row ->> 'groups')::int desc), '[]'::jsonb) from (
+    select jsonb_build_object('restaurant_id', r.id, 'name', r.name, 'address', r.formatted_address,
+             'website', r.website, 'phone', r.phone, 'groups', t.groups,
+             'before', coalesce(b.groups, 0)) as row
+      from public.trend_counts(now() - interval '30 days', now()) t
+      join public.restaurants r on r.id = t.restaurant_id
+      left join public.trend_counts(now() - interval '60 days', now() - interval '30 days') b on b.restaurant_id = t.restaurant_id
+     where t.groups >= 3
+       and not exists (select 1 from public.restaurant_managers m where m.restaurant_id = r.id)
+     order by t.groups desc limit 30) x);
+end $$;
+revoke execute on function public.admin_trending_unclaimed() from public, anon;
+grant execute on function public.admin_trending_unclaimed() to authenticated;
+
+-- ============================================================================================
+-- #376 (Round 145): an owner's rating over time: the average by quarter for the last two years,
+-- once 3+ groups rated in that quarter.
+-- ============================================================================================
+create or replace function public.owner_rating_trend(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.manages_restaurant(target) or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('quarter', q, 'rating', rating, 'groups', groups) order by q), '[]'::jsonb)
+    from (select to_char(date_trunc('quarter', r.updated_at), 'YYYY-"Q"Q') as q,
+                 round(avg(coalesce(r.points, r.score * 20)) / 20.0, 2) as rating,
+                 count(distinct pl.group_id) as groups
+            from public.place_ratings r join public.places pl on pl.id = r.place_id
+           where pl.restaurant_id = target and not coalesce(r.draft, false)
+             and r.updated_at > date_trunc('quarter', now()) - interval '21 months'
+           group by 1 having count(distinct pl.group_id) >= 3) x);
+end $$;
+revoke execute on function public.owner_rating_trend(uuid) from public, anon;
+grant execute on function public.owner_rating_trend(uuid) to authenticated;
+
+-- ============================================================================================
+-- #383 (Round 146): events (live music, trivia, a tasting) with a date and time. Shown on the
+-- page until they start; groups can turn one into a plan.
+-- ============================================================================================
+alter table public.restaurant_posts add column if not exists event_at timestamptz;
+alter table public.restaurant_posts drop constraint if exists restaurant_posts_kind_check;
+alter table public.restaurant_posts add constraint restaurant_posts_kind_check
+  check (kind in ('news', 'special', 'limited', 'closure', 'photo_request', 'event'));
+alter table public.restaurant_posts drop constraint if exists restaurant_posts_event_ok;
+alter table public.restaurant_posts add constraint restaurant_posts_event_ok
+  check (kind <> 'event' or event_at is not null);
+
+-- ============================================================================================
+-- #386 (Round 147): bringing another group to Crumbs. A group made from someone's "Bring a
+-- group" link is linked to theirs; once the new group logs its first visit, both groups can use
+-- the Connected badge.
+-- ============================================================================================
+create table if not exists public.group_referrals (
+  new_group uuid primary key references public.groups(id) on delete cascade,
+  from_group uuid not null references public.groups(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now(),
+  check (new_group <> from_group)
+);
+alter table public.group_referrals enable row level security;
+drop policy if exists group_referrals_read on public.group_referrals;
+create policy group_referrals_read on public.group_referrals for select to authenticated
+  using (public.is_group_member(new_group) or public.is_group_member(from_group));
+create or replace function public.record_group_referral(from_group uuid, new_group uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return false; end if;
+  if not exists (select 1 from public.groups g where g.id = new_group and g.created_by = auth.uid()
+                   and g.created_at > now() - interval '7 days' and not coalesce(g.is_personal, false)) then return false; end if;
+  if not exists (select 1 from public.groups g where g.id = from_group) or from_group = new_group then return false; end if;
+  if public.is_group_member(from_group) then return false; end if;
+  insert into public.group_referrals (new_group, from_group) values (new_group, from_group) on conflict do nothing;
+  return true;
+end $$;
+revoke execute on function public.record_group_referral(uuid, uuid) from public, anon;
+grant execute on function public.record_group_referral(uuid, uuid) to authenticated;
+-- the groups this one brought (that logged a visit) and the one that brought it
+create or replace function public.group_connections(target uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_group_member(target) then jsonb_build_object(
+    'brought', (select count(*) from public.group_referrals r where r.from_group = target
+                  and exists (select 1 from public.places p join public.place_visits v on v.place_id = p.id where p.group_id = r.new_group)),
+    'waiting', (select count(*) from public.group_referrals r where r.from_group = target
+                  and not exists (select 1 from public.places p join public.place_visits v on v.place_id = p.id where p.group_id = r.new_group)),
+    'from', (select g.name from public.group_referrals r join public.groups g on g.id = r.from_group where r.new_group = target),
+    'active', exists (select 1 from public.group_referrals r where r.new_group = target
+                  and exists (select 1 from public.places p join public.place_visits v on v.place_id = p.id where p.group_id = target)))
+  end
+$$;
+revoke execute on function public.group_connections(uuid) from public, anon;
+grant execute on function public.group_connections(uuid) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

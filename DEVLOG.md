@@ -1508,3 +1508,12 @@ No SQL.
 
 ## To revisit: #361 Crumbs Crawl (Aidan's own event, Nov 28)
 Aidan: yes, but later. Notes for when we pick it up: it should be **near the group** (or a distance the group sets), not one city-wide list, and it needs **criteria** for which places get in (to decide: rating, number of groups, owner opt-in, open during the event, price range). Ideas from the pitch: a week with 10–15 spots, passport stamps for visiting them, a group leaderboard, owners join for free. The Winterlicious tables (`licious_events`, `licious_restaurants`) are a starting point.
+
+## Round 144 - Birthdays (#374), Night out card (#380), Last chance (#379) (Nov 28, Claude)
+**SQL: added to `20261206_round124`** — this round's (`profiles.birthday`, `group_profiles` with birthday, `birthdays_on`, `closure_alerts`, `closures_to_alert`, `last_chance`) and, written at the same time, Rounds 145–147's (`trend_counts`, `trending_near`, `restaurant_trend`, `admin_trending_unclaimed`, `owner_rating_trend`, the `event` post kind with `event_at`, `group_referrals`, `record_group_referral`, `group_connections`).
+- **#374 Birthdays:** Settings › Your profile › Birthday (month and day, no year; your groups see it). Up to 3 days before, the Decide spot leads with "It's Maya's birthday tomorrow 🎂" and her 3 favourite places in the group (by her own scores). The daily job sends the group one notification the day before with her favourites (under Plan reminders). Feb 29 birthdays count on Feb 28 in other years. Privacy text: birthday added to Account details.
+- **#380 Night out:** the For dinner and Night out filters already existed (Rounds 91–92). New: from 9 pm to 2 am the Decide spot leads with a dark **Still open tonight** card: up to 3 places open now (or tagged Late night when hours are unknown), from your list or rated 4+.
+- **#379 Last chance:** a place on your Want to try list that closed for good (in the last 2 weeks), whose owner posted that it's closing, or that 2+ groups said looked closed. The groups with it on their list get one notification for each (under From places you saved), and For you shows a **Last chance** card.
+- `lib/birthday.ts`, `nightOut` / `lateNightPicks` / `favouritesOf` in `lib/spot.ts` (+ tests); `components/birthday-field.tsx`, `components/last-chance.tsx`; daily job chores `birthdays` and `last_chance`.
+**Checks:** unit tests; typecheck; eslint 0 errors; database tests 57 of 57 (`round124_test` now expects 31 refusals, plus a Feb 29 birthday check).
+**Not verified:** the daily notifications (need the cron run with push keys).

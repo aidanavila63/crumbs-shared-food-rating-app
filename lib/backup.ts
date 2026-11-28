@@ -53,6 +53,8 @@ export const BACKUP_TABLES = [
   'licious_restaurants',
   'group_polls', // #365 (Round 140)
   'group_poll_votes',
+  'closure_alerts', // #379 (Round 144)
+  'group_referrals', // #386 (Round 147)
   'recipe_saves',
   'activity',
   'reactions',

@@ -2,3 +2,8 @@
 export function yesterdayInToronto(now = Date.now()) {
   return new Date(now - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' })
 }
+
+/** #374 (Round 144) */
+export function tomorrowInToronto(now = Date.now()) {
+  return new Date(now + 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' })
+}

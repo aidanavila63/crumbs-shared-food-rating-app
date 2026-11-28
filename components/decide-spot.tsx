@@ -4,10 +4,12 @@
 // and a favourite you haven't been back to. Swipe sideways for the others; which one leads
 // changes each day.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BarChart3, Sun, Undo2 } from 'lucide-react'
+import { BarChart3, Cake, Moon, Sun, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Place, Profile } from '@/hooks/use-crumbs-data'
-import { againPick, patioPick, patioWeather, pollDay, pollIdea, spotDay, spotOrder, type SpotKind } from '@/lib/spot'
+import { againPick, favouritesOf, lateNightPicks, nightOut, patioPick, patioWeather, pollDay, pollIdea, spotDay, spotOrder, type SpotKind } from '@/lib/spot'
+import { comingBirthdays, whenText } from '@/lib/birthday'
+import { openStatus } from '@/lib/place-info'
 import { currentWeather, type Weather } from '@/lib/weather'
 import { ROUGH, locate } from '@/lib/location'
 import { haptic } from '@/lib/motion'
@@ -101,14 +103,20 @@ export function DecideSpot({
   const weather = useWeather(home, weatherOn)
   const patio = useMemo(() => (patioWeather(weather) ? patioPick(places, day) : null), [weather, places, day])
   const again = useMemo(() => againPick(places, day), [places, day])
+  // #374 / #380 (Round 144)
+  const birthday = useMemo(() => comingBirthdays(members, userId, new Date())[0] ?? null, [members, userId])
+  const birthdayPlaces = useMemo(() => (birthday ? favouritesOf(places, birthday.member.id) : []), [birthday, places])
+  const late = useMemo(() => (nightOut() ? lateNightPicks(places, (p) => openStatus(p.opening_hours)?.open ?? null) : []), [places])
   const solo = members.length < 2
   const order = useMemo(() => {
     const available: SpotKind[] = ['tonight']
     if (!solo && (poll || pollDay(day))) available.push('poll')
     if (patio) available.push('patio')
     if (again) available.push('again')
+    if (birthday) available.push('birthday')
+    if (late.length) available.push('late')
     return spotOrder(available, day, !!poll)
-  }, [solo, poll, day, patio, again])
+  }, [solo, poll, day, patio, again, birthday, late])
 
   const track = useRef<HTMLDivElement>(null)
   const [count, setCount] = useState(0)
@@ -156,6 +164,27 @@ export function DecideSpot({
             )}
             {kind === 'patio' && patio && weather && <PatioCard place={patio} temp={Math.round(weather.temp)} onOpen={onOpen} />}
             {kind === 'again' && again && <AgainCard place={again.place} months={again.months} onOpen={onOpen} />}
+            {kind === 'birthday' && birthday && (
+              <ListCard
+                icon={<Cake size={14} aria-hidden="true" />}
+                label={`Birthday ${whenText(birthday.days)}`}
+                title={`It's ${birthday.member.display_name}'s birthday ${whenText(birthday.days)} 🎂`}
+                sub={birthdayPlaces.length ? 'Their favourites here:' : 'Pick somewhere they’ll love.'}
+                places={birthdayPlaces}
+                onOpen={onOpen}
+              />
+            )}
+            {kind === 'late' && (
+              <ListCard
+                icon={<Moon size={14} aria-hidden="true" />}
+                label="Night out"
+                title="Still open tonight"
+                sub="From your list and places you rate 4 or more."
+                places={late}
+                onOpen={onOpen}
+                dark
+              />
+            )}
           </div>
         ))}
       </div>
@@ -346,5 +375,42 @@ function AgainCard({ place, months, onOpen }: { place: Place; months: number; on
         <span className="text-sm text-white/85">You loved it. Last time was {months} months ago.</span>
       </span>
     </button>
+  )
+}
+
+function ListCard({
+  icon,
+  label,
+  title,
+  sub,
+  places,
+  onOpen,
+  dark = false,
+}: {
+  icon: React.ReactNode
+  label: string
+  title: string
+  sub: string
+  places: Place[]
+  onOpen: (place: Place) => void
+  dark?: boolean
+}) {
+  return (
+    <div className={`spot-card ${dark ? 'spot-night' : 'spot-party'}`}>
+      <p className={`spot-label ${dark ? 'spot-label-light' : ''}`}>
+        {icon} {label}
+      </p>
+      <p className="spot-title">{title}</p>
+      <p className={`text-sm ${dark ? 'text-white/80' : 'text-muted-foreground'}`}>{sub}</p>
+      <div className="mt-1 flex flex-col gap-2">
+        {places.map((p) => (
+          <button key={p.id} className="spot-row" onClick={() => onOpen(p)}>
+            <Photo path={placePhoto(p)} seed={p.name} emoji={placeEmoji(p)} alt="" className="spot-row-photo" />
+            <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
+            <span className="text-xs opacity-75">{p.cuisine}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }

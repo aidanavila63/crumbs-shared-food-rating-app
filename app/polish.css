@@ -1403,3 +1403,9 @@ html[data-motion='off'] .board-card, html[data-motion='off'] .board-card * { ani
 .oy-ring > span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: var(--card); font-weight: 800; }
 html[data-motion='off'] .oy-bar-fill { animation: none; }
 .top-dish { margin: 0; display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, #f2b134 18%, var(--card)); font-size: 0.85rem; }
+.spot-party { background: linear-gradient(160deg, color-mix(in srgb, #f4b6c2 40%, var(--card)), var(--card) 65%); }
+.spot-night { background: radial-gradient(120% 90% at 90% 0%, #3b2a5c, #15121f 70%); color: #fff; }
+.spot-night .spot-label { color: #f2b134; }
+.spot-row { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, transparent); text-align: left; }
+.spot-night .spot-row { background: rgb(255 255 255 / 10%); color: #fff; }
+.spot-row-photo { position: relative; width: 40px; height: 40px; flex: none; border-radius: 10px; overflow: hidden; }

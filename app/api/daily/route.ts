@@ -19,7 +19,7 @@ import { limitAlerts, type LimitReport } from '@/lib/limits'
 import { isMonthEnd, leftoverAi, processMenuQueue } from '@/lib/menu-queue'
 import { recordJob } from '@/lib/jobs'
 import { keepErrors } from '@/lib/server-errors'
-import { yesterdayInToronto } from '@/lib/rate-nudge'
+import { tomorrowInToronto, yesterdayInToronto } from '@/lib/rate-nudge'
 import { RSVP_ACTIONS, type Act, type NoteAction } from '@/lib/notification-actions'
 
 export const runtime = 'nodejs'
@@ -88,6 +88,12 @@ async function handleGET(request: Request) {
 
     // #317 Yesterday's visits with no score: one nudge each, opening the place.
     await chore('rate_nudges', () => nudgeRatings(db))
+
+    // #374 (Round 144): a group-mate's birthday tomorrow, with their favourites.
+    await chore('birthdays', () => birthdayHeadsUp(db))
+
+    // #379 (Round 144): a place on your list closed, is closing, or looked closed to 2+ groups.
+    await chore('last_chance', () => lastChance(db))
 
     // Round 77: Recently deleted keeps things 30 days.
     await chore('deleted_purged', async () => {
@@ -187,6 +193,48 @@ async function nudgeRatings(db: any) {
       body: 'Tap to give it a score.',
       tag: `crumbs-${visit.place_id}`, // opens the place (public/sw.js)
     })
+  }
+  return sent
+}
+
+/** Phones for these people that have this kind of notification on (and aren't in quiet hours). */
+async function pushKind(db: any, kind: string, people: string[], message: { title: string; body: string; tag: string }) {
+  if (!people.length || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0
+  const { data, error } = await db.rpc('push_targets', { kind, target_group: null, people, sender: null })
+  if (error) throw new Error(error.message)
+  const ids = [...new Set(((data ?? []) as { user_id: string }[]).map((t) => t.user_id))]
+  return pushTo(db, ids, message)
+}
+
+async function birthdayHeadsUp(db: any) {
+  const { data, error } = await db.rpc('birthdays_on', { day: tomorrowInToronto() })
+  if (error) throw new Error(error.message)
+  let sent = 0
+  for (const b of (data ?? []) as { user_id: string; name: string; group_id: string; tell: string[]; favourites: string[] }[]) {
+    const fav = b.favourites.length ? ` Their favourites: ${b.favourites.join(', ')}.` : ''
+    sent += await pushKind(db, 'plan', b.tell, {
+      title: `${b.name}'s birthday is tomorrow 🎂`,
+      body: `Make a plan?${fav}`,
+      tag: `crumbs-birthday-${b.user_id}`,
+    })
+  }
+  return sent
+}
+
+async function lastChance(db: any) {
+  const { data, error } = await db.rpc('closures_to_alert')
+  if (error) throw new Error(error.message)
+  let sent = 0
+  for (const c of (data ?? []) as { restaurant_id: string; name: string; kind: string; people: string[] }[]) {
+    const { error: saveError } = await db.from('closure_alerts').insert({ restaurant_id: c.restaurant_id, kind: c.kind })
+    if (saveError) continue // already told (another run got there first)
+    const body =
+      c.kind === 'closed'
+        ? `${c.name} has closed for good. It's still on your list.`
+        : c.kind === 'closing'
+          ? `${c.name} says it's closing. Last chance to go.`
+          : `People from 2 groups said ${c.name} looked closed. Check before you go.`
+    sent += await pushKind(db, 'restaurant', c.people, { title: 'Last chance', body, tag: `crumbs-closing-${c.restaurant_id}` })
   }
   return sent
 }

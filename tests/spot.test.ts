@@ -34,3 +34,17 @@ test('againPick finds a loved place you have not been back to', () => {
   assert.equal(hit?.place.name, 'Hana')
   assert.equal(hit?.months, 7)
 })
+
+test('birthday and night out lead the spot', async () => {
+  const { favouritesOf, lateNightPicks, nightOut } = await import('../lib/spot.ts')
+  assert.deepEqual(spotOrder(['tonight', 'late', 'birthday', 'again'], 1, false), ['birthday', 'late', 'again', 'tonight'])
+  assert.equal(nightOut(new Date('2026-11-28T22:30:00')), true)
+  assert.equal(nightOut(new Date('2026-11-28T18:30:00')), false)
+  const open = p('Open', { status: 'Want to try' })
+  const tagged = p('Bar', { status: 'Want to try', tags: ['Late night'] })
+  const shut = p('Shut', { status: 'Want to try' })
+  const picks = lateNightPicks([open, tagged, shut], (x: any) => (x.name === 'Open' ? true : x.name === 'Shut' ? false : null))
+  assert.deepEqual(picks.map((x: any) => x.name), ['Open', 'Bar'])
+  const fav = favouritesOf([p('A', { place_ratings: [{ user_id: 'm', score: 3, points: 60 }] }), p('B', { place_ratings: [{ user_id: 'm', score: 5, points: 98 }] })], 'm')
+  assert.deepEqual(fav.map((x: any) => x.name), ['B', 'A'])
+})
