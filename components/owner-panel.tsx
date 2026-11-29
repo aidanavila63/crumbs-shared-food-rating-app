@@ -54,6 +54,7 @@ import { FactEditor, STATUS, VerifiedBadge } from './restaurant-profile'
 import { OwnerBooking, OwnerInsights, OwnerPosts, OwnerPoster, OwnerSpecialHours } from './owner-extras'
 import { OwnerMenuPdf } from './menu-pdf'
 import { OwnerTeam } from './owner-team'
+import { MAIN_MENU_ID } from '@/lib/table-menu-data'
 import { OwnerMenu, OwnerMenus } from './owner-menu-editor'
 import { OsGroup, OsPageHead, OsRow, useWide } from './owner-ui'
 import { normalizeDesign, styleById } from '@/lib/menu-design'
@@ -263,6 +264,8 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   const [menus, setMenus] = useState<OwnerMenuRow[]>(demo ? demoMenus() : [])
   // Round 103: which owner page is open (null = the list); a computer shows the list as a sidebar
   const [page, setPage] = useState<string | null>(null)
+  // Round 153: which menu the Menu page is building (main, or one from Menus & times)
+  const [menuSel, setMenuSel] = useState<string>(MAIN_MENU_ID)
   const wide = useWide()
   const go = (next: string | null) => {
     setPage(next)
@@ -439,10 +442,12 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
 
   // Round 103: every owner tool has its own page, opened from a settings-style list (a sidebar on a computer)
   const pages: OwnerPageDef[] = [
-    { id: 'menu', group: 'Your menu', title: 'Menu', icon: <BookOpen size={19} />, sub: `${menu.length} dish${menu.length === 1 ? '' : 'es'} · ${sections.length} categor${sections.length === 1 ? 'y' : 'ies'}`, wide: true,
-      body: () => <OwnerMenu restaurantId={id} menu={menu} sections={sections} menus={menus} supabase={supabase} demo={demo} onMenu={setMenu} onSections={setSections} onChanged={reload} openPage={setPage} /> },
+    { id: 'menu', group: 'Your menu', title: 'Menu', icon: <BookOpen size={19} />, sub: menus.length ? `${menus.length + 1} menus · ${menu.length} dish${menu.length === 1 ? '' : 'es'}` : `${menu.length} dish${menu.length === 1 ? '' : 'es'} · ${sections.length} categor${sections.length === 1 ? 'y' : 'ies'}`, wide: true,
+      body: () => <OwnerMenu restaurantId={id} menu={menu} sections={sections} menus={menus} supabase={supabase} demo={demo} onMenu={setMenu} onSections={setSections} onChanged={reload} openPage={go}
+        selected={menus.some((m) => m.id === menuSel) ? menuSel : MAIN_MENU_ID} onSelect={setMenuSel} /> },
     { id: 'menus', group: 'Your menu', title: 'Menus & times', icon: <Clock size={19} />, sub: menus.length ? ['Main', ...menus.map((m) => m.name)].join(' · ') : 'Just your main menu',
-      body: () => <OwnerMenus restaurantId={id} menus={menus} supabase={supabase} demo={demo} onMenus={setMenus} onChanged={reload} /> },
+      body: () => <OwnerMenus restaurantId={id} menus={menus} supabase={supabase} demo={demo} onMenus={setMenus} onChanged={reload}
+        onBuild={(mid) => { setMenuSel(mid); go('menu') }} /> },
     { id: 'table', group: 'Your menu', title: 'Table menu & QR', icon: <QrCode size={19} />, sub: look.mode === 'style' ? `${styleById(look.style)?.label ?? 'A ready-made'} look` : 'Your own colours',
       body: () => <OwnerTableQr name={r.name} tools={tools} restaurant={r} menu={menu} sections={sections} menus={menus} supabase={supabase} demo={demo} onSaved={reload} /> },
     { id: 'prices', group: 'Your menu', title: 'Prices & menu PDF', icon: <Receipt size={19} />, sub: 'Change all prices, paste a list, upload a PDF', many: true,

@@ -2,9 +2,10 @@
 
 ## Current state (Nov 28 — read this first)
 - **Live:** Rounds 1–151 (`main` at `f6d2653`, Vercel Ready). 42 SQL files; the newest is `20261206_round124`, which Rounds 124–151 kept adding to. Run it again if it hasn't been run since Round 151.
-- **Round 153 (same patch as 152, no SQL):** owner tools are pages with Back at the top (no ✕), status bar follows the app's theme, Live wait and Specials & news as lists, Licious admin form, birthday picker, shorter location text.
+- **Round 154 (no SQL):** the Menu page builds one menu at a time (Main or any menu from Menus & times), each with its own categories and dishes.
+- **Round 153 (pushed with 152 as `7017a6b`, CI green, no SQL):** owner tools are pages with Back at the top (no ✕), status bar follows the app's theme, Live wait and Specials & news as lists, Licious admin form, birthday picker, shorter location text.
 - **Round 152 (no SQL):** CI smoke test fixed for the redesign; What's new moved to Profile; Group activity shows your own photo or initial; Back goes to the screen you came from; owner print and table menu open inside the app; table tents and the paper menu download as PDFs.
-- **Next:** Aidan applies the Rounds 152–153 patch, pushes, checks CI is green, and tries the print PDFs and the Back flow on his phone. More screenshot fixes from him are coming. #361 Crumbs Crawl is parked to revisit. Still needs him: Turnstile keys (U7, U21), an email sender, staging.
+- **Next:** Aidan applies the Round 154 patch, pushes, checks CI is green, and tries the print PDFs and the Back flow on his phone. More screenshot fixes from him are coming. #361 Crumbs Crawl is parked to revisit. Still needs him: Turnstile keys (U7, U21), an email sender, staging.
 
 ## Earlier state (Nov 17)
 - `main` is live on Vercel with **Rounds 1–83**. Aidan applied `crumbs-rounds77-83.patch` and pushed on Nov 17 (7893900..a216922), ran all seven SQL files (Admin → Database updates: 28 of 28, newest `20261122_round83`) and tested everything on his phone: all good. A long group name ends in "…" in the header, as designed; he may want look-and-feel changes later.
@@ -1598,3 +1599,13 @@ Aidan: pass on #381. Removed `/api/neighbourhoods`, `lib/neighbourhoods.ts`, the
 - What's new: entry for 153.
 **Checks:** unit tests 346 pass; typecheck; eslint 0 errors (54 warnings, none new); smoke test passes; screenshots in dark mode at phone size of Your restaurants, a restaurant, Live wait (picked), Names & tags (scrolled), Specials & news (list and form), and Settings (birthday March 22, location).
 **Not verified:** the status bar colour on his iPhone (iOS picks it from the page; the sandbox can't show it); Admin › Licious (the demo account isn't an admin). **Asked Aidan:** what he meant by circling Menu "5 dishes · 2 categories" on the owner overview.
+
+## Round 154 - Build each menu on its own (Nov 28, Claude)
+**SQL: none** (menus, `menu_id` on categories and `menu_ids` on dishes are from Round 103).
+- Aidan, on circling Menu "5 dishes · 2 categories": "the menu creation should be able to work with any created menu off the list. all should be able to be custom made."
+- **Menu page:** when there's more than the main menu, buttons at the top pick which one you're building: Main menu, each menu from Menus & times, and + New menu. Only that menu's categories show. New category starts on it; Add a dish under "Your dishes" on a non-main menu puts the dish on that menu. Dishes from another menu's category that were added to this one from the dish show under "Also on …". Search still finds every dish.
+- **Menus & times:** tapping Main menu opens it in Menu; each menu's sheet has "Categories and dishes"; a new menu opens straight in Menu to build it.
+- **Owner overview:** the Menu row says "3 menus · 5 dishes" when there's more than one menu.
+- What's new line added to 153's entry.
+**Checks:** typecheck; eslint 0 errors (54 warnings, none new); unit tests; smoke test; screenshots of the overview row, Menu on Main menu, Menu on Weekend brunch (empty, ready to build) and New category starting on Weekend brunch.
+**Not verified:** saving against the real database (the RPCs are unchanged from Round 103; the demo saves locally).

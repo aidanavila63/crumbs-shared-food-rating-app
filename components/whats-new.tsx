@@ -10,6 +10,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     id: '2026-11-r153',
     date: 'November 28, 2026',
     lines: [
+      'Owners: build each menu (brunch, a summer menu…) with its own categories and dishes',
       'Owner tools open as pages with Back at the top',
       'Live wait and Specials & news are simple lists to pick from',
       'The status bar matches the app in dark mode',

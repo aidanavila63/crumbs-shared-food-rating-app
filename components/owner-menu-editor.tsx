@@ -49,7 +49,12 @@ export function OwnerMenu({
   onSections,
   onChanged,
   openPage,
+  selected = MAIN_MENU_ID,
+  onSelect,
 }: {
+  /** Round 153: the menu being built (Main or one from Menus & times); each has its own categories */
+  selected?: string
+  onSelect?: (menuId: string) => void
   restaurantId: string
   menu: MenuDish[]
   sections: MenuSection[]
@@ -68,11 +73,23 @@ export function OwnerMenu({
   const [query, setQuery] = useState('')
   const [adding, setAdding] = useState<{ section: string | null; name: string; price: string } | null>(null)
   const today = torontoToday()
-  const ordered = useMemo(() => [...sections].sort((a, b) => a.position - b.position), [sections])
+  const allOrdered = useMemo(() => [...sections].sort((a, b) => a.position - b.position), [sections])
+  // Round 153: only the chosen menu's categories (Main = categories not on another menu)
+  const isMain = selected === MAIN_MENU_ID || !menus.some((m) => m.id === selected)
+  const onThisMenu = (s: MenuSection) => (isMain ? !s.menu_id || s.menu_id === MAIN_MENU_ID : s.menu_id === selected)
+  const ordered = allOrdered.filter(onThisMenu)
+  const thisMenuName = isMain ? 'Main menu' : menus.find((m) => m.id === selected)?.name ?? 'This menu'
   const byPos = (a: MenuDish, b: MenuDish) => (a.position ?? 1e4) - (b.position ?? 1e4) || a.name.localeCompare(b.name)
+  const dishMenus = (d: MenuDish) => (d.menu_ids?.length ? d.menu_ids : null)
   const inSection = (sid: string | null) =>
-    (sid ? menu.filter((d) => d.section_id === sid) : menu.filter((d) => !d.section_id || !sections.some((s) => s.id === d.section_id))).sort(byPos)
-  const menuName = (mid: string | null | undefined) => (mid ? menus.find((m) => m.id === mid)?.name : null) ?? 'Main menu'
+    (sid
+      ? menu.filter((d) => d.section_id === sid)
+      : menu.filter((d) => (!d.section_id || !sections.some((s) => s.id === d.section_id)) && (dishMenus(d) ? dishMenus(d)!.includes(isMain ? MAIN_MENU_ID : selected) : isMain))
+    ).sort(byPos)
+  // dishes in another menu's category that were also put on this one from the dish
+  const borrowed = menu
+    .filter((d) => d.section_id && sections.some((s) => s.id === d.section_id) && !ordered.some((s) => s.id === d.section_id) && dishMenus(d)?.includes(isMain ? MAIN_MENU_ID : selected))
+    .sort(byPos)
 
   async function rpc(name: string, args: Record<string, unknown>, what?: string) {
     const { data, error } = await supabase.rpc(name, args)
@@ -124,12 +141,13 @@ export function OwnerMenu({
           id: `demo-owned-new-${Date.now()}-${i}`, restaurant_id: restaurantId, name: d.name, name_key: dishKey(d.name), price: d.price ?? null,
           description: null, course: null, dietary: [], source: how, owner_ok: true, confirms: 0, flags: 0,
           price_checked_at: new Date().toISOString(), section_id: section, position: 1e4,
+          menu_ids: section || isMain ? null : [selected],
         }))]))
       } else {
         await shareDishes(supabase, restaurantId, dishes, how)
-        if (section && dishes.length === 1) {
+        if ((section || !isMain) && dishes.length === 1) {
           const { data } = await supabase.from('restaurant_dishes').select('id').eq('restaurant_id', restaurantId).eq('name_key', dishKey(dishes[0].name)).maybeSingle()
-          if (data?.id) await rpc('owner_dish_look', { target_dish: data.id, section, size_prices: null, dish_badges: null, dish_diet: null, dish_swatch: null, local: null, dish_spice: null, pairs: null, photo: null, dish_menus: null })
+          if (data?.id) await rpc('owner_dish_look', { target_dish: data.id, section, size_prices: null, dish_badges: null, dish_diet: null, dish_swatch: null, local: null, dish_spice: null, pairs: null, photo: null, dish_menus: section || isMain ? null : [selected] })
         }
       }
       await done(`Added ${dishes.length === 1 ? dishes[0].name : `${dishes.length} dishes`}`)
@@ -187,8 +205,23 @@ export function OwnerMenu({
   const q = query.trim().toLowerCase()
   const found = q ? menu.filter((d) => d.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)) : []
   const loose = inSection(null)
+  const picker = menus.length > 0 && onSelect && (
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Which menu">
+      {[{ id: MAIN_MENU_ID, name: 'Main menu' }, ...menus].map((m) => {
+        const on = m.id === MAIN_MENU_ID ? isMain : m.id === selected
+        return (
+          <button key={m.id} type="button" aria-pressed={on} className={`chip ${on ? 'chip-active' : ''}`}
+            onClick={() => { onSelect(m.id); setQuery(''); setAdding(null) }}>
+            {m.name}
+          </button>
+        )
+      })}
+      {openPage && <button type="button" className="chip" onClick={() => openPage('menus')}><Plus size={15} /> New menu</button>}
+    </div>
+  )
   const list = (
     <div className="flex min-w-0 flex-col gap-4">
+      {picker}
       <div className="flex items-center gap-2">
         <label className="os-search">
           <Search size={17} aria-hidden="true" />
@@ -226,7 +259,7 @@ export function OwnerMenu({
                       <span className="os-text">
                         <span className="text-[1.03rem] font-semibold">{s.name}{s.name_local ? <span className="ml-1.5 font-normal text-muted-foreground">{s.name_local}</span> : null}</span>
                         <span className="os-sub">
-                          {[effectLabel(display.effect), display.sizes.length ? display.sizes.join(', ') : '', `${dishes.length} dish${dishes.length === 1 ? '' : 'es'}`, s.menu_id ? menuName(s.menu_id) : ''].filter(Boolean).join(' · ')}
+                          {[effectLabel(display.effect), display.sizes.length ? display.sizes.join(', ') : '', `${dishes.length} dish${dishes.length === 1 ? '' : 'es'}`].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       {isOpen ? <ChevronUp size={19} className="text-muted-foreground" /> : <ChevronDown size={19} className="text-muted-foreground" />}
@@ -248,8 +281,13 @@ export function OwnerMenu({
             })}
           </div>
           <button type="button" className="os-link" onClick={() => setView({ kind: 'cat', id: null })}><Plus size={17} />New category</button>
+          {borrowed.length > 0 && (
+            <OsGroup label={`Also on ${thisMenuName}`} note="From another menu’s category. Change which menus a dish is on from the dish.">
+              {borrowed.map((d, i) => dishRow(d, borrowed, i))}
+            </OsGroup>
+          )}
           {(loose.length > 0 || !ordered.length) && (
-            <OsGroup label={ordered.length ? 'Not in a category' : 'Your dishes'} note={ordered.length ? 'These show under their course (or “More”) until you put them in a category.' : 'Make categories (Starters, Pizza, Drinks…) to sort your menu your way.'}>
+            <OsGroup label={ordered.length ? 'Not in a category' : 'Your dishes'} note={ordered.length ? 'These show under their course (or “More”) until you put them in a category.' : isMain ? 'Make categories (Starters, Pizza, Drinks…) to sort your menu your way.' : `Build ${thisMenuName} with its own categories (New category) and dishes.`}>
               {loose.map((d, i) => dishRow(d, loose, i))}
               <div className="py-1">{addRow(null)}</div>
             </OsGroup>
@@ -275,6 +313,7 @@ export function OwnerMenu({
       onSoldOut={() => soldOut(dish)} />
   ) : cat !== undefined ? (
     <CategoryEditor key={cat?.id ?? 'new'} section={cat} count={cat ? inSection(cat.id).length : 0} menus={menus} restaurantId={restaurantId} supabase={supabase} demo={demo}
+      defaultMenu={isMain ? null : selected}
       onClose={close}
       onSaved={async (next, msg) => {
         if (demo) onSections(cat ? sections.map((s) => (s.id === next.id ? next : s)) : [...sections, { ...next, position: sections.length }])
@@ -533,6 +572,7 @@ function EffectThumb({ id }: { id: EffectId }) {
 
 function CategoryEditor({
   section,
+  defaultMenu = null,
   count,
   menus,
   restaurantId,
@@ -543,6 +583,8 @@ function CategoryEditor({
   onRemoved,
 }: {
   section: MenuSection | null
+  /** a new category starts on the menu being built */
+  defaultMenu?: string | null
   count: number
   menus: OwnerMenuRow[]
   restaurantId: string
@@ -556,7 +598,7 @@ function CategoryEditor({
   const [name, setName] = useState(section?.name ?? '')
   const [hasLocal, setHasLocal] = useState(!!section?.name_local)
   const [local, setLocal] = useState(section?.name_local ?? '')
-  const [menuId, setMenuId] = useState<string | null>(section?.menu_id ?? null)
+  const [menuId, setMenuId] = useState<string | null>(section ? section.menu_id ?? null : defaultMenu)
   const [d, setD] = useState<SectionDisplay>(start)
   const [allWays, setAllWays] = useState(!MAIN_FEW.includes(start.effect))
   const [newSize, setNewSize] = useState('')
@@ -686,6 +728,7 @@ export function OwnerMenus({
   demo,
   onMenus,
   onChanged,
+  onBuild,
 }: {
   restaurantId: string
   menus: OwnerMenuRow[]
@@ -693,6 +736,8 @@ export function OwnerMenus({
   demo: boolean
   onMenus: (menus: OwnerMenuRow[]) => void
   onChanged: () => Promise<void>
+  /** Round 153: open Menu on this menu, to build its categories and dishes */
+  onBuild?: (menuId: string) => void
 }) {
   const [draft, setDraft] = useState<MenuDraft | null>(null)
   const [busy, setBusy] = useState(false)
@@ -727,8 +772,10 @@ export function OwnerMenus({
         refreshPublicPages('restaurant')
       } else onMenus(d.id ? menus.map((m) => (m.id === d.id ? row : m)) : [...menus, row])
       haptic('success')
-      toast.success(d.id ? 'Menu saved' : `Added ${row.name}`)
+      toast.success(d.id ? 'Menu saved' : `Added ${row.name}. Now add its categories and dishes.`)
       setDraft(null)
+      // a new menu goes straight to building it
+      if (!d.id && onBuild) onBuild(row.id)
     } catch (error: any) {
       toast.error(error?.message || 'Could not save that')
     } finally {
@@ -761,16 +808,16 @@ export function OwnerMenus({
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="os-note">Each menu has its own days, hours and season. Diners see the menus that are in season; a summer menu appears by itself.</p>
+      <p className="os-note">Each menu has its own categories and dishes, and its own days, hours and season. Diners see the menus that are in season.</p>
       <OsGroup>
-        <OsRow title="Main menu" sub="Always · uses your opening hours" right={<span className="flex items-center gap-1.5 text-sm font-semibold text-[#1E6B3C]"><span className="size-2 rounded-full bg-[#1E6B3C]" />On</span>} />
+        <OsRow title="Main menu" sub="Always · uses your opening hours" onClick={onBuild ? () => onBuild(MAIN_MENU_ID) : undefined} right={<span className="flex items-center gap-1.5 text-sm font-semibold text-[#1E6B3C]"><span className="size-2 rounded-full bg-[#1E6B3C]" />On</span>} />
         {menus.map((m) => {
           const st = status(m)
           return <OsRow key={m.id} title={m.name} sub={menuWhen(menuDef(m))} right={<span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">{st === 'In season' ? <span className="size-2 rounded-full bg-[#1E6B3C]" /> : null}{st}</span>} onClick={() => edit(m)} />
         })}
       </OsGroup>
       <button type="button" className="os-link" onClick={() => edit(null)}><Plus size={17} />New menu</button>
-      <p className="os-note">Put a category on a menu from the category’s settings, or a single dish on several menus from the dish.</p>
+      <p className="os-note">Tap a menu to change its times or build its dishes. A dish can also go on several menus from the dish.</p>
 
       {draft && (
         <Sheet label={draft.id ? `Edit ${draft.name}` : 'New menu'} onClose={() => setDraft(null)}>
@@ -810,6 +857,7 @@ export function OwnerMenus({
                 </div>
               )}
             </div>
+            {draft.id && onBuild && <OsRow title="Categories and dishes" sub="Build what’s on this menu" onClick={() => { const mid = draft.id!; setDraft(null); onBuild(mid) }} />}
             {draft.id && <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove menu" danger onClick={() => remove(draft.id!)} right={null} />}
           </div>
         </Sheet>
