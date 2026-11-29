@@ -1,15 +1,19 @@
 'use client'
 // U17 (Round 93): "Not sure when?" — offer up to 6 days/times on a plan, everyone taps the ones
 // that work, whoever made the plan picks one (it becomes the plan's time and the poll closes).
+// #412 (Round 159): up to 14 (Find a date offers nights for the next two weeks), and the best night
+// so far sits on top with "Go with it" for the planner.
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Plan } from '@/hooks/use-decide'
 import type { Profile } from '@/hooks/use-crumbs-data'
 import { haptic } from '@/lib/motion'
-import { pollSummary, pollTime, type PollOption } from '@/lib/day-poll'
+import { bestNight, pollSummary, pollTime, type PollOption } from '@/lib/day-poll'
 
-const MAX = 6
+const MAX = 14
+/** the demo keeps Find a date's nights here (there's no database) */
+export const demoOptions = new Map<string, PollOption[]>()
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
@@ -30,7 +34,7 @@ export function DayPoll({
   names: Record<string, string>
   onPick: (startsAt: string) => Promise<unknown>
 }) {
-  const [options, setOptions] = useState<PollOption[] | null>(demo ? [] : null)
+  const [options, setOptions] = useState<PollOption[] | null>(demo ? (demoOptions.get(plan.id) ?? []) : null)
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState('')
   const [missing, setMissing] = useState(false)
@@ -100,6 +104,24 @@ export function DayPoll({
       {sorted.length > 0 ? (
         <>
           <p className="text-sm font-semibold">Which days work? Tap all that do.</p>
+          {(() => {
+            const best = bestNight(sorted, members.length)
+            const o = sorted.find((x) => x.id === best.id)
+            if (!o || sorted.length < 2) return null
+            return (
+              <div className="flex items-center gap-2 rounded-2xl bg-[var(--card)] px-3 py-2">
+                <span className="min-w-0 flex-1 text-sm">
+                  <strong>{best.everyone ? 'Everyone’s free' : 'Best so far'}:</strong> {when(o.starts_at)}
+                  <span className="text-muted-foreground"> · {best.votes} of {members.length || best.votes}</span>
+                </span>
+                {planner && (
+                  <button className="primary !min-h-9 shrink-0 !px-3 text-sm" onClick={() => pick(o)}>
+                    Go with it
+                  </button>
+                )}
+              </div>
+            )
+          })()}
           {sorted.map((o) => (
             <div key={o.id} className="flex flex-col gap-1">
               <div className="flex items-center gap-2">

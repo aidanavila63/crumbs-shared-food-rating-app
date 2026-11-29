@@ -2970,5 +2970,79 @@ $$;
 revoke execute on function public.owner_notes_new(uuid) from public, anon;
 grant execute on function public.owner_notes_new(uuid) to authenticated;
 
+-- ============================================================================================
+-- Round 159 (Nov 29): Find a date (#412), the trip planner (#415), gatherings (#416).
+-- #412: Find a date (in Decide) offers up to 14 nights on a plan; everyone ticks the ones they're
+-- free (the pick-a-day poll from Round 93, which allowed 6).
+drop policy if exists plan_options_add on public.plan_options;
+create policy plan_options_add on public.plan_options for insert to authenticated
+  with check (public.plan_writer(public.plan_group(plan_id))
+              and (select count(*) from public.plan_options o where o.plan_id = plan_options.plan_id) < 14);
+
+-- #415: on a trip, each place on the list can have its day.
+alter table public.list_places add column if not exists day date;
+
+-- #416: a gathering is a plan at someone's place (no restaurant): where, who's coming (the same
+-- I'm in / Maybe / No as plans) and who brings what.
+alter table public.plans add column if not exists kind text not null default 'out';
+alter table public.plans drop constraint if exists plans_kind_ok;
+alter table public.plans add constraint plans_kind_ok check (kind in ('out', 'gathering'));
+alter table public.plans add column if not exists at_text text;
+alter table public.plans drop constraint if exists plans_at_text_ok;
+alter table public.plans add constraint plans_at_text_ok check (at_text is null or char_length(at_text) <= 120);
+
+create table if not exists public.plan_items (
+  id uuid primary key default gen_random_uuid(),
+  plan_id uuid not null references public.plans(id) on delete cascade,
+  what text not null check (char_length(what) between 1 and 80),
+  who uuid references auth.users(id) on delete set null,
+  created_by uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists plan_items_plan_idx on public.plan_items (plan_id);
+alter table public.plan_items enable row level security;
+drop policy if exists plan_items_read on public.plan_items;
+create policy plan_items_read on public.plan_items for select to authenticated
+  using (public.is_group_member(public.plan_group(plan_id)));
+drop policy if exists plan_items_add on public.plan_items;
+create policy plan_items_add on public.plan_items for insert to authenticated
+  with check (created_by = (select auth.uid()) and (who is null or who = (select auth.uid()))
+              and public.plan_writer(public.plan_group(plan_id))
+              and (select count(*) from public.plan_items i where i.plan_id = plan_items.plan_id) < 40);
+drop policy if exists plan_items_remove on public.plan_items;
+create policy plan_items_remove on public.plan_items for delete to authenticated
+  using (created_by = (select auth.uid())
+         or exists (select 1 from public.plans p where p.id = plan_id and p.created_by = (select auth.uid())));
+do $$ begin
+  if to_regprocedure('public.crumbs_rate_limit()') is not null then
+    drop trigger if exists crumbs_rate_limit on public.plan_items;
+    create trigger crumbs_rate_limit before insert on public.plan_items for each row execute function public.crumbs_rate_limit(60);
+  end if;
+end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.plan_items;
+exception when duplicate_object then null; when undefined_object then null;
+end $$;
+
+-- "I'll bring it" (only when nobody has yet) and taking it back (yours, or anyone's if you host).
+create or replace function public.claim_plan_item(item uuid, mine boolean)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare i public.plan_items; host uuid;
+begin
+  select * into i from public.plan_items where id = item;
+  if i.id is null or not public.plan_writer(public.plan_group(i.plan_id)) then raise exception 'That isn''t on a plan of yours'; end if;
+  select created_by into host from public.plans where id = i.plan_id;
+  if mine then
+    if i.who is not null and i.who <> auth.uid() then raise exception 'Someone''s already bringing that'; end if;
+    update public.plan_items set who = auth.uid() where id = item;
+    return auth.uid();
+  end if;
+  if i.who is not null and i.who <> auth.uid() and host <> auth.uid() then raise exception 'Only they (or the host) can take that back'; end if;
+  update public.plan_items set who = null where id = item;
+  return null;
+end $$;
+revoke execute on function public.claim_plan_item(uuid, boolean) from public, anon;
+grant execute on function public.claim_plan_item(uuid, boolean) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

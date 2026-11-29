@@ -3,7 +3,7 @@ import { EmptyCard } from './empty-art'
 import { CriticArt } from './first-run-art'
 import { useShowScore } from './score-input'
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Dices, Footprints, Heart, Search, Telescope, Timer } from 'lucide-react'
+import { CalendarSearch, ChevronRight, Dices, Footprints, Heart, Search, Telescope, Timer } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Place, PlaceVisit, Profile } from '@/hooks/use-crumbs-data'
 import { placeAverage } from './place-card'
@@ -24,6 +24,7 @@ import { NearbyOffList, centreOf } from './nearby-off-list'
 import { DecideTogether } from './decide-together'
 import { PlansCard, PlansPage, type PlanDraft } from './plans'
 import { CrawlPlanner } from './crawl-planner'
+import { FindDate } from './find-date'
 import { NearbyRecs } from './nearby-recs'
 import { LovedNearYou } from './loved-near-you'
 import { beenAWhile, hiddenGems, sinceText } from '@/lib/smart-lists'
@@ -251,6 +252,8 @@ export function DecideTab({
   const [allFavs, setAllFavs] = useState(false)
   const [section, setSection] = useState<'decide' | 'plan' | 'foryou'>('decide')
   const [finding, setFinding] = useState(false)
+  // #412 (Round 159)
+  const [dating, setDating] = useState(false)
   return (
     <section className="stagger flex flex-col gap-4">
       <div>
@@ -389,6 +392,13 @@ export function DecideTab({
       )}
       {section === 'plan' && (
       <>
+      {decide?.enabled && (
+        <DnCard title="When?">
+          <DnRow icon={<CalendarSearch size={20} />} title="Find a date" sub="Everyone ticks the nights they’re free"
+            onClick={() => { haptic('select'); setDating(true) }} />
+        </DnCard>
+      )}
+      {dating && decide && <FindDate store={decide} onClose={() => setDating(false)} onDone={() => { setDating(false); setPage('plans') }} />}
       {decide?.enabled && (
         <PlansCard
           store={decide}

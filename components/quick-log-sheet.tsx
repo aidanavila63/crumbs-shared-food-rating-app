@@ -15,6 +15,7 @@ import { DnCard, DnRow } from './diner-ui'
 import { Photo, placePhoto, placeEmoji } from './photo-first'
 import { ReadPhotoButton } from './photo-reader'
 import { receiptItems, receiptTotal, type MenuLine } from '@/lib/ocr-parse'
+import { takeOrderForLog } from '@/lib/my-order'
 import { linkRestaurant, shareDishes } from '@/lib/restaurants'
 import { enqueue, isNetworkError, runQuickLog, type QuickLogJob } from '@/lib/offline-queue'
 import { recall, remember } from '@/lib/remember'
@@ -85,10 +86,17 @@ export function QuickLogSheet({
     const first = startWith ? places.find((place) => place.id === startWith) : undefined
     return first ? inputValue(first.place_ratings.find((rating) => rating.user_id === userId), scale) : 0
   })
-  const [spend, setSpend] = useState('')
+  // #408 (Round 159): "Log visit with these dishes" from My order on a table menu
+  const [fromOrder] = useState(() => (startWith ? takeOrderForLog() : null))
+  const [spend, setSpend] = useState(() => {
+    const total = (fromOrder ?? []).reduce((sum, l) => sum + (l.price ?? 0) * l.n, 0)
+    return total > 0 ? total.toFixed(2) : ''
+  })
   const [busy, setBusy] = useState(false)
   // #74 Items read off the receipt / order screenshot, offered after logging.
-  const [items, setItems] = useState<(MenuLine & { on: boolean })[]>([])
+  const [items, setItems] = useState<(MenuLine & { on: boolean })[]>(() =>
+    (fromOrder ?? []).map((l) => ({ name: l.name, price: l.price, description: null, on: true })),
+  )
   const [ordered, setOrdered] = useState<Place | null>(null)
   const [splitting, setSplitting] = useState(false)
   const [kind, setKind] = useState<VisitKind>(() => recall('visit', 'kind', 'dine_in'))
@@ -266,7 +274,7 @@ export function QuickLogSheet({
         <div className="stagger mt-4 flex flex-col gap-3">
           <p className="font-semibold">What you ordered</p>
           <p className="text-sm text-muted-foreground">
-            From your receipt. Tick the right ones. They’re added to your dishes so you can rate
+            {fromOrder ? 'From your order on the table menu.' : 'From your receipt.'} Tick the right ones. They’re added to your dishes so you can rate
             them.
           </p>
           {items.map((item, i) => (

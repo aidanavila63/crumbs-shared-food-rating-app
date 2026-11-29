@@ -36,6 +36,7 @@ export const BACKUP_TABLES = [
   'restaurant_taps', // Round 89: owners' tap counts per day
   'plan_options', // Round 93: pick-a-day poll
   'plan_votes',
+  'plan_items', // #416 (Round 159): who brings what to a gathering
   'restaurant_manager_invites', // Round 95
   'plan_headsups', // Round 95
   'place_changes', // Round 96: change history (last 30 per place)

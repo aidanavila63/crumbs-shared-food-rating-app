@@ -16,3 +16,26 @@ export function pollTime(local: string, now = new Date()) {
   if (Number.isNaN(at.getTime()) || at.getTime() < now.getTime() - 60_000) return null
   return at.toISOString()
 }
+
+/** #412 (Round 159): Find a date: the next `n` days from tomorrow (Toronto calendar days as
+ * 'YYYY-MM-DD'), for the planner to tick the nights to offer. */
+export function nextDays(today: string, n = 14): string[] {
+  const [y, m, d] = today.split('-').map(Number)
+  return Array.from({ length: n }, (_, i) => {
+    const at = new Date(Date.UTC(y, m - 1, d + 1 + i))
+    return at.toISOString().slice(0, 10)
+  })
+}
+
+/** A day ('YYYY-MM-DD') at a time ('HH:MM') on this phone's clock, as ISO. */
+export function nightAt(day: string, time: string) {
+  const [y, m, d] = day.split('-').map(Number)
+  const [h, min] = time.split(':').map(Number)
+  return new Date(y, m - 1, d, h || 0, min || 0).toISOString()
+}
+
+/** The best night so far, and whether everyone in the group can make it. */
+export function bestNight(options: PollOption[], members: number) {
+  const { favourite, most } = pollSummary(options)
+  return { id: favourite, votes: most, everyone: members > 0 && most >= members }
+}

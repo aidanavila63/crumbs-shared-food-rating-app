@@ -3,7 +3,7 @@
 --   1 a fourth photo on a visit
 --   2 an outsider voting
 --   3 a guest voting
---   4 a seventh day on a poll
+--   4 a fifteenth day on a poll (6 until Round 159's Find a date)
 --   5 voting as someone else
 \set o '93939393-0000-0000-0000-000000000001'
 \set m '93939393-0000-0000-0000-000000000002'
@@ -42,7 +42,7 @@ select 1 / (case when (select count(*) from public.photo_refs() r where r.path =
 -- pick-a-day poll
 insert into plans (id, group_id, title, created_by) values (:'plan', :'g', 'r93 dinner', :'o');
 begin; set local role authenticated; set local request.jwt.claim.sub = :'o';
-insert into plan_options (plan_id, starts_at) select :'plan', '2026-12-01 19:00-05'::timestamptz + make_interval(days => d) from generate_series(0, 5) d;
+insert into plan_options (plan_id, starts_at) select :'plan', '2026-12-01 19:00-05'::timestamptz + make_interval(days => d) from generate_series(0, 13) d;
 commit;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'m';
 insert into plan_votes (option_id) select id from plan_options where plan_id = :'plan' order by starts_at limit 2;
@@ -55,7 +55,7 @@ insert into plan_votes (option_id) select id from plan_options limit 0;
 insert into plan_votes (option_id) values ((select id from public.plan_options where plan_id = '93939393-0000-0000-0000-0000000000d1' limit 1));  -- [refusal 2]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'q';
-select 1 / (case when (select count(*) from plan_options where plan_id = :'plan') = 6 then 1 else 0 end) as guest_sees;
+select 1 / (case when (select count(*) from plan_options where plan_id = :'plan') = 14 then 1 else 0 end) as guest_sees;
 insert into plan_votes (option_id) select id from plan_options where plan_id = :'plan' limit 1;  -- [refusal 3]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'o';

@@ -25,6 +25,8 @@ import { useAllergens } from './use-allergens'
 import { createClient } from '@/lib/supabase'
 import { isDemo } from '@/lib/demo'
 import { enablePush, pushIsOn, pushSupported } from '@/lib/push'
+import { changeOrder, loadOrder, orderCount, orderLines, rememberOrderForLog, saveOrder, type Order } from '@/lib/my-order'
+import { MyOrder } from './my-order'
 
 function Pill({ on, onClick, children, label, t }: { on: boolean; onClick: () => void; children: React.ReactNode; label?: string; t: { ink: string; bg: string; line: string } }) {
   return (
@@ -93,6 +95,29 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
   const allergy = useAllergens()
   const [allergyOpen, setAllergyOpen] = useState(false)
   const avoid = built.allergens && allergy.on ? allergy.avoid : null
+  // #408 (Round 159): My order, kept on this phone for today
+  const [order, setOrder] = useState<Order>({ day: '', items: {} })
+  const [orderOpen, setOrderOpen] = useState(false)
+  useEffect(() => {
+    if (!today || preview) return
+    const t = setTimeout(() => setOrder(loadOrder(data.id, today)), 0)
+    return () => clearTimeout(t)
+  }, [data.id, today, preview])
+  const changeMine = (id: string, by: number) =>
+    setOrder((o) => {
+      const next = changeOrder(o.day ? o : { day: today ?? '', items: {} }, id, by)
+      saveOrder(data.id, next)
+      return next
+    })
+  // every dish on every menu (an order can mix the lunch and drinks menus)
+  const allDishes = useMemo(() => {
+    const seen = new Map<string, { id: string; name: string; price: number | null; sized: boolean }>()
+    for (const m of tableMenus(data))
+      for (const sec of buildTableMenu(data, { today: today ?? '', meal: null, menu: m.key }).data.sections)
+        for (const it of sec.items) if (!seen.has(it.id)) seen.set(it.id, { id: it.id, name: it.name, price: it.prices.find((p) => p !== null) ?? null, sized: it.prices.filter((p) => p !== null).length > 1 })
+    return [...seen.values()]
+  }, [data, today])
+  const ordered = orderLines(order, allDishes)
   // #393: "Tell me when it's on" for coming-soon dishes, for people signed in to Crumbs
   const [uid, setUid] = useState<string | null>(null)
   const [watching, setWatching] = useState<Set<string>>(() => new Set())
@@ -198,8 +223,26 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
           {diet && <p className="m-0 text-xs" style={{ color: t.muted }}>Labels come from the restaurant. Always check with your server about allergies.</p>}
         </nav>
         <div style={{ zoom: big ? 1.18 : 1 }}>
-          <MenuView data={built.data} design={design} look={look} season={season} diner={{ diet, local, avoid, watching, onWatch: uid ? watch : undefined }} photoUrl={photoUrl} />
+          <MenuView data={built.data} design={design} look={look} season={season} diner={{ diet, local, avoid, watching, onWatch: uid ? watch : undefined, order: preview ? undefined : order.items, onOrder: preview ? undefined : (id) => (order.items[id] ? setOrderOpen(true) : changeMine(id, 1)) }} photoUrl={photoUrl} />
         </div>
+        {orderCount(order) > 0 && !preview && (
+          <div className="sticky bottom-0 z-10 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+            <button type="button" onClick={() => setOrderOpen(true)} className="flex w-full items-center justify-between rounded-full px-5 py-3 text-base font-bold shadow-lg"
+              style={{ background: t.ink, color: t.bg }}>
+              <span>My order · {orderCount(order)}</span>
+              <span>{ordered.total > 0 ? `$${ordered.total.toFixed(2)}${ordered.unpriced ? '+' : ''}` : 'Open'}</span>
+            </button>
+          </div>
+        )}
+        {orderOpen && (
+          <MyOrder name={data.name} lines={ordered.lines} total={ordered.total} unpriced={ordered.unpriced} onChange={changeMine} onClose={() => setOrderOpen(false)}
+            onClear={() => { setOrder({ day: today ?? '', items: {} }); saveOrder(data.id, { day: today ?? '', items: {} }); setOrderOpen(false) }}
+            onLog={embedded ? undefined : () => {
+              rememberOrderForLog(ordered.lines)
+              rememberPendingAdd(data.id, true)
+              window.location.href = logLink(data.id)
+            }} />
+        )}
         <footer className="m-3 flex flex-col items-center gap-2 rounded-3xl bg-muted p-4 text-center text-sm text-foreground">
           <Wordmark height={22} />
           <p className="text-muted-foreground">

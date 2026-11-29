@@ -231,7 +231,8 @@ export type List = {
   group_id: string
   name: string
   emoji: string
-  list_places?: { place_id: string; position?: number | null }[]
+  /** #415 (Round 159): day = the trip day this place is planned for */
+  list_places?: { place_id: string; position?: number | null; day?: string | null }[]
   kind?: 'list' | 'crawl' | null
   trip_city?: string | null
   starts_on?: string | null

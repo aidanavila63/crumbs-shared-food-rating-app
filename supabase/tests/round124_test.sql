@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 48
+-- Expected refusals: 51
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -42,6 +42,9 @@
 --  46 a private note to a restaurant that isn't on Crumbs
 --  47 someone off the team reads its private notes
 --  48 someone off the team asks how many groups plan to go to its event
+--  49 a bring-list item on another group's gathering (Round 159)
+--  50 claiming an item on another group's gathering
+--  51 a 15th night on a Find a date poll
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -615,4 +618,39 @@ begin
   if (public.owner_event_interest(r)->>post::text)::int <> 1 then raise exception 'event interest: %', public.owner_event_interest(r); end if;
   delete from public.groups where id = g;
   delete from public.restaurants where id = r;
+end $$;
+
+-- Round 159: gatherings' bring lists and Find a date are the group's
+\set gp '99999999-0000-0000-0000-0000000159aa'
+\set gg '99999999-0000-0000-0000-0000000159bb'
+insert into public.groups (id, name, created_by, join_code) values (:'gg', 'r159', :'u', 'RTFWAD') on conflict do nothing;
+insert into public.group_members (group_id, user_id) values (:'gg', :'u') on conflict do nothing;
+insert into public.plans (id, group_id, created_by, title, kind, at_text) values (:'gp', :'gg', :'u', 'Potluck', 'gathering', 'At Maya''s') on conflict do nothing;
+insert into public.plan_items (plan_id, what, created_by) values (:'gp', 'Salad', :'u');
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+insert into public.plan_items (plan_id, what, created_by) values (:'gp', 'Chips', :'wb');  -- [refusal 49]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.claim_plan_item((select id from public.plan_items where plan_id = :'gp' limit 1), true);  -- [refusal 50]
+rollback;
+insert into public.plan_options (plan_id, starts_at) select :'gp', now() + (n || ' days')::interval from generate_series(1, 14) n;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'u';
+insert into public.plan_options (plan_id, starts_at) values (:'gp', now() + interval '30 days');  -- [refusal 51]
+rollback;
+do $$
+declare
+  u uuid := '99999999-0000-0000-0000-000000000124'; v uuid := '99999999-0000-0000-0000-000000000158';
+  item uuid := (select id from public.plan_items where plan_id = '99999999-0000-0000-0000-0000000159aa' limit 1);
+  refused boolean;
+begin
+  insert into public.group_members (group_id, user_id) values ('99999999-0000-0000-0000-0000000159bb', v) on conflict do nothing;
+  perform set_config('request.jwt.claim.sub', v::text, true);
+  perform public.claim_plan_item(item, true);
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  refused := false; begin perform public.claim_plan_item(item, true); exception when others then refused := true; end;
+  if not refused then raise exception 'claimed twice'; end if;
+  -- the host can take it back
+  perform public.claim_plan_item(item, false);
+  if (select who from public.plan_items where id = item) is not null then raise exception 'host take back'; end if;
+  delete from public.groups where id = '99999999-0000-0000-0000-0000000159bb';
 end $$;

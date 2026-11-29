@@ -23,6 +23,9 @@ export type DinerOptions = {
   /** #393: "Tell me when it's on" for coming-soon dishes (signed in only) */
   watching?: Set<string>
   onWatch?: (id: string) => void
+  /** #408 (Round 159): My order (how many of each dish); tapping adds one (or opens the order) */
+  order?: Record<string, number>
+  onOrder?: (id: string) => void
 }
 
 const AUTO = 'auto'
@@ -235,7 +238,9 @@ export function MenuView({
           ? `Contains ${it.allergens.join(', ').toLowerCase()}`
           : 'None of the 12 major allergens'
     const watching = !!diner.watching?.has(it.id)
-    if (!tags.length && !loved && !it.spice && !it.soldOut && !it.comingSoon && !allergenLine) return null
+    const canOrder = !!diner.onOrder && !it.soldOut && !it.comingSoon
+    const ordered = diner.order?.[it.id] ?? 0
+    if (!tags.length && !loved && !it.spice && !it.soldOut && !it.comingSoon && !allergenLine && !canOrder) return null
     return (
       <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center', justifyContent: centre ? 'center' : 'flex-start' }}>
         {it.soldOut && <span style={{ padding: '2px 7px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: t.ink, color: t.bg }}>Sold out today</span>}
@@ -255,6 +260,12 @@ export function MenuView({
           <span key={b} style={{ padding: '2px 7px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: t.badgeBg, color: t.badgeInk }}>{b}</span>
         ))}
         <Chili n={it.spice ?? 0} colour={t.dark ? '#FF6B4A' : '#C8321E'} />
+        {canOrder && (
+          <button type="button" aria-label={ordered ? `${it.name}: ${ordered} in my order` : `Add ${it.name} to my order`} onClick={() => diner.onOrder!(it.id)}
+            style={{ padding: '2px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, border: `1.5px solid ${t.A}`, background: ordered ? t.A : 'transparent', color: ordered ? t.onA : t.A }}>
+            {ordered ? `✓ ${ordered} in my order` : '+ Add'}
+          </button>
+        )}
         {allergenLine && (
           <span style={{ flexBasis: '100%', fontSize: 11.5, fontWeight: fit === 'clash' ? 800 : 600, color: fit === 'clash' ? (t.dark ? '#FF8A80' : '#B3261E') : t.muted, textAlign: centre ? 'center' : 'left' }}>
             {allergenLine}
