@@ -6,13 +6,14 @@
 // only the extras its category's view uses (a colour for swatches and chips, a photo for photo
 // cards). Menus with their own days, hours and seasons are in OwnerMenus at the bottom.
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Link2, Plus, Search, Trash2, Tv, X } from 'lucide-react'
 import { askText } from '@/lib/ask'
 import { toast } from 'sonner'
 import {
   dishKey, menuDef, ownerEditDish, shareDishes, sortMenu, type MenuDish, type MenuSection, type OwnerMenuRow,
 } from '@/lib/restaurants'
 import { ALLERGENS, BADGES, DEFAULT_DESIGN, DIET_FILTERS, EFFECTS, normalizeDisplay, normHex, type EffectId, type MenuDesign, type SectionDisplay } from '@/lib/menu-design'
+import { ScheduleDish } from './owner-schedule'
 import { MAIN_MENU_ID, menuWhen } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { refreshPublicPages } from '@/lib/refresh-public'
@@ -426,6 +427,8 @@ function DishEditor({
   const [busy, setBusy] = useState(false)
   // Round 156: #393 coming soon, #391 allergens (null = not checked by you)
   const [coming, setComing] = useState(!!dish.coming_soon)
+  // #388 (Round 157): in a set menu, which course it's a choice for
+  const [course, setCourse] = useState<MenuDish['course']>(dish.course ?? 'main')
   const [allergens, setAllergens] = useState<string[] | null>(dish.allergens ? [...dish.allergens] : null)
   const [asked, setAsked] = useState<string | null>(null)
   async function askPhoto() {
@@ -457,7 +460,7 @@ function DishEditor({
     if (sizes.length >= 2 && multi.some((p) => p !== null) && !isMulti) return toast.error('Add a price for every size (or none)')
     const base = isMulti ? (multi[0] as number) : readPrice(price)
     const next: MenuDish = {
-      ...dish, name: name.trim(), price: base, section_id: section, prices: isMulti ? (multi as number[]) : null, dietary: diet,
+      ...dish, name: name.trim(), price: base, section_id: section, course: display.effect === 'set' ? course : dish.course, prices: isMulti ? (multi as number[]) : null, dietary: diet,
       badges: label ? [label] : null, spice: spice || null, swatch: USES_COLOUR.includes(display.effect) ? swatch : dish.swatch ?? null,
       name_local: hasLocal ? local.trim() || null : null, pairs_with: showPairs ? pairs.trim() || null : null,
       photo_path: display.effect === 'photos' ? photo : dish.photo_path ?? null, menu_ids: menuIds, owner_ok: true, hidden: false,
@@ -467,7 +470,7 @@ function DishEditor({
     setBusy(true)
     try {
       if (!demo) {
-        await ownerEditDish(supabase, dish.id, { name: next.name, price: base, course: dish.course })
+        await ownerEditDish(supabase, dish.id, { name: next.name, price: base, course: display.effect === 'set' ? course : dish.course })
         const { error } = await supabase.rpc('owner_dish_look', {
           target_dish: dish.id, section, size_prices: next.prices, dish_badges: next.badges, dish_diet: diet, dish_swatch: next.swatch,
           local: next.name_local, dish_spice: next.spice, pairs: next.pairs_with, photo: next.photo_path, dish_menus: menuIds,
@@ -526,11 +529,19 @@ function DishEditor({
             ))}
           </div>
         ) : (
-          <OsField label={display.effect === 'addons' ? 'Extra cost' : 'Price'}>
+          <OsField label={display.effect === 'addons' ? 'Extra cost' : display.effect === 'set' ? 'Extra cost (optional)' : 'Price'}>
             <input className="field" inputMode="decimal" placeholder="$" value={price} onChange={(e) => setPrice(e.target.value)} />
           </OsField>
         )}
       </div>
+
+      {display.effect === 'set' && (
+        <OsGroup label="Course in the set" note="Diners pick one from each course.">
+          <div className="py-2">
+            <OsSegmented label="Course in the set" options={[['starter', 'Start'], ['main', 'Main'], ['side', 'Side'], ['dessert', 'Dessert']] as [NonNullable<MenuDish['course']>, string][]} value={(course ?? 'main') as NonNullable<MenuDish['course']>} onChange={setCourse} />
+          </div>
+        </OsGroup>
+      )}
 
       <OsGroup label="Dietary">
         <div className="os-grid2">
@@ -586,11 +597,15 @@ function DishEditor({
         {old97 && <OsRow title="Older setting" sub={old97} right={<button type="button" className="text-sm font-semibold text-primary" onClick={clearOld}>Clear</button>} />}
       </OsGroup>
 
+      {/* #390 (Round 157): a new price, leaving, or going on, set for a day ahead */}
+      <ScheduleDish dish={dish} restaurantId={restaurantId} supabase={supabase} demo={demo} />
+
       <OsGroup>
         {options.coming && <OsToggleRow title="Coming soon" sub={coming ? 'Diners can tap “Tell me when it’s on”. Switch off when it launches.' : 'Show it before it’s on the menu'} on={coming} onChange={setComing} />}
         <OsToggleRow title="Sold out today" sub="Comes back by itself tomorrow" on={sold} onChange={onSoldOut} />
         <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove dish" danger onClick={remove} right={null} />
       </OsGroup>
+
 
       {sheet === 'category' && (
         <Sheet label="Category" onClose={() => setSheet(null)}>
@@ -650,6 +665,7 @@ function EffectThumb({ id }: { id: EffectId }) {
     build: <>{[8, 20, 32].map((y, i) => <g key={i}><rect x={6} y={y - 3} width={7} height={7} rx={2} fill="none" stroke={p} strokeWidth={1.2} />{bar(17, y - 1, 26)}</g>)}</>,
     courses: <>{bar(16, 7, 24)}{bar(12, 15, 32)}{bar(16, 23, 24)}{bar(22, 31, 12, p)}</>,
     combo: <><rect x={6} y={6} width={44} height={26} rx={4} fill="none" stroke={g} strokeWidth={1.2} />{bar(11, 12, 20)}{bar(11, 19, 16)}<rect x={36} y={20} width={10} height={7} rx={2} fill={p} /></>,
+    set: <><rect x={18} y={4} width={20} height={6} rx={3} fill={p} />{bar(20, 15, 16)}{bar(16, 22, 24)}{bar(20, 29, 16)}</>,
     daily: <><circle cx={10} cy={11} r={4} fill="#E9A23B" />{bar(18, 10, 20)}<rect x={42} y={7} width={9} height={6} rx={3} fill={p} />{bar(6, 21, 26)}<rect x={42} y={19} width={9} height={6} rx={3} fill={g} />{bar(6, 30, 22)}<rect x={42} y={28} width={9} height={6} rx={3} fill={p} /></>,
     photos: <><rect x={5} y={6} width={21} height={18} rx={3} fill="#D9C4A8" /><rect x={30} y={6} width={21} height={18} rx={3} fill="#B9CFB2" />{bar(5, 28, 15)}{bar(30, 28, 15)}</>,
   }
@@ -711,6 +727,7 @@ function CategoryEditor({
   const [allWays, setAllWays] = useState(!MAIN_FEW.includes(start.effect))
   const [newSize, setNewSize] = useState('')
   const [showNote, setShowNote] = useState(!!start.note)
+  const [setPrice, setSetPrice] = useState(start.price === null ? '' : String(start.price))
   const [sheet, setSheet] = useState(false)
   const [busy, setBusy] = useState(false)
   const ways = allWays ? EFFECTS.map((e) => e[0]) : MAIN_FEW
@@ -718,17 +735,18 @@ function CategoryEditor({
 
   async function save() {
     if (!name.trim()) return
+    const shown: SectionDisplay = { ...d, price: d.effect === 'set' ? readPrice(setPrice) : d.price }
     setBusy(true)
     try {
       let id = section?.id ?? `demo-cat-${Date.now()}`
       if (!demo) {
         const { data, error } = await supabase.rpc('owner_menu_section_save', {
-          target: restaurantId, section: section?.id ?? null, sec_name: name.trim(), sec_local: hasLocal ? local.trim() || null : null, sec_menu: menuId, disp: d,
+          target: restaurantId, section: section?.id ?? null, sec_name: name.trim(), sec_local: hasLocal ? local.trim() || null : null, sec_menu: menuId, disp: shown,
         })
         if (error) throw new Error(notOnYet(error.message ?? ''))
         id = data
       }
-      await onSaved({ id, restaurant_id: restaurantId, name: name.trim(), name_local: hasLocal ? local.trim() || null : null, menu_name: null, menu_id: menuId, position: section?.position ?? 0, display: d }, section ? 'Category saved' : `Added ${name.trim()}`)
+      await onSaved({ id, restaurant_id: restaurantId, name: name.trim(), name_local: hasLocal ? local.trim() || null : null, menu_name: null, menu_id: menuId, position: section?.position ?? 0, display: shown }, section ? 'Category saved' : `Added ${name.trim()}`)
     } catch (error: any) {
       toast.error(error?.message || 'Could not save that')
     } finally {
@@ -803,6 +821,12 @@ function CategoryEditor({
           <OsRow title="Note under the name" sub="e.g. “Changes every day”" right={<OsValue>Add</OsValue>} onClick={() => setShowNote(true)} />
         )}
         {(d.effect === 'swatches' || d.effect === 'photos' || d.effect === 'chips') && <OsToggleRow title="Show prices" on={d.show_prices} onChange={(v) => setD({ ...d, show_prices: v })} />}
+        {d.effect === 'set' && (
+          <div className="py-3">
+            <OsField label="Price for the set (per person)"><input className="field" inputMode="decimal" placeholder="$" value={setPrice} onChange={(e) => setSetPrice(e.target.value)} /></OsField>
+            <p className="os-note !px-0 pt-2">Each dish in it is a choice for its course (set it on the dish). A dish’s own price shows as an extra cost.</p>
+          </div>
+        )}
         {d.effect === 'daily' && <OsToggleRow title="Keep picks until I switch them off" sub={d.keep ? 'For a rotating list that changes now and then' : 'Off: picks clear every night'} on={d.keep} onChange={(v) => setD({ ...d, keep: v })} />}
         {d.effect === 'featured' && <div className="py-3"><OsField label="Label on the highlight card"><input className="field" maxLength={40} placeholder="Chef’s pick" value={d.label} onChange={(e) => setD({ ...d, label: e.target.value })} /></OsField></div>}
       </OsGroup>
@@ -845,7 +869,7 @@ function CategoryEditor({
 // ---------- Menus & times ----------
 const DAYS: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']]
 const SEASONS: ['always' | 'yearly' | 'once', string][] = [['always', 'All year'], ['yearly', 'Every year'], ['once', 'Just once']]
-type MenuDraft = { id: string | null; name: string; days: number[]; hours: boolean; start: string; end: string; season: 'always' | 'yearly' | 'once'; from: string; to: string }
+type MenuDraft = { id: string | null; name: string; days: number[]; hours: boolean; start: string; end: string; season: 'always' | 'yearly' | 'once'; from: string; to: string; format: 'table' | 'tv' }
 
 export function OwnerMenus({
   restaurantId,
@@ -855,6 +879,8 @@ export function OwnerMenus({
   onMenus,
   onChanged,
   onBuild,
+  tvLink,
+  onPreview,
 }: {
   restaurantId: string
   menus: OwnerMenuRow[]
@@ -862,6 +888,9 @@ export function OwnerMenus({
   demo: boolean
   onMenus: (menus: OwnerMenuRow[]) => void
   onChanged: () => Promise<void>
+  /** #392 (Round 157): a TV menu's own link, and opening it as a preview */
+  tvLink?: (menuId: string) => string | null
+  onPreview?: (src: string) => void
   /** Round 153: open Menu on this menu, to build its categories and dishes */
   onBuild?: (menuId: string) => void
 }) {
@@ -872,8 +901,8 @@ export function OwnerMenus({
   const edit = (m: OwnerMenuRow | null) =>
     setDraft(m ? {
       id: m.id, name: m.name, days: m.days ?? [0, 1, 2, 3, 4, 5, 6], hours: !!m.start_time, start: m.start_time?.slice(0, 5) ?? '11:00', end: m.end_time?.slice(0, 5) ?? '15:00',
-      season: m.season, from: m.from_date ?? '', to: m.to_date ?? '',
-    } : { id: null, name: '', days: [0, 1, 2, 3, 4, 5, 6], hours: false, start: '11:00', end: '15:00', season: 'always', from: `${year}-06-01`, to: `${year}-09-15` })
+      season: m.season, from: m.from_date ?? '', to: m.to_date ?? '', format: m.format ?? 'table',
+    } : { id: null, name: '', days: [0, 1, 2, 3, 4, 5, 6], hours: false, start: '11:00', end: '15:00', season: 'always', from: `${year}-06-01`, to: `${year}-09-15`, format: 'table' })
 
   async function save(d: MenuDraft) {
     if (!d.name.trim()) return toast.error('Give the menu a name')
@@ -886,7 +915,7 @@ export function OwnerMenus({
       const row: OwnerMenuRow = {
         id: d.id ?? `demo-menu-${Date.now()}`, restaurant_id: restaurantId, name: d.name.trim(), position: d.id ? menus.find((m) => m.id === d.id)?.position ?? 0 : menus.length + 1,
         days, start_time: d.hours ? d.start : null, end_time: d.hours ? d.end : null, season: d.season,
-        from_date: d.season === 'always' ? null : d.from, to_date: d.season === 'always' ? null : d.to,
+        from_date: d.season === 'always' ? null : d.from, to_date: d.season === 'always' ? null : d.to, format: d.format,
       }
       if (!demo) {
         const { data, error } = await supabase.rpc('owner_menu_save', {
@@ -894,12 +923,18 @@ export function OwnerMenus({
         })
         if (error) throw new Error(notOnYet(error.message ?? '', 'Menus with their own times'))
         row.id = data
+        if (d.format !== (menus.find((m) => m.id === d.id)?.format ?? 'table')) {
+          const { error: fmt } = await supabase.rpc('owner_set_menu_format', { menu: row.id, fmt: d.format })
+          if (fmt) throw new Error(/owner_set_menu_format|schema cache|PGRST20/i.test(fmt.message ?? '') ? 'TV menus aren’t switched on yet' : fmt.message)
+        }
         await onChanged()
         refreshPublicPages('restaurant')
       } else onMenus(d.id ? menus.map((m) => (m.id === d.id ? row : m)) : [...menus, row])
       haptic('success')
-      toast.success(d.id ? 'Menu saved' : `Added ${row.name}. Now add its categories and dishes.`)
-      setDraft(null)
+      // a TV menu that was already built stays open, ready to preview and put up
+      const tvReady = !!d.id && d.format === 'tv'
+      toast.success(tvReady ? 'Saved. Preview it, then put it up.' : d.id ? 'Menu saved' : `Added ${row.name}. Now add its categories and dishes.`)
+      setDraft(tvReady ? { ...d, id: row.id } : null)
       // a new menu goes straight to building it
       if (!d.id && onBuild) onBuild(row.id)
     } catch (error: any) {
@@ -966,7 +1001,7 @@ export function OwnerMenus({
         <OsRow title="Main menu" sub="Always · uses your opening hours" onClick={onBuild ? () => onBuild(MAIN_MENU_ID) : undefined} right={<span className="flex items-center gap-1.5 text-sm font-semibold text-[#1E6B3C]"><span className="size-2 rounded-full bg-[#1E6B3C]" />On</span>} />
         {menus.map((m) => {
           const st = status(m)
-          return <OsRow key={m.id} title={m.name} sub={menuWhen(menuDef(m))} right={<span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">{st === 'In season' ? <span className="size-2 rounded-full bg-[#1E6B3C]" /> : null}{st}</span>} onClick={() => edit(m)} />
+          return <OsRow key={m.id} title={m.name} sub={m.format === 'tv' ? 'Not listed to diners' : menuWhen(menuDef(m))} right={m.format === 'tv' ? <span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground"><Tv size={15} />TV</span> : <span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">{st === 'In season' ? <span className="size-2 rounded-full bg-[#1E6B3C]" /> : null}{st}</span>} onClick={() => edit(m)} />
         })}
       </OsGroup>
       <div className="flex flex-wrap gap-x-5">
@@ -980,6 +1015,24 @@ export function OwnerMenus({
           <div className="os-shell !gap-5 !pb-4">
             <OsPageHead title={draft.id ? draft.name || 'Menu' : 'New menu'} action={<button type="button" className="os-pill-btn" disabled={busy} onClick={() => save(draft)}>Save</button>} />
             <OsField label="Name diners see"><input className="field" maxLength={30} autoFocus={!draft.id} placeholder="e.g. Brunch, Summer patio" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></OsField>
+            {/* #392 (Round 157) */}
+            <div className="flex flex-col gap-2">
+              <span className="os-title font-semibold">Format</span>
+              <OsSegmented label="Format" options={[['table', 'Table menu'], ['tv', 'TV wide']]} value={draft.format} onChange={(format) => setDraft({ ...draft, format })} />
+              {draft.format === 'tv' && <p className="os-note">For a TV in your restaurant. Diners don’t see it in their list of menus, and it’s always on.</p>}
+            </div>
+            {draft.id && draft.format === 'tv' && (menus.find((m) => m.id === draft.id)?.format === 'tv') && (() => {
+              const link = tvLink?.(draft.id!)
+              if (!link) return null
+              return (
+                <OsGroup>
+                  {onPreview && <OsRow icon={<Tv size={18} />} title="Preview" sub="See it as the TV will" onClick={() => onPreview(link)} />}
+                  <OsRow icon={<Link2 size={18} />} title="Put it up" sub="Copy the link, then open it in the TV’s browser"
+                    onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}${link}`).then(() => toast.success('Link copied. Open it on the TV.'), () => toast(link)) }} />
+                </OsGroup>
+              )
+            })()}
+            {draft.format !== 'tv' && <>
             <div className="flex flex-col gap-3">
               <span className="os-title font-semibold">Season</span>
               <OsSegmented label="Season" options={SEASONS} value={draft.season} onChange={(season) => setDraft({ ...draft, season })} />
@@ -1013,6 +1066,7 @@ export function OwnerMenus({
                 </div>
               )}
             </div>
+            </>}
             {draft.id && onBuild && <OsRow title="Categories and dishes" sub="Build what’s on this menu" onClick={() => { const mid = draft.id!; setDraft(null); onBuild(mid) }} />}
             {draft.id && <OsRow icon={<Copy size={18} />} title="Copy this menu" sub="Same times and dishes, under a new name" onClick={() => copy(draft.id!, draft.name || 'Menu')} right={null} />}
             {draft.id && <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove menu" danger onClick={() => remove(draft.id!)} right={null} />}

@@ -61,6 +61,7 @@ import { MAIN_MENU_ID } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { OwnerMenu, OwnerMenus } from './owner-menu-editor'
 import { OwnerDailyCard, OwnerMenuOptions } from './owner-menu-options'
+import { OwnerScheduled } from './owner-schedule'
 import { PageFrame } from './page-frame'
 import { restaurantPath } from '@/lib/public-page'
 import { OsGroup, OsPageHead, OsRow, useWide } from './owner-ui'
@@ -279,7 +280,7 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   // Round 103: which owner page is open (null = the list); a computer shows the list as a sidebar
   const [page, setPage] = useState<string | null>(null)
   // Round 156: the printable allergen chart opens over the tools
-  const [frame, setFrame] = useState<string | null>(null)
+  const [frame, setFrame] = useState<{ src: string; title: string } | null>(null)
   // Round 153: which menu the Menu page is building (main, or one from Menus & times)
   const [menuSel, setMenuSel] = useState<string>(MAIN_MENU_ID)
   const wide = useWide()
@@ -339,7 +340,12 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   }
   useEffect(() => {
     if (demo) return
-    reload()
+    // #390 (Round 157): anything scheduled for today happens now (the daily job does it at ~9 am),
+    // and people who asked about a dish that just went on are told
+    supabase.rpc('owner_apply_due', { target: id }).then(({ data }: { data: { dish: string }[] | null }) => {
+      for (const l of data ?? []) fetch('/api/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'dish_launched', dish: l.dish }) }).catch(() => {})
+      return reload()
+    }, () => reload())
     loadInsights(supabase, id).then(setInsights)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, demo])
@@ -465,18 +471,22 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
     { id: 'options', group: 'Your menu', title: 'Menu options', icon: <SlidersHorizontal size={19} />,
       sub: [look.allergens ? 'Allergens' : '', look.auto_new ? 'New label' : '', look.coming ? 'Coming soon' : ''].filter(Boolean).join(' · ') || 'Allergens, New label, coming soon',
       body: () => <OwnerMenuOptions restaurant={r} supabase={supabase} demo={demo} onSaved={reload}
-        onPrint={tools?.city && tools.slug ? () => setFrame(`${restaurantPath(tools.city!, tools.slug!)}/menu/print?what=allergens`) : undefined} /> },
+        onPrint={tools?.city && tools.slug ? () => setFrame({ src: `${restaurantPath(tools.city!, tools.slug!)}/menu/print?what=allergens`, title: 'Allergen chart' }) : undefined} /> },
     { id: 'menus', group: 'Your menu', title: 'Menus & times', icon: <Clock size={19} />, sub: menus.length ? ['Main', ...menus.map((m) => m.name)].join(' · ') : 'Just your main menu',
       body: () => <OwnerMenus restaurantId={id} menus={menus} supabase={supabase} demo={demo} onMenus={setMenus} onChanged={reload}
-        onBuild={(mid) => { setMenuSel(mid); go('menu') }} /> },
+        onBuild={(mid) => { setMenuSel(mid); go('menu') }}
+        tvLink={(mid) => (tools?.city && tools.slug ? `${restaurantPath(tools.city, tools.slug)}/tv?menu=${mid}` : null)}
+        onPreview={(src) => setFrame({ src, title: 'TV menu' })} /> },
     { id: 'table', group: 'Your menu', title: 'Table menu & QR', icon: <QrCode size={19} />, sub: look.mode === 'style' ? `${styleById(look.style)?.label ?? 'A ready-made'} look` : 'Your own colours',
       body: () => <OwnerTableQr name={r.name} tools={tools} restaurant={r} menu={menu} sections={sections} menus={menus} supabase={supabase} demo={demo} onSaved={reload} /> },
-    { id: 'prices', group: 'Your menu', title: 'Prices & menu PDF', icon: <Receipt size={19} />, sub: 'Change all prices, paste a list, upload a PDF', many: true,
+    { id: 'prices', group: 'Your menu', title: 'Prices & menu PDF', icon: <Receipt size={19} />, sub: 'Change all prices, schedule changes, upload a PDF', many: true,
       body: () => (
         <>
           <OwnerPriceChange restaurantId={id} menu={menu} supabase={supabase} demo={demo} onMenu={setMenu} onChanged={reload} />
           <OwnerPastePrices restaurantId={id} menu={menu} supabase={supabase} demo={demo} onChanged={reload} />
           <OwnerMenuPdf restaurantId={r.id} supabase={supabase} demo={demo} />
+          {/* #390 (Round 157) */}
+          <OwnerScheduled restaurantId={r.id} menu={menu} supabase={supabase} demo={demo} />
         </>
       ) },
     { id: 'details', group: 'Your page', title: 'Details', icon: <Info size={19} />, sub: r.formatted_address ?? 'Address, phone, website, cuisine',
@@ -621,7 +631,7 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
     <div className={`os-body ${p.many ? 'os-many' : 'os-one'}`}>{p.body()}</div>
   )
 
-  const frameEl = frame && <PageFrame src={frame} title="Allergen chart" onClose={() => setFrame(null)} />
+  const frameEl = frame && <PageFrame src={frame.src} title={frame.title} onClose={() => setFrame(null)} />
   if (wide)
     return (
       <div className="os-shell">

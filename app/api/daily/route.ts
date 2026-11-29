@@ -7,6 +7,7 @@
 //  Round 77: empties "Recently deleted" of anything older than 30 days,
 //  Round 78: hibernation (see the chore at the end),
 //  #317 (Round 124): one "How was …?" for each visit logged yesterday without a score.
+//  #390 (Round 157): restaurants' scheduled changes for today.
 // Round 124 moved the run from 2 am to about 9 am Toronto time, so the notifications come at a
 // sensible hour (vercel.json).
 // Round 77 (E23): one chore failing no longer stops the rest (each has its own try), the run is
@@ -94,6 +95,10 @@ async function handleGET(request: Request) {
 
     // #379 (Round 144): a place on your list closed, is closing, or looked closed to 2+ groups.
     await chore('last_chance', () => lastChance(db))
+
+    // #390 (Round 157): restaurants' scheduled changes for today (prices, dishes leaving or going
+    // on); people who asked about a dish that just went on are told.
+    await chore('scheduled_changes', () => scheduledChanges(db))
 
     // Round 77: Recently deleted keeps things 30 days.
     await chore('deleted_purged', async () => {
@@ -237,6 +242,23 @@ async function lastChance(db: any) {
     sent += await pushKind(db, 'restaurant', c.people, { title: 'Last chance', body, tag: `crumbs-closing-${c.restaurant_id}` })
   }
   return sent
+}
+
+async function scheduledChanges(db: any) {
+  const { data, error } = await db.rpc('apply_due_changes')
+  if (error) throw new Error(error.message)
+  let sent = 0
+  for (const l of (data ?? []) as { dish: string; restaurant: string }[]) {
+    const { data: people } = await db.rpc('dish_watchers_take', { dish: l.dish })
+    const { data: dish } = await db.from('restaurant_dishes').select('name,restaurants(name)').eq('id', l.dish).maybeSingle()
+    if (!dish) continue
+    sent += await pushKind(db, 'restaurant', (people ?? []) as string[], {
+      title: (dish as any).restaurants?.name ?? 'Crumbs',
+      body: `${dish.name} is on the menu now`,
+      tag: `crumbs-launch-${l.dish}`,
+    })
+  }
+  return { launched: (data ?? []).length, sent }
 }
 
 async function pushTo(

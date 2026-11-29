@@ -72,11 +72,13 @@ const nextConfig = {
     unoptimized: true,
   },
   async headers() {
-    // later rules win for the same header, so the two menu pages come last
+    // later rules win for the same header, so the menu pages come last
     return [
       { source: '/:path*', headers: securityHeaders },
       { source: '/r/:city/:slug/menu', headers: framedByCrumbs },
       { source: '/r/:city/:slug/menu/print', headers: framedByCrumbs },
+      // #392 (Round 157): the owner previews their TV menu inside their tools
+      { source: '/r/:city/:slug/tv', headers: framedByCrumbs },
     ]
   },
 }

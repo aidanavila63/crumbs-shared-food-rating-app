@@ -487,3 +487,55 @@ begin
   delete from public.groups where id = g;
   delete from public.restaurants where id = r;
 end $$;
+
+-- Round 157: scheduled changes and menu formats are the restaurant team's; only the server runs them all
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_schedule_change((select id from restaurants limit 1), 'percent', null, 5, current_date + 3);  -- [refusal 42]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_set_menu_format(gen_random_uuid(), 'tv');  -- [refusal 43]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.apply_due_changes();  -- [refusal 44]
+rollback;
+
+-- #390 / #392 (Round 157)
+do $$
+declare
+  owner uuid := '99999999-0000-0000-0000-000000000124';
+  r uuid := gen_random_uuid(); a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); w uuid := gen_random_uuid();
+  m uuid; got jsonb; refused boolean; tomorrow date := (now() at time zone 'America/Toronto')::date + 1;
+begin
+  insert into public.restaurants (id, source_key, name, owner_verified) values (r, 'r157', 'R157', true);
+  insert into public.restaurant_managers (restaurant_id, user_id) values (r, owner);
+  insert into public.restaurant_dishes (id, restaurant_id, name, name_key, price) values
+    (a, r, 'Burger', 'burger', 10), (b, r, 'Fries', 'fries', 5), (w, r, 'Waffle', 'waffle', 8);
+  perform set_config('request.jwt.claim.sub', owner::text, true);
+  refused := false;
+  begin perform public.owner_schedule_change(r, 'price', a, 12, (now() at time zone 'America/Toronto')::date); exception when others then refused := true; end;
+  if not refused then raise exception 'schedule: today got in'; end if;
+  refused := false;
+  begin perform public.owner_schedule_change(r, 'launch', w, null, tomorrow); exception when others then refused := true; end;
+  if not refused then raise exception 'schedule: launch of a dish that isn''t coming soon'; end if;
+  update public.restaurant_dishes set coming_soon = true where id = w;
+  perform public.owner_schedule_change(r, 'price', a, 12, tomorrow);
+  perform public.owner_schedule_change(r, 'leave', b, null, tomorrow);
+  perform public.owner_schedule_change(r, 'launch', w, null, tomorrow);
+  perform public.owner_schedule_change(r, 'percent', null, 10, tomorrow + 1);
+  -- nothing is due yet
+  if public.owner_apply_due(r) <> '[]' or (select price from public.restaurant_dishes where id = a) <> 10 then raise exception 'applied early'; end if;
+  -- the day comes
+  update public.restaurant_changes set on_date = on_date - 2 where restaurant_id = r;
+  got := public.owner_apply_due(r);
+  if jsonb_array_length(got) <> 1 or got->0->>'dish' <> w::text then raise exception 'launch: %', got; end if;
+  if (select price from public.restaurant_dishes where id = a) <> 13.20 then raise exception 'price then percent: %', (select price from public.restaurant_dishes where id = a); end if;
+  if exists (select 1 from public.restaurant_dishes where id = b) then raise exception 'leave: still there'; end if;
+  if (select coming_soon from public.restaurant_dishes where id = w) then raise exception 'launch: still coming soon'; end if;
+  if exists (select 1 from public.restaurant_changes where restaurant_id = r and done_at is null) then raise exception 'changes left undone'; end if;
+  -- a TV menu: its format is in the menu bits
+  m := public.owner_menu_save(r, null, 'TV', null, null, null, 'always', null, null);
+  perform public.owner_set_menu_format(m, 'tv');
+  got := public.restaurant_menu_bits(r);
+  if got->'menus'->0->>'format' <> 'tv' then raise exception 'menu format: %', got->'menus'; end if;
+  delete from public.restaurants where id = r;
+end $$;

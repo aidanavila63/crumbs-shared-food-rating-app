@@ -29,6 +29,8 @@ export type MenuDef = {
   /** 'YYYY-MM-DD'; for 'yearly' only the month and day count */
   from: string | null
   to: string | null
+  /** #392 (Round 157): 'tv' = shown on a TV from its own link, not in the list diners pick from */
+  format?: 'table' | 'tv'
 }
 
 /** The table menu's extra data on an owner-verified page (Round 99, restaurant_menu_bits). */
@@ -241,6 +243,7 @@ export function buildTableMenu(
       loved: loved.get(key(d.name)) ?? 0,
       allergens: options.allergens && x?.allergens ? [...x.allergens] : null,
       comingSoon: options.coming && !!x?.coming_soon,
+      course: d.course ?? null,
       _daily: x?.daily_on ?? null,
       _pos: x?.position ?? 10_000,
       _section: x?.section ?? null,

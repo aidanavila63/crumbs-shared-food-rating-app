@@ -79,7 +79,8 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
   const look = useMemo(() => resolveLook(design, { night }), [design, night])
   // Round 103: the owner's menus that are in season (a summer menu appears by itself); the one
   // chosen, else the main menu
-  const tabs = useMemo(() => tableMenus(data).filter((m) => !m.def || !today || menuInSeason(m.def, today)), [data, today])
+  // #392: TV menus aren't listed to diners (they open on the TV from their own link)
+  const tabs = useMemo(() => tableMenus(data).filter((m) => m.def?.format !== 'tv' && (!m.def || !today || menuInSeason(m.def, today))), [data, today])
   const tab = tabs.find((m) => m.key === menuName) ?? tabs[0]
   const weekday = clock ? torontoWeekday(clock) : 0
   const servedNow = !tab?.def || !clock || !today || menuOpenNow(tab.def, today, weekday, torontoMinutes(clock))

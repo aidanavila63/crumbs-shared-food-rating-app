@@ -290,6 +290,8 @@ export type OwnerMenuRow = {
   season: 'always' | 'yearly' | 'once'
   from_date: string | null
   to_date: string | null
+  /** #392 (Round 157) */
+  format?: 'table' | 'tv'
 }
 
 export async function loadMenus(supabase: any, restaurantId: string): Promise<OwnerMenuRow[]> {
@@ -309,6 +311,7 @@ export const menuDef = (m: OwnerMenuRow) => ({
   season: m.season,
   from: m.from_date,
   to: m.to_date,
+  format: m.format ?? 'table',
 })
 
 export async function loadMenuSections(supabase: any, restaurantId: string): Promise<MenuSection[]> {

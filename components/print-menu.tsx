@@ -44,7 +44,8 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
     }
     const seen = new Set<string>()
     const groups: { name: string; items: MenuItemView[] }[] = []
-    for (const tab of tableMenus(data)) {
+    // #392: a TV menu isn't printed (it's the same dishes, on the TV)
+    for (const tab of tableMenus(data).filter((t) => t.def?.format !== 'tv')) {
       for (const sec of buildTableMenu(src, { today: torontoToday(), meal: null, menu: tab.key }).data.sections) {
         const items = sec.items.filter((i) => !seen.has(i.id))
         items.forEach((i) => seen.add(i.id))

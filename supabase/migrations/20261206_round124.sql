@@ -1422,7 +1422,145 @@ end $$;
 revoke execute on function public.owner_dish_look(uuid, uuid, numeric[], text[], text[], text, text, integer, text, text, uuid[]) from public, anon;
 grant execute on function public.owner_dish_look(uuid, uuid, numeric[], text[], text[], text, text, integer, text, text, uuid[]) to authenticated;
 
--- The table menu also gets today's picks, coming soon, allergens and when a dish was added (for New).
+
+-- ============================================================================================
+-- Round 157 (Nov 29): scheduled changes, TV menus.
+-- #390: a change the owner sets for a date: a dish's new price, a dish leaving the menu, a
+-- coming-soon dish going on, or every price up or down by a percent. Done on the morning of that
+-- day (the daily job, ~9 am Toronto) or sooner when the owner opens their tools.
+create table if not exists public.restaurant_changes (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  dish_id uuid references public.restaurant_dishes(id) on delete cascade,
+  kind text not null check (kind in ('price', 'leave', 'launch', 'percent')),
+  amount numeric(10,2),
+  on_date date not null,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  done_at timestamptz,
+  constraint restaurant_changes_ok check (
+    (kind = 'price' and dish_id is not null and amount >= 0 and amount < 10000)
+    or (kind in ('leave', 'launch') and dish_id is not null and amount is null)
+    or (kind = 'percent' and dish_id is null and amount between -50 and 100 and amount <> 0))
+);
+create index if not exists restaurant_changes_due_idx on public.restaurant_changes (on_date) where done_at is null;
+alter table public.restaurant_changes enable row level security;
+drop policy if exists restaurant_changes_team on public.restaurant_changes;
+create policy restaurant_changes_team on public.restaurant_changes for select to authenticated using (public.manages_restaurant(restaurant_id));
+
+create or replace function public.owner_schedule_change(target uuid, change_kind text, dish uuid, change_amount numeric, day date)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare cid uuid; d public.restaurant_dishes;
+begin
+  if not public.manages_restaurant(target) then raise exception 'Only the restaurant can do this'; end if;
+  if day is null or day <= (now() at time zone 'America/Toronto')::date then raise exception 'Pick a day after today'; end if;
+  if day > (now() at time zone 'America/Toronto')::date + 366 then raise exception 'Pick a day within a year'; end if;
+  if (select count(*) from public.restaurant_changes where restaurant_id = target and done_at is null) >= 50 then
+    raise exception 'Up to 50 changes waiting at a time';
+  end if;
+  if change_kind <> 'percent' then
+    select * into d from public.restaurant_dishes where id = dish and restaurant_id = target;
+    if d.id is null then raise exception 'That dish isn''t on this menu'; end if;
+    if change_kind = 'launch' and not d.coming_soon then raise exception 'That dish isn''t coming soon'; end if;
+    if change_kind = 'price' and d.prices is not null then raise exception 'That dish has a price for each size: change it on the day'; end if;
+  end if;
+  insert into public.restaurant_changes (restaurant_id, dish_id, kind, amount, on_date)
+  values (target, case when change_kind = 'percent' then null else dish end, change_kind,
+          case when change_kind in ('price', 'percent') then change_amount end, day)
+  returning id into cid;
+  return cid;
+end $$;
+revoke execute on function public.owner_schedule_change(uuid, text, uuid, numeric, date) from public, anon;
+grant execute on function public.owner_schedule_change(uuid, text, uuid, numeric, date) to authenticated;
+
+create or replace function public.owner_unschedule_change(change uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_changes where id = change and done_at is null;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only the restaurant can do this'; end if;
+  delete from public.restaurant_changes where id = change;
+end $$;
+revoke execute on function public.owner_unschedule_change(uuid) from public, anon;
+grant execute on function public.owner_unschedule_change(uuid) to authenticated;
+
+-- Does what's due (for one restaurant, or all). Returns the dishes that just went on, so whoever
+-- asked to be told can be.
+create or replace function public.apply_changes_for(target uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare c public.restaurant_changes; launched jsonb := '[]'::jsonb; touched uuid[] := '{}'; rid uuid;
+  today date := (now() at time zone 'America/Toronto')::date;
+begin
+  for c in select * from public.restaurant_changes
+            where done_at is null and on_date <= today and (target is null or restaurant_id = target)
+            order by on_date, created_at for update skip locked loop
+    if c.kind = 'price' then
+      update public.restaurant_dishes set price = c.amount, price_set_at = now(), price_checked_at = now(), owner_ok = true
+       where id = c.dish_id and prices is null;
+    elsif c.kind = 'leave' then
+      delete from public.restaurant_dishes where id = c.dish_id;
+    elsif c.kind = 'launch' then
+      update public.restaurant_dishes set coming_soon = false where id = c.dish_id and coming_soon;
+      if found then
+        launched := launched || jsonb_build_object('dish', c.dish_id, 'restaurant', c.restaurant_id);
+      end if;
+    elsif c.kind = 'percent' then
+      update public.restaurant_dishes
+         set price = case when price is not null then least(9999.99, round(price * (1 + c.amount / 100), 2)) end,
+             prices = case when prices is not null then
+               (select array_agg(least(9999.99, round(x * (1 + c.amount / 100), 2)) order by n) from unnest(prices) with ordinality u(x, n)) end,
+             price_set_at = now(), price_checked_at = now()
+       where restaurant_id = c.restaurant_id and not hidden;
+    end if;
+    update public.restaurant_changes set done_at = now() where id = c.id;
+    touched := touched || c.restaurant_id;
+  end loop;
+  foreach rid in array coalesce((select array_agg(distinct x) from unnest(touched) x), '{}') loop
+    perform public.refresh_menu_price(rid);
+  end loop;
+  return launched;
+end $$;
+revoke execute on function public.apply_changes_for(uuid) from public, anon, authenticated;
+
+create or replace function public.owner_apply_due(target uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if not public.manages_restaurant(target) then raise exception 'Only the restaurant can do this'; end if;
+  return public.apply_changes_for(target);
+end $$;
+revoke execute on function public.owner_apply_due(uuid) from public, anon;
+grant execute on function public.owner_apply_due(uuid) to authenticated;
+
+create or replace function public.apply_due_changes()
+returns jsonb language sql security definer set search_path = public as $$
+  select public.apply_changes_for(null)
+$$;
+revoke execute on function public.apply_due_changes() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.apply_due_changes() to service_role;
+  end if;
+end $$;
+
+-- #392: a menu can be a TV menu: shown full screen on a TV from its own link, never in the list
+-- diners pick from.
+alter table public.restaurant_menus add column if not exists format text not null default 'table';
+alter table public.restaurant_menus drop constraint if exists restaurant_menus_format_ok;
+alter table public.restaurant_menus add constraint restaurant_menus_format_ok check (format in ('table', 'tv'));
+create or replace function public.owner_set_menu_format(menu uuid, fmt text)
+returns void language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_menus where id = menu;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only the restaurant can do this'; end if;
+  if fmt not in ('table', 'tv') then raise exception 'That isn''t a menu format'; end if;
+  update public.restaurant_menus set format = fmt where id = menu;
+end $$;
+revoke execute on function public.owner_set_menu_format(uuid, text) from public, anon;
+grant execute on function public.owner_set_menu_format(uuid, text) to authenticated;
+
+-- The table menu also gets today's picks, coming soon, allergens and when a dish was added (Round 156),
+-- and each menu's format (Round 157).
 create or replace function public.restaurant_menu_bits(target uuid)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
@@ -1430,7 +1568,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     'menus', case when r.owner_verified then
         (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'days', to_jsonb(m.days),
                                                       'start', to_char(m.start_time, 'HH24:MI'), 'end', to_char(m.end_time, 'HH24:MI'),
-                                                      'season', m.season, 'from', m.from_date, 'to', m.to_date)
+                                                      'season', m.season, 'from', m.from_date, 'to', m.to_date, 'format', m.format)
                                    order by m.position, m.created_at), '[]'::jsonb)
            from public.restaurant_menus m where m.restaurant_id = target) else '[]'::jsonb end,
     'menu_sections', case when r.owner_verified then

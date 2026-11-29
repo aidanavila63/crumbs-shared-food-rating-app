@@ -41,6 +41,7 @@ export const BACKUP_TABLES = [
   'place_changes', // Round 96: change history (last 30 per place)
   'restaurant_menu_sections', // Round 99: owners' menu categories
   'restaurant_menus', // Round 103: owners' menus with their own times
+  'restaurant_changes', // #390 (Round 157): owners' changes set for a day ahead
   'home_meal_ratings',
   'home_meal_cooks',
   'home_week', // #327 (Round 128)

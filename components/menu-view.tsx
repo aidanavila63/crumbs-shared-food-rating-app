@@ -7,7 +7,7 @@ import type React from 'react'
 import {
   type ArtPiece, type Colours, type LayoutId, type MenuDesign, type MenuFrame, type MenuTheme, type ResolvedLook, type Season,
   type MenuItemView, type MenuSectionView, type MenuViewData,
-  artColour, mix, onColour, priceLabel, resolveLook, seasonFor, woodCss,
+  artColour, mix, onColour, priceLabel, resolveLook, seasonFor, woodCss, SET_COURSES,
 } from '@/lib/menu-design'
 import { STYLE_ART, SEASON_ART } from '@/lib/menu-art'
 import { menuFont, MONO } from '@/lib/menu-fonts'
@@ -586,6 +586,37 @@ export function MenuView({
               </div>
             ))}
             {D.note && <p style={{ margin: '6px 0 0', fontSize: 15, fontWeight: 700, color: t.price }}>{D.note}</p>}
+          </div>
+        )}
+
+        {/* #388 (Round 157): a set menu: one price, then each course with its choices */}
+        {D.effect === 'set' && (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
+            {D.price !== null && (
+              <p style={{ margin: 0, fontFamily: hf, fontSize: 26, fontWeight: hw as React.CSSProperties['fontWeight'], color: t.price }}>
+                {priceLabel(D.price)}<span style={{ fontSize: 13, fontWeight: 600, color: t.muted }}> per person</span>
+              </p>
+            )}
+            {SET_COURSES.concat([['', 'More']]).map(([c, label]) => {
+              const choices = items.filter((it) => (SET_COURSES.some(([k]) => k === it.course) ? it.course : '') === c)
+              if (!choices.length) return null
+              return (
+                <div key={c || 'more'} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: '100%' }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: t.A }}>{label}</span>
+                  {choices.map((it, i) => (
+                    <div key={it.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, ...dim(it) }}>
+                      {i > 0 && <span style={{ fontSize: 12, fontStyle: 'italic', color: t.muted, marginBottom: 2 }}>or</span>}
+                      <span style={{ fontFamily: hf, fontSize: 18.5, fontWeight: hw as React.CSSProperties['fontWeight'], fontStyle: hi, textDecoration: it.soldOut ? 'line-through' : 'none' }}>
+                        {nameOf(it)}
+                        {has(it) && <span style={{ fontFamily: bf, fontSize: 13, fontWeight: 700, color: t.price }}> +{priceText(it)}</span>}
+                      </span>
+                      {it.description && <span style={{ fontSize: 13, fontStyle: 'italic', color: t.muted }}>{it.description}</span>}
+                      <Extras it={it} centre />
+                    </div>
+                  ))}
+                </div>
+              )
+            })}
           </div>
         )}
 

@@ -79,6 +79,8 @@ export const EFFECTS = [
   ['photos', 'Photo cards', 'A photo for each dish'],
   // #389 (Round 156)
   ['daily', 'Of the day', 'Switch on today’s picks each morning'],
+  // #388 (Round 157)
+  ['set', 'Set menu', 'One price, pick one from each course'],
 ] as const
 export type EffectId = (typeof EFFECTS)[number][0]
 export const EFFECT_IDS = EFFECTS.map((e) => e[0]) as EffectId[]
@@ -95,8 +97,10 @@ export type SectionDisplay = {
   label: string
   /** 'daily': picks stay on until switched off (otherwise they clear every night) */
   keep: boolean
+  /** 'set': the one price for the whole set (per person) */
+  price: number | null
 }
-export const DEFAULT_DISPLAY: SectionDisplay = { effect: 'list', sizes: [], show_prices: true, note: '', label: '', keep: false }
+export const DEFAULT_DISPLAY: SectionDisplay = { effect: 'list', sizes: [], show_prices: true, note: '', label: '', keep: false, price: null }
 
 export function normalizeDisplay(raw: unknown): SectionDisplay {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -109,8 +113,12 @@ export function normalizeDisplay(raw: unknown): SectionDisplay {
     note: typeof r.note === 'string' ? r.note.trim().slice(0, 120) : '',
     label: typeof r.label === 'string' ? r.label.trim().slice(0, 40) : '',
     keep: r.keep === true,
+    price: typeof r.price === 'number' && isFinite(r.price) && r.price >= 0 && r.price < 10000 ? Math.round(r.price * 100) / 100 : null,
   }
 }
+
+/** #388: a set menu's courses, in the order they're eaten (the dish's own course). */
+export const SET_COURSES: [string, string][] = [['starter', 'To start'], ['main', 'Main'], ['side', 'On the side'], ['dessert', 'Dessert'], ['drink', 'To drink']]
 
 export const BACKGROUNDS = [
   ['plain', 'Plain'], ['paper', 'Paper'], ['linen', 'Linen'], ['kraft', 'Kraft'], ['grid', 'Grid paper'],
@@ -542,6 +550,8 @@ export type MenuItemView = {
   allergens?: string[] | null
   /** #393 */
   comingSoon?: boolean
+  /** #388: its course (starter, main, …), for set menus */
+  course?: string | null
 }
 export type MenuSectionView = { id: string; name: string; local?: string | null; display: SectionDisplay; items: MenuItemView[] }
 export type MenuLogo = { img: string | null; text?: string; bg?: string; ink?: string; shape?: 'circle' | 'square' | 'shield' | 'oval' | 'ring' }
