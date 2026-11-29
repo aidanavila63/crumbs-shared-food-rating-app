@@ -1,6 +1,7 @@
 'use client'
 import { OwnerPhotoAsk, OwnerQuestions, OwnerWishes } from './owner-asks'
 import { OwnerSetup } from './standing'
+import { OwnerGallery, OwnerLinks, OwnerToday } from './owner-today'
 import { OwnerLicious } from './licious'
 import { OwnerYearReview } from './owner-year'
 import { OwnerTrend } from './trending'
@@ -21,6 +22,7 @@ import {
   MessageSquarePlus,
   MessageCircleQuestion,
   BarChart3,
+  Images,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -499,8 +501,17 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
       body: () => <OwnerLicious restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'wishes', group: 'Grow', title: 'Menu wishes', icon: <Sparkles size={19} />, sub: 'What members want you to add',
       body: () => <OwnerWishes restaurantId={r.id} supabase={supabase} demo={demo} /> },
-    { id: 'booking', group: 'Your page', title: 'Book a table', icon: <CalendarCheck size={19} />, sub: 'Let groups ask for a table',
-      body: () => <OwnerBooking restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    // #401 / #396 / #411 (Round 155): the booking, waitlist and ordering you already use
+    { id: 'booking', group: 'Your page', title: 'Booking, waitlist & ordering', icon: <CalendarCheck size={19} />, sub: 'Links to the systems you already use', many: true,
+      body: () => (
+        <>
+          <OwnerBooking restaurantId={r.id} supabase={supabase} demo={demo} />
+          <OwnerLinks restaurantId={r.id} supabase={supabase} demo={demo} />
+        </>
+      ) },
+    // #403 (Round 155)
+    { id: 'gallery', group: 'Your page', title: 'Your photos', icon: <Images size={19} />, sub: 'Your cover photo and their order',
+      body: () => <OwnerGallery restaurantId={r.id} supabase={supabase} demo={demo} /> },
     { id: 'change', group: 'Your page', title: 'Moving or closing', icon: <Signpost size={19} />, sub: 'A new address, name or closing',
       body: () => <OwnerBigChange restaurant={r} supabase={supabase} demo={demo} onSaved={reload} /> },
     { id: 'doing', group: 'Grow', title: 'How you’re doing', icon: <ChartColumn size={19} />, sub: `Saved by ${r.places_count} group${r.places_count === 1 ? '' : 's'}`, many: true,
@@ -545,6 +556,8 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   // #241 / #242 / #286 / #290 (Round 135): standing, setup checklist, fill in from the website
   const setup = (
     <>
+      {/* #398 / #400 (Round 155): today's switches and the holiday check */}
+      <OwnerToday restaurantId={r.id} hours={r.opening_hours as Hours | null} utc={utc} supabase={supabase} demo={demo} onChanged={reload} goHours={() => go('hours')} />
       <OwnerSetup restaurantId={r.id} website={r.website} supabase={supabase} demo={demo} onChanged={reload} />
       {/* #378 (Round 145) */}
       <OwnerTrend restaurantId={r.id} supabase={supabase} demo={demo} go={go} />

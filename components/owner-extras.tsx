@@ -725,14 +725,14 @@ export function OwnerSpecialHours({
 
 // O4 (Round 94): "Same as usual" on a holiday reminder is remembered on this phone.
 const waveKey = (restaurantId: string, day: string) => `crumbs-holiday-${restaurantId}-${day}`
-function holidayWaved(restaurantId: string, day: string) {
+export function holidayWaved(restaurantId: string, day: string) {
   try {
     return localStorage.getItem(waveKey(restaurantId, day)) === '1'
   } catch {
     return false
   }
 }
-function waveHoliday(restaurantId: string, day: string) {
+export function waveHoliday(restaurantId: string, day: string) {
   try {
     localStorage.setItem(waveKey(restaurantId, day), '1')
   } catch {}

@@ -6,7 +6,8 @@
 // only the extras its category's view uses (a colour for swatches and chips, a photo for photo
 // cards). Menus with their own days, hours and seasons are in OwnerMenus at the bottom.
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Plus, Search, Trash2, X } from 'lucide-react'
+import { askText } from '@/lib/ask'
 import { toast } from 'sonner'
 import {
   dishKey, menuDef, ownerEditDish, shareDishes, sortMenu, type MenuDish, type MenuSection, type OwnerMenuRow,
@@ -281,12 +282,17 @@ export function OwnerMenu({
             })}
           </div>
           <button type="button" className="os-link" onClick={() => setView({ kind: 'cat', id: null })}><Plus size={17} />New category</button>
-          {borrowed.length > 0 && (
-            <OsGroup label={`Also on ${thisMenuName}`} note="From another menu’s category. Change which menus a dish is on from the dish.">
-              {borrowed.map((d, i) => dishRow(d, borrowed, i))}
-            </OsGroup>
-          )}
-          {(loose.length > 0 || !ordered.length) && (
+          {/* Round 155: dishes shared from another menu (a copy, or one put on here), by their category */}
+          {[...new Set(borrowed.map((d) => d.section_id))].map((sid) => {
+            const list = borrowed.filter((d) => d.section_id === sid)
+            const name = allOrdered.find((x) => x.id === sid)?.name ?? 'Other'
+            return (
+              <OsGroup key={sid ?? 'none'} label={name} note={`Shared with another menu. A dish's own settings take it off ${thisMenuName}.`}>
+                {list.map((d, i) => dishRow(d, list, i))}
+              </OsGroup>
+            )
+          })}
+          {(loose.length > 0 || (!ordered.length && !borrowed.length)) && (
             <OsGroup label={ordered.length ? 'Not in a category' : 'Your dishes'} note={ordered.length ? 'These show under their course (or “More”) until you put them in a category.' : isMain ? 'Make categories (Starters, Pizza, Drinks…) to sort your menu your way.' : `Build ${thisMenuName} with its own categories (New category) and dishes.`}>
               {loose.map((d, i) => dishRow(d, loose, i))}
               <div className="py-1">{addRow(null)}</div>
@@ -314,6 +320,7 @@ export function OwnerMenu({
   ) : cat !== undefined ? (
     <CategoryEditor key={cat?.id ?? 'new'} section={cat} count={cat ? inSection(cat.id).length : 0} menus={menus} restaurantId={restaurantId} supabase={supabase} demo={demo}
       defaultMenu={isMain ? null : selected}
+      onCopied={async () => { if (!demo) await onChanged() }}
       onClose={close}
       onSaved={async (next, msg) => {
         if (demo) onSections(cat ? sections.map((s) => (s.id === next.id ? next : s)) : [...sections, { ...next, position: sections.length }])
@@ -573,6 +580,7 @@ function EffectThumb({ id }: { id: EffectId }) {
 function CategoryEditor({
   section,
   defaultMenu = null,
+  onCopied,
   count,
   menus,
   restaurantId,
@@ -585,6 +593,8 @@ function CategoryEditor({
   section: MenuSection | null
   /** a new category starts on the menu being built */
   defaultMenu?: string | null
+  /** after copying it to another menu (reload the dishes) */
+  onCopied?: () => Promise<void>
   count: number
   menus: OwnerMenuRow[]
   restaurantId: string
@@ -599,6 +609,23 @@ function CategoryEditor({
   const [hasLocal, setHasLocal] = useState(!!section?.name_local)
   const [local, setLocal] = useState(section?.name_local ?? '')
   const [menuId, setMenuId] = useState<string | null>(section ? section.menu_id ?? null : defaultMenu)
+  // #387 (Round 155): copy this category onto another menu
+  const [copying, setCopying] = useState(false)
+  async function copyTo(toMenu: string, toName: string) {
+    if (!section) return
+    try {
+      if (!demo) {
+        const { error } = await supabase.rpc('owner_category_copy', { section: section.id, to_menu: toMenu })
+        if (error) throw new Error(/owner_category_copy|schema cache/i.test(error.message ?? '') ? 'Copying isn’t switched on yet' : error.message)
+      }
+      haptic('success')
+      toast.success(`${section.name} is on ${toName} too`)
+      setCopying(false)
+      await onCopied?.()
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not copy that')
+    }
+  }
   const [d, setD] = useState<SectionDisplay>(start)
   const [allWays, setAllWays] = useState(!MAIN_FEW.includes(start.effect))
   const [newSize, setNewSize] = useState('')
@@ -697,10 +724,27 @@ function CategoryEditor({
         {(d.effect === 'swatches' || d.effect === 'photos' || d.effect === 'chips') && <OsToggleRow title="Show prices" on={d.show_prices} onChange={(v) => setD({ ...d, show_prices: v })} />}
         {d.effect === 'featured' && <div className="py-3"><OsField label="Label on the highlight card"><input className="field" maxLength={40} placeholder="Chef’s pick" value={d.label} onChange={(e) => setD({ ...d, label: e.target.value })} /></OsField></div>}
       </OsGroup>
+      {section && menus.length > 0 && count > 0 && (
+        <OsGroup note="Its dishes go on that menu too, in this same category. A dish's own settings can take it off a menu.">
+          <OsRow icon={<Copy size={18} />} title="Copy to another menu" onClick={() => setCopying(true)} />
+        </OsGroup>
+      )}
       {section && (
         <OsGroup note={count ? `Its ${count} dish${count === 1 ? '' : 'es'} stay on your menu, under “Not in a category”.` : undefined}>
           <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove category" danger onClick={remove} right={null} />
         </OsGroup>
+      )}
+      {copying && section && (
+        <Sheet label="Copy to which menu" onClose={() => setCopying(false)}>
+          <h3 className="mb-2 text-lg font-bold">Copy {section.name} to</h3>
+          <div className="os-list">
+            {[{ id: MAIN_MENU_ID, name: 'Main menu', when: 'Always' }, ...menus.map((m) => ({ id: m.id, name: m.name, when: menuWhen(menuDef(m)) }))]
+              .filter((m) => m.id !== (section.menu_id ?? MAIN_MENU_ID))
+              .map((m) => (
+                <OsRow key={m.id} title={m.name} sub={m.when} onClick={() => copyTo(m.id, m.name)} />
+              ))}
+          </div>
+        </Sheet>
       )}
       {sheet && (
         <Sheet label="Which menu" onClose={() => setSheet(false)}>
@@ -782,6 +826,33 @@ export function OwnerMenus({
       setBusy(false)
     }
   }
+  // #387 (Round 155): a copy of a menu (the main one too) with the same times and the same dishes
+  async function copy(fromId: string, fromName: string) {
+    const name = (await askText(`Copy ${fromName}`, `${fromName} copy`.slice(0, 30), 'Copy'))?.trim()
+    if (!name) return
+    setBusy(true)
+    try {
+      let id = `demo-menu-${Date.now()}`
+      if (!demo) {
+        const { data, error } = await supabase.rpc('owner_menu_copy', { target: restaurantId, from_menu: fromId, new_name: name })
+        if (error) throw new Error(notOnYet(error.message ?? '', 'Copying a menu'))
+        id = data
+        await onChanged()
+        refreshPublicPages('restaurant')
+      } else {
+        const src = menus.find((m) => m.id === fromId)
+        onMenus([...menus, { ...(src ?? { days: null, start_time: null, end_time: null, season: 'always' as const, from_date: null, to_date: null }), id, restaurant_id: restaurantId, name, position: menus.length + 1 } as OwnerMenuRow])
+      }
+      haptic('success')
+      toast.success(`Made ${name} with the same dishes`)
+      setDraft(null)
+      onBuild?.(id)
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not copy that')
+    } finally {
+      setBusy(false)
+    }
+  }
   async function remove(id: string) {
     try {
       if (!demo) {
@@ -816,7 +887,10 @@ export function OwnerMenus({
           return <OsRow key={m.id} title={m.name} sub={menuWhen(menuDef(m))} right={<span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">{st === 'In season' ? <span className="size-2 rounded-full bg-[#1E6B3C]" /> : null}{st}</span>} onClick={() => edit(m)} />
         })}
       </OsGroup>
-      <button type="button" className="os-link" onClick={() => edit(null)}><Plus size={17} />New menu</button>
+      <div className="flex flex-wrap gap-x-5">
+        <button type="button" className="os-link" onClick={() => edit(null)}><Plus size={17} />New menu</button>
+        <button type="button" className="os-link" disabled={busy} onClick={() => copy(MAIN_MENU_ID, 'Main menu')}><Copy size={16} />Copy the main menu</button>
+      </div>
       <p className="os-note">Tap a menu to change its times or build its dishes. A dish can also go on several menus from the dish.</p>
 
       {draft && (
@@ -858,6 +932,7 @@ export function OwnerMenus({
               )}
             </div>
             {draft.id && onBuild && <OsRow title="Categories and dishes" sub="Build what’s on this menu" onClick={() => { const mid = draft.id!; setDraft(null); onBuild(mid) }} />}
+            {draft.id && <OsRow icon={<Copy size={18} />} title="Copy this menu" sub="Same times and dishes, under a new name" onClick={() => copy(draft.id!, draft.name || 'Menu')} right={null} />}
             {draft.id && <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove menu" danger onClick={() => remove(draft.id!)} right={null} />}
           </div>
         </Sheet>

@@ -1,7 +1,9 @@
 'use client'
 // #280 / #282 / #284 (Round 136): owner tools for questions, photo requests and menu wishes.
 import { useEffect, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Pin, PinOff, Trash2 } from 'lucide-react'
+import { haptic } from '@/lib/motion'
+import { refreshPublicPages } from '@/lib/refresh-public'
 import { toast } from 'sonner'
 import { WISH_LABEL, wishOrder, type Question, type Wish } from '@/lib/asks'
 import type { RestaurantPost } from '@/lib/posts'
@@ -13,13 +15,27 @@ export function OwnerQuestions({ restaurantId, supabase, demo }: { restaurantId:
   const replace = (q: Question) => setList((xs) => xs.map((x) => (x.id === q.id ? q : x)))
   const open = list.filter((q) => !q.restaurant_answers.some((a) => a.by_owner))
   const done = list.filter((q) => q.restaurant_answers.some((a) => a.by_owner))
+  // #402 (Round 155): pin an answered question to the top of your page as an FAQ
+  async function pin(q: Question, on: boolean) {
+    if (!demo) {
+      const { error } = await supabase.rpc('owner_pin_question', { question: q.id, pin: on })
+      if (error) return toast.error(/owner_pin_question|schema cache/i.test(error.message ?? '') ? 'Pinning isn’t switched on yet' : error.message)
+      refreshPublicPages('restaurant')
+    }
+    haptic('select')
+    replace({ ...q, pinned: on })
+    toast.success(on ? 'Pinned to the top of your page' : 'Unpinned')
+  }
   if (!list.length) return <p className="os-note">No questions yet. They show here when members ask about your place.</p>
   return (
     <div className="flex flex-col gap-3">
       {open.length > 0 && <p className="os-note">{open.length} waiting for your answer. Yours shows on top, marked as the restaurant.</p>}
       {[...open, ...done].map((q) => (
         <div key={q.id} className="surface-soft flex flex-col gap-1.5 text-sm">
-          <strong>{q.body}</strong>
+          <strong>
+            {q.pinned && <span className="faq-tag">FAQ</span>}
+            {q.body}
+          </strong>
           {q.restaurant_answers.map((a) => (
             <p key={a.id} className={a.by_owner ? 'owner-reply' : 'text-muted-foreground'}>
               {a.by_owner ? 'You: ' : ''}
@@ -28,6 +44,12 @@ export function OwnerQuestions({ restaurantId, supabase, demo }: { restaurantId:
           ))}
           {!q.restaurant_answers.some((a) => a.by_owner) && (
             <AnswerBox question={q} supabase={supabase} demo={demo} onAnswered={replace} label="Answer as the restaurant" asOwner />
+          )}
+          {q.restaurant_answers.some((a) => a.by_owner) && (
+            <button type="button" className="os-link !min-h-9 self-start" onClick={() => pin(q, !q.pinned)}>
+              {q.pinned ? <PinOff size={15} /> : <Pin size={15} />}
+              {q.pinned ? 'Unpin from your FAQ' : 'Pin to your FAQ'}
+            </button>
           )}
         </div>
       ))}

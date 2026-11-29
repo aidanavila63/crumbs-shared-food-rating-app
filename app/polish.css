@@ -1444,3 +1444,11 @@ html[data-motion='off'] .oy-trend-line { animation: none; stroke-dashoffset: 0; 
 .overlay-page .os-back > span { max-width: 26vw; }
 /* panels without a header: a solid strip under the status bar so lists don't scroll into it */
 .overlay-panel:not(.overlay-page)::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--background); z-index: 6; pointer-events: none; }
+/* Round 155: Order online / Join the waitlist (links to the restaurant's own systems) */
+.place-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.place-link { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); color: inherit; text-decoration: none; font-weight: 700; font-size: 0.92rem; }
+.place-link > span { display: flex; flex-direction: column; line-height: 1.2; }
+.place-link small { font-weight: 500; font-size: 0.76rem; color: var(--muted-foreground); }
+.place-link:active { transform: scale(0.98); }
+/* #402 (Round 155): a question the owner pinned */
+.faq-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; vertical-align: 2px; }

@@ -21,6 +21,8 @@ export type Question = {
   user_id: string | null
   created_at: string
   restaurant_answers: Answer[]
+  /** #402 (Round 155): the owner pinned it to the place's FAQ */
+  pinned?: boolean
 }
 
 /** A question needs "?"-ish shape: 3–200 characters once trimmed. */
@@ -39,7 +41,10 @@ export function sortQuestions(list: Question[]) {
         (a, b) => Number(b.by_owner) - Number(a.by_owner) || a.created_at.localeCompare(b.created_at),
       ),
     }))
-    .sort((a, b) => Number(answered(b)) - Number(answered(a)) || b.created_at.localeCompare(a.created_at))
+    .sort(
+      (a, b) =>
+        Number(!!b.pinned) - Number(!!a.pinned) || Number(answered(b)) - Number(answered(a)) || b.created_at.localeCompare(a.created_at),
+    )
 }
 
 /** Wish totals, biggest first. */

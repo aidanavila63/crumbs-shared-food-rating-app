@@ -1,5 +1,6 @@
 // Fetching the public pages' data on the server. The anonymous key and no cookies, so the pages
 // can be cached (a stranger, a link preview and a signed-in member all get the same totals).
+import { readNow } from './restaurant-now'
 import { cache } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { readDishOfWeek, type PublicProfile, type PublicRedirect, type PublicRestaurant } from './public-page'
@@ -39,11 +40,14 @@ async function readRestaurant(
     const page = (data as PublicRestaurant | PublicRedirect | null) ?? null
     // A booking link shows only once an admin has switched it on for this restaurant.
     if (page && 'id' in page && page.id) {
-      const [{ data: link }, { data: closed }, { data: dish }] = await Promise.all([
+      const [{ data: link }, { data: closed }, { data: dish }, now] = await Promise.all([
         anon().rpc('reservation_link', { target: page.id }),
         anon().rpc('maybe_closed', { target: page.id }),
         anon().rpc('dish_of_the_week'),
+        // Round 155: the owner's photos (an error here, e.g. before the SQL runs, just means none)
+        Promise.resolve(anon().rpc('restaurant_now', { target: page.id })).catch(() => ({ data: null })),
       ])
+      ;(page as PublicRestaurant).gallery = readNow(now?.data).gallery
       if (typeof link === 'string' && /^https?:\/\//i.test(link)) (page as PublicRestaurant).reservation_url = link
       ;(page as PublicRestaurant).maybe_closed = readMaybeClosed(closed)
       ;(page as PublicRestaurant).dish_of_week = readDishOfWeek(dish)

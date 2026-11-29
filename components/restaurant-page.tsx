@@ -70,6 +70,7 @@ export function RestaurantPage({
   ourSub,
   ourTiles,
   heroPath,
+  gallery,
   dishPhoto,
   inspection,
   heroAdd,
@@ -88,6 +89,8 @@ export function RestaurantPage({
   ourTiles?: (open: () => void) => React.ReactNode
   /** Round 107 (in the app): the place's own photo for the big picture at the top */
   heroPath?: string | null
+  /** #403 (Round 155): the owner's photos (in the app they come from the page's "right now" call) */
+  gallery?: string[]
   /** Round 107 (in the app): a dish's photo from your group, by name */
   dishPhoto?: (name: string) => string | null | undefined
   /** U20 (Round 110, in the app): the latest health inspection line; Round 111: in Hours & info,
@@ -129,7 +132,9 @@ export function RestaurantPage({
   }
   const openOurs = () => openSection('Our group')
   const [more, setMore] = useState(false)
-  const hero = data.tips.find((t) => t.kind === 'storefront' && t.photo_path)?.photo_path
+  // #403 (Round 155): the owner's cover photo first, then a storefront photo from members
+  const owned = gallery ?? data.gallery ?? []
+  const hero = owned[0] ?? data.tips.find((t) => t.kind === 'storefront' && t.photo_path)?.photo_path
   const status = useMemo(() => openStatus(data.hours), [data.hours])
   const tel = phoneHref(data.phone)
   const site = safeUrl(data.website)
@@ -313,6 +318,17 @@ export function RestaurantPage({
 
       {ourGroup && inspection?.('top')}
       {ourGroup && ourTiles?.(openOurs)}
+      {/* #403 (Round 155): the restaurant's own photos, in the owner's order */}
+      {owned.length > 1 && (
+        <section className="flex flex-col gap-3">
+          <PfHead title="From the restaurant" />
+          <PfStrip>
+            {owned.map((path, i) => (
+              <ThumbImg key={path} path={path} alt={`${data.name} photo ${i + 1}`} className="h-36 w-48 shrink-0 rounded-2xl object-cover" />
+            ))}
+          </PfStrip>
+        </section>
+      )}
       {data.top_dishes.length > 0 && (
         <section className="flex flex-col gap-3">
           <PfHead title="Most-loved dishes" />

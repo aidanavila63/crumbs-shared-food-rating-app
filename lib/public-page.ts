@@ -25,6 +25,8 @@ export type PublicRestaurant = {
   /** where facts read off the restaurant's own website came from, and when (website facts only) */
   /** a booking link, only present when an admin has agreed it with the restaurant */
   reservation_url?: string | null
+  /** #403 (Round 155): the owner's own photos, in their order; the first is the cover */
+  gallery?: string[]
   /** Part three: 2+ groups said lately it looked closed (banner only) */
   maybe_closed?: { groups: number; last: string | null } | null
   /** Part three: this week's dish, picked automatically across all public pages */

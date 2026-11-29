@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 31
+-- Expected refusals: 36
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -31,6 +31,11 @@
 --  29 someone off the team opens the rating over time
 --  30 an event without a date
 --  31 a group link written straight into the table
+--  32 someone off the team copies a restaurant's menu (Round 155)
+--  33 someone off the team switches the patio on
+--  34 someone off the team sets the ordering and waitlist links
+--  35 someone off the team sets the restaurant's photos
+--  36 someone off the team pins a question
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -341,4 +346,71 @@ begin
   if coalesce(array_length(names, 1), 0) <> 2 or 'R151 4' = any(names) then raise exception 'trending_near: %', got; end if;
   delete from public.groups where name like 'r151 %';
   delete from public.restaurants where source_key like 'r151-%';
+end $$;
+
+-- Round 155: menu copies, patio, links, photos and pinned questions are the restaurant team's alone
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_menu_copy((select id from restaurants limit 1), null, 'Copy');  -- [refusal 32]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_set_patio((select id from restaurants limit 1), true);  -- [refusal 33]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_set_links((select id from restaurants limit 1), '[]'::jsonb, null);  -- [refusal 34]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_set_gallery((select id from restaurants limit 1), '{}');  -- [refusal 35]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_pin_question(gen_random_uuid(), true);  -- [refusal 36]
+rollback;
+
+-- #387 (Round 155): a copy gets the same dishes as its source; other menus' dishes stay put.
+-- #401: links are checked and cleaned. #403: photos must be the restaurant's own.
+do $$
+declare
+  u uuid := '99999999-0000-0000-0000-000000000124';
+  r uuid := gen_random_uuid(); brunch uuid; copy1 uuid; copy2 uuid; sec uuid := gen_random_uuid();
+  main constant uuid := '00000000-0000-0000-0000-000000000000';
+  got jsonb; refused boolean;
+begin
+  insert into public.restaurants (id, source_key, name, owner_verified) values (r, 'r155-copy', 'R155', true);
+  insert into public.restaurant_managers (restaurant_id, user_id) values (r, u);
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  brunch := public.owner_menu_save(r, null, 'Brunch', array[0, 6]::smallint[], '10:00', '14:00', 'always', null, null);
+  insert into public.restaurant_menu_sections (id, restaurant_id, name, menu_id) values (sec, r, 'Eggs', brunch);
+  insert into public.restaurant_dishes (restaurant_id, name, name_key, section_id) values (r, 'Benny', 'benny', sec);
+  insert into public.restaurant_dishes (restaurant_id, name, name_key) values (r, 'Burger', 'burger');
+  copy1 := public.owner_menu_copy(r, brunch, 'TV menu');
+  if not exists (select 1 from public.restaurant_dishes where restaurant_id = r and name_key = 'benny' and menu_ids @> array[brunch, copy1]) then
+    raise exception 'copy: brunch dish not on the copy';
+  end if;
+  if exists (select 1 from public.restaurant_dishes where restaurant_id = r and name_key = 'burger' and menu_ids is not null) then
+    raise exception 'copy: main dish was touched';
+  end if;
+  if (select days from public.restaurant_menus where id = copy1) <> array[0, 6]::smallint[] then raise exception 'copy: days not copied'; end if;
+  copy2 := public.owner_menu_copy(r, main, 'Main TV');
+  if not exists (select 1 from public.restaurant_dishes where restaurant_id = r and name_key = 'burger' and menu_ids @> array[main, copy2]) then
+    raise exception 'copy of main: dish not on the copy';
+  end if;
+  -- a category copied to the main menu: its dish is on brunch, the TV menu and main
+  if public.owner_category_copy(sec, main) <> 1 then raise exception 'category copy: count'; end if;
+  if not exists (select 1 from public.restaurant_dishes where restaurant_id = r and name_key = 'benny' and menu_ids @> array[brunch, copy1, main]) then
+    raise exception 'category copy: dish not on the main menu';
+  end if;
+  got := public.owner_set_links(r, '[{"kind":"ubereats","url":"https://ubereats.com/x","extra":1}]', '{"kind":"yelp","url":"https://yelp.ca/w"}');
+  if got->'order'->0 ? 'extra' or got->'waitlist'->>'kind' <> 'yelp' then raise exception 'links: %', got; end if;
+  refused := false;
+  begin perform public.owner_set_links(r, '[{"kind":"ubereats","url":"javascript:alert(1)"}]', null); exception when others then refused := true; end;
+  if not refused then raise exception 'links: a non-https link got in'; end if;
+  refused := false;
+  begin perform public.owner_set_gallery(r, array['someone-else/x.jpg']); exception when others then refused := true; end;
+  if not refused then raise exception 'gallery: another folder got in'; end if;
+  perform public.owner_set_gallery(r, array[r::text || '/a.jpg']);
+  perform public.owner_set_patio(r, true);
+  got := public.restaurant_now(r);
+  if not (got->>'patio')::boolean or got->'gallery'->>0 <> r::text || '/a.jpg' or got->'links'->'waitlist' is null then
+    raise exception 'restaurant_now: %', got;
+  end if;
+  delete from public.restaurants where id = r;
 end $$;

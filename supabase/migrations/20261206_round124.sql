@@ -1006,5 +1006,164 @@ grant execute on function public.restaurant_extras(uuid) to anon, authenticated;
 -- signing up; this records that it was shown, so it's asked once.
 alter table public.profiles add column if not exists about_asked_at timestamptz;
 
+-- ============================================================================================
+-- Round 155 (Nov 29): #387 copy a menu, #398 patio open today, #401 / #396 / #411 order online and
+-- the restaurant's own waitlist (links to the systems they already use), #402 pinned FAQ,
+-- #403 the restaurant's own photos (the first is the cover). Safe to run more than once.
+-- ============================================================================================
+
+-- #387: a copy of a menu has the same days, hours and season, and every dish on it is put on the
+-- copy too (dishes are one per name in a restaurant, so the copy shares them: a new price shows on
+-- both; taking a dish off the copy leaves the original alone).
+create or replace function public.owner_menu_copy(target uuid, from_menu uuid, new_name text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  main constant uuid := '00000000-0000-0000-0000-000000000000';
+  src public.restaurant_menus%rowtype;
+  mid uuid;
+begin
+  if not public.manages_restaurant(target) then raise exception 'Only the restaurant can do this'; end if;
+  if from_menu is not null and from_menu <> main then
+    select * into src from public.restaurant_menus where id = from_menu and restaurant_id = target;
+    if not found then raise exception 'That menu isn''t there any more'; end if;
+  end if;
+  mid := public.owner_menu_save(target, null, new_name,
+    case when src.id is null then null else src.days end, src.start_time, src.end_time,
+    coalesce(src.season, 'always'), src.from_date, src.to_date);
+  -- every dish whose menus include the source gets the copy as well
+  update public.restaurant_dishes d
+     set menu_ids = (select array_agg(distinct m) from unnest(eff.menus || mid) m)
+    from (
+      select d2.id,
+             coalesce(nullif(d2.menu_ids, '{}'), array[coalesce(s.menu_id, main)]) as menus
+        from public.restaurant_dishes d2
+        left join public.restaurant_menu_sections s on s.id = d2.section_id
+       where d2.restaurant_id = target
+    ) eff
+   where d.id = eff.id and coalesce(from_menu, main) = any(eff.menus);
+  return mid;
+end $$;
+revoke execute on function public.owner_menu_copy(uuid, uuid, text) from public, anon;
+grant execute on function public.owner_menu_copy(uuid, uuid, text) to authenticated;
+
+-- #387: a category copied to another menu: its dishes go on that menu too (same category there)
+create or replace function public.owner_category_copy(section uuid, to_menu uuid)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  main constant uuid := '00000000-0000-0000-0000-000000000000';
+  rid uuid; home uuid; n integer;
+begin
+  select restaurant_id, coalesce(menu_id, main) into rid, home from public.restaurant_menu_sections where id = section;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only the restaurant can do this'; end if;
+  if to_menu is null or (to_menu <> main and not exists (select 1 from public.restaurant_menus where id = to_menu and restaurant_id = rid)) then
+    raise exception 'Pick one of your menus';
+  end if;
+  if to_menu = home then raise exception 'It''s already on that menu'; end if;
+  update public.restaurant_dishes
+     set menu_ids = (select array_agg(distinct m) from unnest(coalesce(nullif(menu_ids, '{}'), array[home]) || to_menu) m)
+   where section_id = section;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.owner_category_copy(uuid, uuid) from public, anon;
+grant execute on function public.owner_category_copy(uuid, uuid) to authenticated;
+
+-- #398: "Patio open today" (it goes by itself at midnight, Toronto time)
+alter table public.restaurants add column if not exists patio_on date;
+create or replace function public.owner_set_patio(target uuid, open_ boolean)
+returns void language plpgsql security definer set search_path = public set timezone = 'America/Toronto' as $$
+begin
+  if not public.manages_restaurant(target) then raise exception 'Only this restaurant''s team can do this'; end if;
+  update public.restaurants set patio_on = case when open_ then current_date end where id = target;
+end $$;
+revoke execute on function public.owner_set_patio(uuid, boolean) from public, anon;
+grant execute on function public.owner_set_patio(uuid, boolean) to authenticated;
+
+-- #401 / #396 / #411: links to the restaurant's own ordering and waitlist (Level 1: no second system)
+alter table public.restaurants add column if not exists links jsonb;
+create or replace function public.owner_set_links(target uuid, order_links jsonb, waitlist jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  item jsonb;
+  clean_orders jsonb := '[]'::jsonb;
+  clean_wait jsonb;
+  ok_url constant text := '^https://[^[:space:]]{4,}$';
+begin
+  if not public.manages_restaurant(target) then raise exception 'Only this restaurant''s team can do this'; end if;
+  if order_links is not null and jsonb_typeof(order_links) <> 'array' then raise exception 'Those links aren''t right'; end if;
+  if jsonb_array_length(coalesce(order_links, '[]'::jsonb)) > 5 then raise exception 'Up to 5 ordering links'; end if;
+  for item in select * from jsonb_array_elements(coalesce(order_links, '[]'::jsonb)) loop
+    if coalesce(item->>'kind', '') not in ('ubereats', 'doordash', 'skip', 'own', 'other') then raise exception 'Pick where the link goes'; end if;
+    if coalesce(item->>'url', '') !~ ok_url or char_length(item->>'url') > 300 then raise exception 'Links start with https://'; end if;
+    clean_orders := clean_orders || jsonb_build_array(jsonb_build_object('kind', item->>'kind', 'url', item->>'url'));
+  end loop;
+  if waitlist is not null and jsonb_typeof(waitlist) = 'object' then
+    if coalesce(waitlist->>'kind', '') not in ('yelp', 'opentable', 'resy', 'waitwhile', 'tock', 'sevenrooms', 'other') then
+      raise exception 'Pick which waitlist you use';
+    end if;
+    if coalesce(waitlist->>'url', '') !~ ok_url or char_length(waitlist->>'url') > 300 then raise exception 'Links start with https://'; end if;
+    clean_wait := jsonb_build_object('kind', waitlist->>'kind', 'url', waitlist->>'url');
+  end if;
+  update public.restaurants
+     set links = nullif(jsonb_strip_nulls(jsonb_build_object(
+           'order', case when jsonb_array_length(clean_orders) > 0 then clean_orders end,
+           'waitlist', clean_wait)), '{}'::jsonb)
+   where id = target;
+  return (select links from public.restaurants where id = target);
+end $$;
+revoke execute on function public.owner_set_links(uuid, jsonb, jsonb) from public, anon;
+grant execute on function public.owner_set_links(uuid, jsonb, jsonb) to authenticated;
+
+-- #403: the restaurant's own photos, in the owner's order; the first is the cover
+alter table public.restaurants add column if not exists gallery text[];
+create or replace function public.owner_set_gallery(target uuid, paths text[])
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.manages_restaurant(target) then raise exception 'Only this restaurant''s team can do this'; end if;
+  if cardinality(coalesce(paths, '{}')) > 8 then raise exception 'Up to 8 photos'; end if;
+  -- only photos filed under this restaurant (where the owner's uploads go)
+  if exists (select 1 from unnest(coalesce(paths, '{}')) p where p !~ ('^' || target::text || '/[A-Za-z0-9._/-]{1,200}$')) then
+    raise exception 'That photo isn''t this restaurant''s';
+  end if;
+  update public.restaurants set gallery = nullif(paths, '{}') where id = target;
+end $$;
+revoke execute on function public.owner_set_gallery(uuid, text[]) from public, anon;
+grant execute on function public.owner_set_gallery(uuid, text[]) to authenticated;
+
+-- what's going on at a place right now, for its page (the public page too): the live wait, the
+-- patio, the owner's links and photos. Only from verified restaurants, like "From the restaurant".
+create or replace function public.restaurant_now(target uuid)
+returns jsonb language sql stable security definer set search_path = public set timezone = 'America/Toronto' as $$
+  select jsonb_build_object(
+    'wait', case when r.wait_until > now() then jsonb_build_object('status', r.wait_status, 'until', r.wait_until) end,
+    'patio', coalesce(r.owner_verified and r.patio_on = current_date, false),
+    'links', case when r.owner_verified then r.links end,
+    'gallery', case when r.owner_verified then to_jsonb(coalesce(r.gallery, '{}')) else '[]'::jsonb end)
+  from public.restaurants r where r.id = target
+$$;
+revoke execute on function public.restaurant_now(uuid) from public;
+grant execute on function public.restaurant_now(uuid) to anon, authenticated;
+
+-- #402: answered questions the owner pins show first, as the place's FAQ
+alter table public.restaurant_questions add column if not exists pinned boolean not null default false;
+create or replace function public.owner_pin_question(question uuid, pin boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_questions where id = question;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only this restaurant''s team can do this'; end if;
+  if pin then
+    if not exists (select 1 from public.restaurant_answers a where a.question_id = question and a.by_owner) then
+      raise exception 'Answer it first, then pin it';
+    end if;
+    if (select count(*) from public.restaurant_questions where restaurant_id = rid and pinned and id <> question) >= 8 then
+      raise exception 'Up to 8 pinned questions';
+    end if;
+  end if;
+  update public.restaurant_questions set pinned = pin where id = question;
+end $$;
+revoke execute on function public.owner_pin_question(uuid, boolean) from public, anon;
+grant execute on function public.owner_pin_question(uuid, boolean) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

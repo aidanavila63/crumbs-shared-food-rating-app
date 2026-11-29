@@ -27,13 +27,17 @@ export function useQuestions(restaurantId: string, supabase: any, demo: boolean)
   useEffect(() => {
     if (demo) return
     let live = true
-    supabase
-      .from('restaurant_questions')
-      .select(SELECT)
-      .eq('restaurant_id', restaurantId)
-      .order('created_at', { ascending: false })
-      .limit(30)
-      .then(({ data }: any) => live && setList(data ?? []))
+    const ask = (select: string) =>
+      supabase
+        .from('restaurant_questions')
+        .select(select)
+        .eq('restaurant_id', restaurantId)
+        .order('created_at', { ascending: false })
+        .limit(30)
+    // #402 (Round 155): with the pinned flag; before that SQL runs, without it
+    Promise.resolve(ask(`${SELECT},pinned`))
+      .then(async ({ data, error }: any) => (error ? (await ask(SELECT)).data : data))
+      .then((data: any) => live && setList(data ?? []))
     return () => {
       live = false
     }
@@ -149,7 +153,10 @@ export function PlaceQuestions({
       {shown.map((q) => (
         <div key={q.id} className="surface-soft flex flex-col gap-1.5 text-sm">
           <div className="flex items-start justify-between gap-2">
-            <strong className="min-w-0">{q.body}</strong>
+            <strong className="min-w-0">
+              {q.pinned && <span className="faq-tag">FAQ</span>}
+              {q.body}
+            </strong>
             {q.user_id === userId && (
               <button aria-label="Delete your question" className="icon-btn shrink-0" onClick={() => remove(q)}>
                 <Trash2 size={14} />

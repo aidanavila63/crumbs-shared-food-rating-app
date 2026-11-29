@@ -5,7 +5,7 @@ import { LiciousChip } from './licious'
 import { TopDishChip } from './top-dish'
 import { RestaurantExtras } from './restaurant-extras'
 import { TellOwner } from './tell-owner'
-import { WaitLine } from './wait-line'
+import { PlaceNow, useRestaurantNow } from './restaurant-now'
 import { House, Image as ImageIcon, Link2, MessageSquareQuote, RefreshCw, Star, ThumbsDown, ThumbsUp, UtensilsCrossed } from 'lucide-react'
 import { track } from '@/lib/analytics'
 import { useEffect, useRef, useState } from 'react'
@@ -483,6 +483,8 @@ export function PlaceSheet({
     own: { cuisine: place.cuisine, price_level: place.price_level, address: place.formatted_address },
   })
   const maybeClosed = useMaybeClosed(supabase, place.restaurant_id, demo)
+  // Round 155: the owner's photos (and the wait, patio and links, shared with the page's PlaceNow)
+  const ownerNow = useRestaurantNow(place.restaurant_id, supabase, demo)
   const [editInfo, setEditInfo] = useState<boolean | 'hours'>(false)
   // Hours a member entered also update this group's copy, so "Open now" uses them straight away.
   async function saveHours(hours: Hours) {
@@ -1789,7 +1791,8 @@ export function PlaceSheet({
           ourGroup={groupBody}
           ourSub={groupLine(place, names, userId, showScore)}
           ourTiles={(open) => <GroupTiles place={place} names={names} userId={userId} onOpen={open} />}
-          heroPath={placePhoto(place)}
+          heroPath={placePhoto(place) ?? ownerNow?.gallery[0] ?? null}
+          gallery={ownerNow?.gallery}
           heroAdd={
             <PhotoButton
               hero
@@ -1824,7 +1827,7 @@ export function PlaceSheet({
                 demo={demo}
                 plan={userId ? { groupId: place.group_id, placeId: place.id, userId } : null}
               />
-              <WaitLine restaurantId={shared.id} supabase={supabase} demo={demo} />
+              <PlaceNow restaurantId={shared.id} supabase={supabase} demo={demo} />
             </>
           }
           onReport={async (text) => {
