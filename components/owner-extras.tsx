@@ -41,6 +41,16 @@ export function OwnerPosts({
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [when, setWhen] = useState('')
+  // #406 (Round 158): how many groups made a plan from each event (a count, never who)
+  const [interest, setInterest] = useState<Record<string, number>>({})
+  useEffect(() => {
+    if (demo) return
+    let live = true
+    supabase.rpc('owner_event_interest', { target: restaurantId }).then(({ data, error }: any) => live && !error && data && setInterest(data))
+    return () => {
+      live = false
+    }
+  }, [demo, restaurantId, supabase])
   useEffect(() => {
     if (demo) return
     let cancelled = false
@@ -202,6 +212,11 @@ export function OwnerPosts({
               {p.starts_on || p.ends_on ? ` · ${datesText(p.starts_on, p.ends_on)}` : ''}
               {p.event_at ? ` · ${new Date(p.event_at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
             </span>
+            {p.kind === 'event' && interest[p.id] > 0 && (
+              <span className="mt-1 block text-xs font-semibold text-[#1E6B3C]">
+                {interest[p.id]} group{interest[p.id] === 1 ? '' : 's'} planning to go
+              </span>
+            )}
           </span>
           <button
             aria-label={`Delete ${p.title}`}

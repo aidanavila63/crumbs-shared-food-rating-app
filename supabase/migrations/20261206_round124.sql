@@ -1595,5 +1595,1380 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke execute on function public.restaurant_menu_bits(uuid) from public, anon, authenticated;
 
+-- ============================================================================================
+-- Round 158 (Nov 29): team permissions (#404), event interest (#406), private notes from the
+-- bill-folder card (#399).
+-- #404: each person on a restaurant's team can do everything (can = null, as before) or only the
+-- areas ticked for them: menu, specials (Specials & news), hours, wait (Live wait), questions
+-- (Questions & tips, private notes), numbers, team, page (details, photos, links, names).
+-- Someone always keeps everything; you can only hand out what you have yourself.
+alter table public.restaurant_managers add column if not exists can text[];
+alter table public.restaurant_manager_invites add column if not exists can text[];
+
+create or replace function public.team_areas()
+returns text[] language sql immutable as $$
+  select array['menu', 'specials', 'hours', 'wait', 'questions', 'numbers', 'team', 'page']
+$$;
+
+-- Only known areas, in order; all of them = null (everything).
+create or replace function public.clean_areas(areas text[])
+returns text[] language sql immutable set search_path = public as $$
+  select case when areas is null then null
+              when (select count(distinct a) from unnest(areas) a where a = any(public.team_areas())) = cardinality(public.team_areas()) then null
+              else coalesce((select array_agg(a order by array_position(public.team_areas(), a))
+                               from (select distinct a from unnest(areas) a where a = any(public.team_areas())) x), '{}') end
+$$;
+
+-- On this restaurant's team, allowed to do this area.
+create or replace function public.team_can(target uuid, area text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.restaurant_managers
+                  where restaurant_id = target and user_id = (select auth.uid()) and (can is null or area = any(can)))
+$$;
+
+-- What I can do on this restaurant: null = everything (or not on the team: check manages_restaurant).
+create or replace function public.my_team_areas(target uuid)
+returns text[] language sql stable security definer set search_path = public as $$
+  select can from public.restaurant_managers where restaurant_id = target and user_id = (select auth.uid())
+$$;
+
+-- areas a person may hand out: only what they have themselves
+create or replace function public.areas_within(wanted text[], mine text[])
+returns boolean language sql immutable as $$
+  select mine is null or (wanted is not null and wanted <@ mine)
+$$;
+
+create or replace function public.owner_set_permissions(target uuid, person uuid, areas text[])
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  wanted text[] := public.clean_areas(areas);
+  mine text[] := public.my_team_areas(target);
+  theirs record;
+begin
+  if not public.team_can(target, 'team') then raise exception 'Only someone who can manage the team can do this'; end if;
+  select user_id, can into theirs from public.restaurant_managers where restaurant_id = target and user_id = person;
+  if theirs.user_id is null then raise exception 'They aren''t on this team'; end if;
+  if wanted is not null and cardinality(wanted) = 0 then raise exception 'Tick at least one thing they can do'; end if;
+  if not public.areas_within(wanted, mine) then raise exception 'You can only give what you can do yourself'; end if;
+  if theirs.can is null and mine is not null then raise exception 'Only someone who can do everything can change that'; end if;
+  update public.restaurant_managers set can = wanted where restaurant_id = target and user_id = person;
+  if not exists (select 1 from public.restaurant_managers where restaurant_id = target and can is null) then
+    raise exception 'Someone has to keep every permission';
+  end if;
+  return to_jsonb(wanted);
+end $$;
+revoke execute on function public.owner_set_permissions(uuid, uuid, text[]) from public, anon;
+grant execute on function public.owner_set_permissions(uuid, uuid, text[]) to authenticated;
+
+drop function if exists public.owner_invite_manager(uuid, text);
+create or replace function public.owner_invite_manager(target uuid, who text, areas text[] default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  person record;
+  h text := lower(regexp_replace(btrim(coalesce(who, '')), '^@', ''));
+  wanted text[] := public.clean_areas(areas);
+begin
+  if not public.team_can(target, 'team') then raise exception 'Only someone who can manage the team can do this'; end if;
+  if wanted is not null and cardinality(wanted) = 0 then raise exception 'Tick at least one thing they can do'; end if;
+  if not public.areas_within(wanted, public.my_team_areas(target)) then raise exception 'You can only give what you can do yourself'; end if;
+  select id, display_name into person from public.profiles where lower(handle) = h;
+  if person.id is null then raise exception 'No one on Crumbs has the handle @%', h; end if;
+  if exists (select 1 from public.restaurant_managers where restaurant_id = target and user_id = person.id) then
+    raise exception '% already helps run this page', split_part(coalesce(person.display_name, 'They'), ' ', 1);
+  end if;
+  if (select count(*) from public.restaurant_manager_invites where restaurant_id = target) >= 5 then
+    raise exception 'Up to 5 open invites';
+  end if;
+  insert into public.restaurant_manager_invites (restaurant_id, user_id, invited_by, can)
+  values (target, person.id, auth.uid(), wanted)
+  on conflict (restaurant_id, user_id) do update set can = excluded.can, invited_by = excluded.invited_by;
+  return jsonb_build_object('name', split_part(coalesce(person.display_name, 'They'), ' ', 1));
+end $$;
+revoke execute on function public.owner_invite_manager(uuid, text, text[]) from public, anon;
+grant execute on function public.owner_invite_manager(uuid, text, text[]) to authenticated;
+
+create or replace function public.answer_manager_invite(target uuid, yes boolean)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare given text[];
+begin
+  if not exists (select 1 from public.restaurant_manager_invites where restaurant_id = target and user_id = auth.uid()) then
+    raise exception 'That invite isn''t there any more';
+  end if;
+  select can into given from public.restaurant_manager_invites where restaurant_id = target and user_id = auth.uid();
+  delete from public.restaurant_manager_invites where restaurant_id = target and user_id = auth.uid();
+  if yes then
+    insert into public.restaurant_managers (restaurant_id, user_id, can) values (target, auth.uid(), given) on conflict do nothing;
+  end if;
+  return yes;
+end $$;
+
+-- The team with what each person can do ('can': null = everything), the open invites, and mine.
+create or replace function public.owner_team(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.manages_restaurant(target) or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  return jsonb_build_object(
+    'managers', (select coalesce(jsonb_agg(jsonb_build_object('id', m.user_id, 'me', m.user_id = auth.uid(),
+                   'name', coalesce(p.display_name, 'Someone'), 'handle', p.handle, 'can', to_jsonb(m.can)) order by m.since), '[]')
+                   from public.restaurant_managers m left join public.profiles p on p.id = m.user_id
+                  where m.restaurant_id = target),
+    'invites', (select coalesce(jsonb_agg(jsonb_build_object('id', i.user_id, 'name', coalesce(p.display_name, 'Someone'),
+                   'handle', p.handle, 'can', to_jsonb(i.can)) order by i.created_at), '[]')
+                  from public.restaurant_manager_invites i left join public.profiles p on p.id = i.user_id
+                 where i.restaurant_id = target),
+    'mine', to_jsonb(public.my_team_areas(target)));
+end $$;
+
+-- Take someone off (revoke), or yourself ("leave"). Someone always keeps every permission: if the
+-- last person with everything leaves, the longest-standing one left gets everything.
+create or replace function public.owner_remove_manager(target uuid, person uuid)
+returns integer language plpgsql security definer set search_path = public as $$
+declare left_over integer; theirs text[]; is_manager boolean;
+begin
+  if not ((person = auth.uid() and public.manages_restaurant(target)) or public.team_can(target, 'team')) then
+    raise exception 'Only someone who can manage the team can do this';
+  end if;
+  select true, can into is_manager, theirs from public.restaurant_managers where restaurant_id = target and user_id = person;
+  if is_manager and person <> auth.uid() and theirs is null and public.my_team_areas(target) is not null then
+    raise exception 'Only someone who can do everything can take them off';
+  end if;
+  delete from public.restaurant_manager_invites where restaurant_id = target and user_id = person;
+  delete from public.restaurant_managers where restaurant_id = target and user_id = person;
+  select count(*) into left_over from public.restaurant_managers where restaurant_id = target;
+  if left_over = 0 then
+    -- nobody runs it now: the owner's notice and tags come off; the details stay as they are
+    update public.restaurants set owner_notice = null, owner_tags = null where id = target;
+  elsif not exists (select 1 from public.restaurant_managers where restaurant_id = target and can is null) then
+    update public.restaurant_managers set can = null
+     where restaurant_id = target
+       and user_id = (select user_id from public.restaurant_managers where restaurant_id = target order by since limit 1);
+  end if;
+  return left_over;
+end $$;
+
+-- Specials & news (restaurant_posts) and taking down members' tips go by the same permissions.
+drop policy if exists restaurant_posts_owner on public.restaurant_posts;
+create policy restaurant_posts_owner on public.restaurant_posts for all to authenticated
+  using (public.team_can(restaurant_id, 'specials') or public.is_crumbs_admin())
+  with check (public.team_can(restaurant_id, 'specials') or public.is_crumbs_admin());
+drop policy if exists restaurant_tips_delete on public.restaurant_tips;
+create policy restaurant_tips_delete on public.restaurant_tips for delete to authenticated
+  using (user_id = (select auth.uid()) or public.is_crumbs_admin() or public.team_can(restaurant_id, 'questions'));
+
+-- The owner functions, each now checking its area (copied unchanged otherwise from where each was
+-- last defined). Functions added after this point use public.team_can(target, '<area>') directly.
+
+-- owner_bulk_price (from 20261126_round89.sql): needs "menu"
+create or replace function public.owner_bulk_price(target uuid, pct numeric, only_course text default null)
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if pct is null or pct = 0 or pct < -50 or pct > 100 then raise exception 'Pick a change between -50%% and +100%%'; end if;
+  if only_course is not null and only_course not in ('starter', 'main', 'side', 'dessert', 'drink') then
+    raise exception 'Unknown course';
+  end if;
+  update public.restaurant_dishes
+     set price = least(9999.95, round(price * (1 + pct / 100.0) * 20) / 20.0),
+         price_set_at = now(), price_checked_at = now(), owner_ok = true, claimed = true
+   where restaurant_id = target and price is not null and price > 0 and not hidden
+     and (only_course is null or course = only_course);
+  get diagnostics n = row_count;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = auth.uid();
+  perform public.refresh_menu_price(target);
+  perform public.menu_settle(target);
+  return n;
+end $$;
+
+-- owner_category_copy (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_category_copy(section uuid, to_menu uuid)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  main constant uuid := '00000000-0000-0000-0000-000000000000';
+  rid uuid; home uuid; n integer;
+begin
+  select restaurant_id, coalesce(menu_id, main) into rid, home from public.restaurant_menu_sections where id = section;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if to_menu is null or (to_menu <> main and not exists (select 1 from public.restaurant_menus where id = to_menu and restaurant_id = rid)) then
+    raise exception 'Pick one of your menus';
+  end if;
+  if to_menu = home then raise exception 'It''s already on that menu'; end if;
+  update public.restaurant_dishes
+     set menu_ids = (select array_agg(distinct m) from unnest(coalesce(nullif(menu_ids, '{}'), array[home]) || to_menu) m)
+   where section_id = section;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- owner_dish_daily (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_dish_daily(target_dish uuid, on_ boolean)
+returns date language plpgsql security definer set search_path = public as $$
+declare rid uuid; today date := (now() at time zone 'America/Toronto')::date;
+begin
+  select restaurant_id into rid from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  update public.restaurant_dishes set daily_on = case when on_ then today end where id = target_dish;
+  return case when on_ then today end;
+end $$;
+
+-- owner_dish_extras (from 20261203_round97.sql): needs "menu"
+create or replace function public.owner_dish_extras(target_dish uuid, served_at text[], menu text,
+                                                    from_day date, to_day date)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if from_day is not null and to_day is not null and from_day > to_day then
+    raise exception 'The season has to start before it ends';
+  end if;
+  update public.restaurant_dishes
+     set served = nullif(served_at, '{}'),
+         menu_name = nullif(btrim(coalesce(menu, '')), ''),
+         season_from = from_day, season_to = to_day
+   where id = target_dish;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = rid and user_id = auth.uid();
+  return true;
+end $$;
+
+-- owner_dish_look (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_dish_look(target_dish uuid, section uuid, size_prices numeric[],
+                                                  dish_badges text[], dish_diet text[], dish_swatch text, local text,
+                                                  dish_spice integer, pairs text, photo text, dish_menus uuid[] default null)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare rid uuid; had text;
+begin
+  select restaurant_id, photo_path into rid, had from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if section is not null and not exists (select 1 from public.restaurant_menu_sections where id = section and restaurant_id = rid) then
+    raise exception 'That category isn''t on this menu';
+  end if;
+  if photo is not null and photo is distinct from had and not (photo like rid::text || '/%' or photo like 'r2:' || rid::text || '/%') then
+    raise exception 'That photo isn''t one of this restaurant''s photos';
+  end if;
+  if dish_diet is not null and not dish_diet <@ array['Vegetarian', 'Vegan', 'Gluten-free', 'Dairy-free', 'Halal'] then
+    raise exception 'That isn''t one of the diet labels';
+  end if;
+  if dish_menus is not null and exists (select 1 from unnest(dish_menus) m
+                                         where m <> '00000000-0000-0000-0000-000000000000'::uuid
+                                           and not exists (select 1 from public.restaurant_menus x where x.id = m and x.restaurant_id = rid)) then
+    raise exception 'That menu isn''t this restaurant''s';
+  end if;
+  if size_prices is not null and cardinality(size_prices) = 1 then size_prices := null; end if;
+  update public.restaurant_dishes
+     set section_id = section,
+         prices = size_prices,
+         price = case when size_prices is not null then size_prices[1] else price end,
+         badges = nullif(dish_badges, '{}'),
+         dietary = coalesce(dish_diet, dietary),
+         swatch = nullif(btrim(coalesce(dish_swatch, '')), ''),
+         name_local = nullif(btrim(coalesce(local, '')), ''),
+         spice = nullif(dish_spice, 0),
+         pairs_with = nullif(btrim(coalesce(pairs, '')), ''),
+         photo_path = photo,
+         menu_ids = (select nullif(array_agg(distinct m), '{}') from unnest(dish_menus) m),
+         menu_name = null,
+         owner_ok = true, hidden = false
+   where id = target_dish;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = rid and user_id = auth.uid();
+  return true;
+end $$;
+
+-- owner_dish_more (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_dish_more(target_dish uuid, coming boolean, dish_allergens text[])
+returns boolean language plpgsql security definer set search_path = public as $$
+declare rid uuid; was boolean;
+begin
+  select restaurant_id, coming_soon into rid, was from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if dish_allergens is not null and not dish_allergens <@ array['Peanuts', 'Tree nuts', 'Sesame', 'Milk', 'Eggs', 'Fish',
+       'Shellfish', 'Soy', 'Wheat', 'Gluten', 'Mustard', 'Sulphites'] then
+    raise exception 'That isn''t one of the allergens';
+  end if;
+  update public.restaurant_dishes
+     set coming_soon = coalesce(coming, coming_soon),
+         allergens = (select array_agg(distinct a order by a) from unnest(dish_allergens) a),
+         owner_ok = true
+   where id = target_dish;
+  -- array_agg of nothing is null: keep "checked, none" as an empty list
+  if dish_allergens is not null and cardinality(dish_allergens) = 0 then
+    update public.restaurant_dishes set allergens = '{}' where id = target_dish;
+  end if;
+  return was and coming is false;
+end $$;
+
+-- owner_dish_sold_out (from 20261204_round99.sql): needs "menu"
+create or replace function public.owner_dish_sold_out(target_dish uuid, sold boolean)
+returns date language plpgsql security definer set search_path = public as $$
+declare rid uuid; today date := (now() at time zone 'America/Toronto')::date;
+begin
+  select restaurant_id into rid from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  update public.restaurant_dishes set sold_out_on = case when sold then today end where id = target_dish;
+  return case when sold then today end;
+end $$;
+
+-- owner_edit_dish (from 20261025_v4_features.sql): needs "menu"
+create or replace function public.owner_edit_dish(target_dish uuid, new_name text, new_price numeric, new_course text, remove boolean default false)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid;
+  k text := public.dish_key(new_name);
+begin
+  select restaurant_id into rid from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if remove then
+    delete from public.restaurant_dishes where id = target_dish;
+  else
+    if k is null or length(k) < 2 or length(new_name) > 120 then raise exception 'Bad dish name'; end if;
+    if new_price is not null and (new_price < 0 or new_price >= 10000) then raise exception 'Bad price'; end if;
+    if exists (select 1 from public.restaurant_dishes where restaurant_id = rid and name_key = k and id <> target_dish) then
+      raise exception 'That dish is already on the menu';
+    end if;
+    update public.restaurant_dishes set name = trim(new_name), name_key = k, price = new_price, price_checked_at = now(),
+           price_set_at = case when price is distinct from new_price then now() else price_set_at end,
+           course = case when new_course in ('starter', 'main', 'side', 'dessert', 'drink') then new_course end,
+           owner_ok = true, claimed = true, hidden = false
+     where id = target_dish;
+  end if;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = rid and user_id = auth.uid();
+  perform public.refresh_menu_price(rid);
+  perform public.menu_settle(rid);
+end $$;
+
+-- owner_menu_copy (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_menu_copy(target uuid, from_menu uuid, new_name text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  main constant uuid := '00000000-0000-0000-0000-000000000000';
+  src public.restaurant_menus%rowtype;
+  mid uuid;
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if from_menu is not null and from_menu <> main then
+    select * into src from public.restaurant_menus where id = from_menu and restaurant_id = target;
+    if not found then raise exception 'That menu isn''t there any more'; end if;
+  end if;
+  mid := public.owner_menu_save(target, null, new_name,
+    case when src.id is null then null else src.days end, src.start_time, src.end_time,
+    coalesce(src.season, 'always'), src.from_date, src.to_date);
+  -- every dish whose menus include the source gets the copy as well
+  update public.restaurant_dishes d
+     set menu_ids = (select array_agg(distinct m) from unnest(eff.menus || mid) m)
+    from (
+      select d2.id,
+             coalesce(nullif(d2.menu_ids, '{}'), array[coalesce(s.menu_id, main)]) as menus
+        from public.restaurant_dishes d2
+        left join public.restaurant_menu_sections s on s.id = d2.section_id
+       where d2.restaurant_id = target
+    ) eff
+   where d.id = eff.id and coalesce(from_menu, main) = any(eff.menus);
+  return mid;
+end $$;
+
+-- owner_menu_order (from 20261204_round99.sql): needs "menu"
+create or replace function public.owner_menu_order(target uuid, section_ids uuid[], dish_ids uuid[])
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if exists (select 1 from unnest(coalesce(section_ids, '{}')) x(id)
+              where not exists (select 1 from public.restaurant_menu_sections s where s.id = x.id and s.restaurant_id = target))
+     or exists (select 1 from unnest(coalesce(dish_ids, '{}')) x(id)
+              where not exists (select 1 from public.restaurant_dishes d where d.id = x.id and d.restaurant_id = target)) then
+    raise exception 'Something in that order isn''t on this menu';
+  end if;
+  update public.restaurant_menu_sections s set position = o.i - 1
+    from unnest(coalesce(section_ids, '{}')) with ordinality o(id, i) where s.id = o.id;
+  update public.restaurant_dishes d set position = o.i - 1
+    from unnest(coalesce(dish_ids, '{}')) with ordinality o(id, i) where d.id = o.id;
+  return true;
+end $$;
+
+-- owner_menu_remove (from 20261205_round103.sql): needs "menu"
+create or replace function public.owner_menu_remove(menu uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_menus where id = menu;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  update public.restaurant_dishes set menu_ids = nullif(array_remove(menu_ids, menu), '{}') where restaurant_id = rid and menu = any(menu_ids);
+  delete from public.restaurant_menus where id = menu;
+  return true;
+end $$;
+
+-- owner_menu_save (from 20261205_round103.sql): needs "menu"
+create or replace function public.owner_menu_save(target uuid, menu uuid, m_name text, m_days smallint[], m_start time, m_end time,
+                                                  m_season text, m_from date, m_to date)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare mid uuid; n integer; nm text := left(btrim(coalesce(m_name, '')), 30);
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if nm = '' then raise exception 'Give the menu a name'; end if;
+  if lower(nm) in ('main', 'main menu') then raise exception 'Your main menu is already there'; end if;
+  if m_days is not null and (cardinality(m_days) = 0 or not m_days <@ array[0, 1, 2, 3, 4, 5, 6]::smallint[]) then
+    raise exception 'Those days aren''t right';
+  end if;
+  if (m_start is null) <> (m_end is null) or (m_start is not null and m_start = m_end) then
+    raise exception 'Give the menu a start and an end time';
+  end if;
+  if coalesce(m_season, 'always') not in ('always', 'yearly', 'once')
+     or (m_season in ('yearly', 'once') and (m_from is null or m_to is null))
+     or (m_season = 'once' and m_from > m_to) then
+    raise exception 'Those season dates aren''t right';
+  end if;
+  if exists (select 1 from public.restaurant_menus where restaurant_id = target and lower(name) = lower(nm) and id is distinct from menu) then
+    raise exception 'You already have a menu called %', nm;
+  end if;
+  if menu is null then
+    select count(*) into n from public.restaurant_menus where restaurant_id = target;
+    if n >= 12 then raise exception 'That''s the most menus a restaurant can have (12)'; end if;
+    insert into public.restaurant_menus (restaurant_id, name, position, days, start_time, end_time, season, from_date, to_date)
+    values (target, nm, n + 1, (select array_agg(distinct d order by d) from unnest(m_days) d), m_start, m_end, coalesce(m_season, 'always'),
+            case when coalesce(m_season, 'always') <> 'always' then m_from end, case when coalesce(m_season, 'always') <> 'always' then m_to end)
+    returning id into mid;
+  else
+    update public.restaurant_menus
+       set name = nm, days = (select array_agg(distinct d order by d) from unnest(m_days) d), start_time = m_start, end_time = m_end,
+           season = coalesce(m_season, 'always'),
+           from_date = case when coalesce(m_season, 'always') <> 'always' then m_from end,
+           to_date = case when coalesce(m_season, 'always') <> 'always' then m_to end
+     where id = menu and restaurant_id = target
+    returning id into mid;
+    if mid is null then raise exception 'That menu isn''t this restaurant''s'; end if;
+  end if;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = auth.uid();
+  return mid;
+end $$;
+
+-- owner_menu_section_remove (from 20261204_round99.sql): needs "menu"
+create or replace function public.owner_menu_section_remove(section uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_menu_sections where id = section;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  delete from public.restaurant_menu_sections where id = section;
+  return true;
+end $$;
+
+-- owner_menu_section_save (from 20261205_round103.sql): needs "menu"
+create or replace function public.owner_menu_section_save(target uuid, section uuid, sec_name text,
+                                                         sec_local text, sec_menu uuid, disp jsonb)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare sid uuid; n integer;
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if btrim(coalesce(sec_name, '')) = '' then raise exception 'Give the category a name'; end if;
+  if disp is not null and (jsonb_typeof(disp) <> 'object' or pg_column_size(disp) >= 2000) then
+    raise exception 'Those category settings aren''t right';
+  end if;
+  if sec_menu is not null and not exists (select 1 from public.restaurant_menus where id = sec_menu and restaurant_id = target) then
+    raise exception 'That menu isn''t this restaurant''s';
+  end if;
+  if section is null then
+    select count(*) into n from public.restaurant_menu_sections where restaurant_id = target;
+    if n >= 40 then raise exception 'That''s the most categories a menu can have (40)'; end if;
+    insert into public.restaurant_menu_sections (restaurant_id, name, name_local, menu_id, display, position)
+    values (target, left(btrim(sec_name), 40), nullif(left(btrim(coalesce(sec_local, '')), 40), ''),
+            sec_menu, coalesce(disp, '{}'::jsonb), n)
+    returning id into sid;
+  else
+    update public.restaurant_menu_sections
+       set name = left(btrim(sec_name), 40), name_local = nullif(left(btrim(coalesce(sec_local, '')), 40), ''),
+           menu_id = sec_menu, menu_name = null, display = coalesce(disp, display)
+     where id = section and restaurant_id = target
+    returning id into sid;
+    if sid is null then raise exception 'That category isn''t on this menu'; end if;
+  end if;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = auth.uid();
+  return sid;
+end $$;
+
+-- owner_paste_prices (from 20261201_round95.sql): needs "menu"
+create or replace function public.owner_paste_prices(target uuid, items jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  it jsonb;
+  k text;
+  nm text;
+  pr numeric;
+  changed integer := 0;
+  added integer := 0;
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if jsonb_typeof(items) <> 'array' or jsonb_array_length(items) > 150 then raise exception 'Up to 150 lines at a time'; end if;
+  for it in select * from jsonb_array_elements(items) loop
+    nm := btrim(coalesce(it ->> 'name', ''));
+    k := public.dish_key(nm);
+    pr := case when (it ->> 'price') ~ '^[0-9]{1,4}(\.[0-9]{1,2})?$' then (it ->> 'price')::numeric end;
+    continue when k is null or length(k) < 2 or char_length(nm) > 120;
+    update public.restaurant_dishes
+       set price = coalesce(pr, price), price_set_at = case when pr is distinct from price then now() else price_set_at end,
+           price_checked_at = now(), owner_ok = true, claimed = true, hidden = false
+     where restaurant_id = target and name_key = k;
+    if found then
+      changed := changed + 1;
+    else
+      insert into public.restaurant_dishes (restaurant_id, name, name_key, price, source, added_by, owner_ok, claimed)
+      values (target, nm, k, pr, 'manual', auth.uid(), true, true)
+      on conflict (restaurant_id, name_key) do nothing;
+      added := added + 1;
+    end if;
+  end loop;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = auth.uid();
+  perform public.refresh_menu_price(target);
+  perform public.menu_settle(target);
+  return jsonb_build_object('changed', changed, 'added', added);
+end $$;
+
+-- owner_set_menu_design (from 20261204_round99.sql): needs "menu"
+create or replace function public.owner_set_menu_design(target uuid, design jsonb)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if design is null or jsonb_typeof(design) <> 'object' or coalesce(design ->> 'v', '') <> '2' then
+    raise exception 'That isn''t a menu look';
+  end if;
+  if pg_column_size(design) >= 4000 then raise exception 'That look is too big'; end if;
+  update public.restaurants set menu_design = design, updated_at = now() where id = target;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = auth.uid();
+  return true;
+end $$;
+
+-- owner_set_menu_look (from 20261201_round95.sql): needs "menu"
+create or replace function public.owner_set_menu_look(target uuid, theme text, logo text)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if logo is not null and not (logo like target::text || '/%' or logo like 'r2:' || target::text || '/%') then
+    raise exception 'That logo isn''t one of this restaurant''s photos';
+  end if;
+  update public.restaurants set menu_theme = nullif(theme, ''), logo_path = logo, updated_at = now() where id = target;
+  return true;
+end $$;
+
+-- owner_set_menu_format (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_set_menu_format(menu uuid, fmt text)
+returns void language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_menus where id = menu;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if fmt not in ('table', 'tv') then raise exception 'That isn''t a menu format'; end if;
+  update public.restaurant_menus set format = fmt where id = menu;
+end $$;
+
+-- owner_schedule_change (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_schedule_change(target uuid, change_kind text, dish uuid, change_amount numeric, day date)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare cid uuid; d public.restaurant_dishes;
+begin
+  if not public.team_can(target, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  if day is null or day <= (now() at time zone 'America/Toronto')::date then raise exception 'Pick a day after today'; end if;
+  if day > (now() at time zone 'America/Toronto')::date + 366 then raise exception 'Pick a day within a year'; end if;
+  if (select count(*) from public.restaurant_changes where restaurant_id = target and done_at is null) >= 50 then
+    raise exception 'Up to 50 changes waiting at a time';
+  end if;
+  if change_kind <> 'percent' then
+    select * into d from public.restaurant_dishes where id = dish and restaurant_id = target;
+    if d.id is null then raise exception 'That dish isn''t on this menu'; end if;
+    if change_kind = 'launch' and not d.coming_soon then raise exception 'That dish isn''t coming soon'; end if;
+    if change_kind = 'price' and d.prices is not null then raise exception 'That dish has a price for each size: change it on the day'; end if;
+  end if;
+  insert into public.restaurant_changes (restaurant_id, dish_id, kind, amount, on_date)
+  values (target, case when change_kind = 'percent' then null else dish end, change_kind,
+          case when change_kind in ('price', 'percent') then change_amount end, day)
+  returning id into cid;
+  return cid;
+end $$;
+
+-- owner_unschedule_change (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_unschedule_change(change uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_changes where id = change and done_at is null;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  delete from public.restaurant_changes where id = change;
+end $$;
+
+-- owner_ask_menu_photo (from 20261206_round124.sql): needs "menu"
+create or replace function public.owner_ask_menu_photo(target_dish uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare rid uuid; k text; aid uuid; people integer;
+begin
+  select restaurant_id, name_key into rid, k from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  insert into public.menu_photo_asks (restaurant_id, dish_id) values (rid, target_dish)
+  on conflict (dish_id) do update set done_at = null,
+    notified_at = case when menu_photo_asks.done_at is not null then null else menu_photo_asks.notified_at end,
+    created_at = case when menu_photo_asks.done_at is not null then now() else menu_photo_asks.created_at end
+  returning id into aid;
+  select count(distinct d.created_by) into people
+    from public.places p join public.dishes d on d.place_id = p.id
+   where p.restaurant_id = rid and d.photo_path is not null and d.created_by is not null and public.dish_key(d.name) = k
+     and not exists (select 1 from public.menu_photo_answers x where x.ask_id = aid and x.user_id = d.created_by);
+  return jsonb_build_object('id', aid, 'people', people);
+end $$;
+
+-- keep_dish_price (from 20261025_v4_features.sql): needs "menu"
+create or replace function public.keep_dish_price(target_dish uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.team_can(rid, 'menu') then raise exception 'Only the restaurant can do this'; end if;
+  update public.restaurant_dishes set price_set_at = now(), price_checked_at = now(), owner_ok = true where id = target_dish;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = rid and user_id = auth.uid();
+end $$;
+
+-- add_restaurant_dishes (from 20261025_v4_features.sql): needs "menu"
+create or replace function public.add_restaurant_dishes(target uuid, dishes jsonb, how text default 'photo')
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  d jsonb;
+  added integer := 0;
+  row_id uuid;
+  is_new boolean;
+  k text;
+  fresh integer := 0;
+  manager boolean := public.team_can(target, 'menu');
+begin
+  if not (public.my_restaurant(target) or manager) then raise exception 'Not one of your restaurants'; end if;
+  if jsonb_typeof(dishes) <> 'array' or jsonb_array_length(dishes) > 80 then raise exception 'Too many dishes at once'; end if;
+  for d in select * from jsonb_array_elements(dishes) loop
+    k := public.dish_key(d->>'name');
+    continue when k is null or length(k) < 2 or length(d->>'name') > 120;
+    insert into public.restaurant_dishes (restaurant_id, name, name_key, price, description, course, source, added_by)
+    values (target, trim(d->>'name'), k,
+            case when (d->>'price') ~ '^[0-9]{1,4}(\.[0-9]{1,2})?$' then (d->>'price')::numeric end,
+            left(nullif(trim(d->>'description'), ''), 300),
+            case when d->>'course' in ('starter', 'main', 'side', 'dessert', 'drink') then d->>'course' end,
+            case when how in ('photo', 'website', 'manual', 'receipt') then how else 'manual' end,
+            auth.uid())
+    on conflict (restaurant_id, name_key) do update set
+      -- A newer price replaces an older one, except on a dish the restaurant's owner checked
+      -- (then it's sent to the owner as a suggestion, below).
+      price = case when restaurant_dishes.owner_ok and not manager then restaurant_dishes.price
+                   else coalesce(excluded.price, restaurant_dishes.price) end,
+      price_set_at = case when excluded.price is not null and excluded.price is distinct from restaurant_dishes.price
+                               and not (restaurant_dishes.owner_ok and not manager)
+                          then now() else restaurant_dishes.price_set_at end,
+      price_checked_at = case when excluded.price is not null then now() else restaurant_dishes.price_checked_at end,
+      description = coalesce(restaurant_dishes.description, excluded.description),
+      course = case when manager then coalesce(excluded.course, restaurant_dishes.course)
+                    else coalesce(restaurant_dishes.course, excluded.course) end
+    returning id, (xmax = 0) into row_id, is_new;
+    if is_new then fresh := fresh + 1; end if;
+    if manager then
+      update public.restaurant_dishes set owner_ok = true, hidden = false where id = row_id;
+    elsif not is_new and (d->>'price') ~ '^[0-9]{1,4}(\.[0-9]{1,2})?$'
+          and exists (select 1 from public.restaurant_dishes x where x.id = row_id and x.owner_ok
+                        and x.price is distinct from (d->>'price')::numeric) then
+      insert into public.restaurant_dish_prices (dish_id, user_id, price, evidence)
+      values (row_id, auth.uid(), (d->>'price')::numeric, case when how = 'photo' then 'photo' else 'in_person' end)
+      on conflict (dish_id, user_id) do update set price = excluded.price, evidence = excluded.evidence, created_at = now();
+    end if;
+    -- New dishes from a menu photo or typed in count towards menu points (see 13e, menu_add).
+    if is_new and not manager and how in ('photo', 'manual') then
+      perform public.menu_add(auth.uid(), target, row_id);
+    end if;
+    -- Adding a dish that's already there is a vote that it's real.
+    insert into public.restaurant_dish_votes (dish_id, user_id, vote) values (row_id, auth.uid(), 'confirm')
+    on conflict (dish_id, user_id) do update set vote = 'confirm', created_at = now();
+    added := added + 1;
+  end loop;
+  -- (Receipts and website imports add dishes too, but they're part of using the app: no points.)
+  update public.restaurant_dishes rd set
+    confirms = (select count(*) from public.restaurant_dish_votes v where v.dish_id = rd.id and v.vote = 'confirm'),
+    flags = (select count(*) from public.restaurant_dish_votes v where v.dish_id = rd.id and v.vote = 'flag')
+  where rd.restaurant_id = target;
+  update public.restaurant_dishes set hidden = (flags >= 2 and flags > confirms and not owner_ok) where restaurant_id = target;
+  update public.restaurant_dishes rd set claimed = rd.owner_ok or (
+    select count(distinct p.group_id) from public.restaurant_dish_votes v
+      join public.group_members gm on gm.user_id = v.user_id
+      join public.places p on p.group_id = gm.group_id and p.restaurant_id = rd.restaurant_id
+     where v.dish_id = rd.id and v.vote = 'confirm') >= 2
+  where rd.restaurant_id = target;
+  perform public.refresh_menu_price(target);
+  perform public.menu_settle(target);
+  return added;
+end $$;
+
+-- set_seasonal_hours (from 20261130_round94.sql): needs "hours"
+create or replace function public.set_seasonal_hours(target uuid, hours jsonb, last_day date, first_day date default null)
+returns jsonb language plpgsql security definer set search_path = public set timezone = 'America/Toronto' as $$
+declare
+  cur jsonb;
+  regular jsonb;
+  result jsonb;
+  today date := (now() at time zone 'America/Toronto')::date;
+  starts date := coalesce(first_day, today);
+begin
+  if not (public.team_can(target, 'hours') or public.is_crumbs_admin()) then
+    raise exception 'Only this restaurant''s owner can set special hours';
+  end if;
+  if last_day is null or last_day < today then raise exception 'Pick a last day that''s today or later'; end if;
+  if starts < today then raise exception 'Pick a first day that''s today or later'; end if;
+  if starts > last_day then raise exception 'The first day has to come before the last day'; end if;
+  if last_day > today + 200 then raise exception 'Special hours can be set up to about 6 months ahead'; end if;
+  if hours is null or jsonb_typeof(hours->'periods') <> 'array' then raise exception 'Those hours look empty'; end if;
+  select opening_hours into cur from public.restaurants where id = target for update;
+  if not found then raise exception 'Restaurant not found'; end if;
+  -- keep the usual hours (if special hours were already set, keep the ones underneath)
+  regular := case when cur ? 'until' then cur->'regular' else cur end;
+  result := jsonb_build_object('utc', coalesce(hours->'utc', cur->'utc', regular->'utc'), 'periods', hours->'periods',
+                               'until', last_day, 'regular', regular)
+            || case when starts > today then jsonb_build_object('from', starts) else '{}'::jsonb end;
+  update public.restaurants
+     set opening_hours = result, hours_checked_at = now(), updated_at = now(),
+         sources = sources || jsonb_build_object('hours', 'owner')
+   where id = target;
+  return result;
+end $$;
+
+-- end_seasonal_hours (from 20261113_seasonal_hours.sql): needs "hours"
+create or replace function public.end_seasonal_hours(target uuid default null)
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer := 0; r record;
+begin
+  if target is not null then
+    if not (public.team_can(target, 'hours') or public.is_crumbs_admin()) then
+      raise exception 'Only this restaurant''s owner can change its hours';
+    end if;
+  elsif auth.uid() is not null and not public.is_crumbs_admin() then
+    raise exception 'Admins only';
+  end if;
+  for r in select id, opening_hours->'regular' as regular from public.restaurants
+            where opening_hours ? 'until'
+              and (id = target or (target is null and (opening_hours->>'until')::date < current_date))
+  loop
+    update public.restaurants
+       set opening_hours = case when jsonb_typeof(r.regular) = 'object' then r.regular end,
+           hours_checked_at = now(), updated_at = now()
+     where id = r.id;
+    -- the copy trigger only pushes non-empty hours, so clear group copies that still hold the special ones
+    update public.places set opening_hours = case when jsonb_typeof(r.regular) = 'object' then r.regular end
+     where restaurant_id = r.id and opening_hours ? 'until';
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- owner_set_patio (from 20261206_round124.sql): needs "hours"
+create or replace function public.owner_set_patio(target uuid, open_ boolean)
+returns void language plpgsql security definer set search_path = public set timezone = 'America/Toronto' as $$
+begin
+  if not public.team_can(target, 'hours') then raise exception 'Only this restaurant''s team can do this'; end if;
+  update public.restaurants set patio_on = case when open_ then current_date end where id = target;
+end $$;
+
+-- set_wait (from 20261206_round124.sql): needs "wait"
+create or replace function public.set_wait(target uuid, status text)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare
+  until timestamptz := case when status is null then null else now() + interval '2 hours' end;
+begin
+  if not public.team_can(target, 'wait') then raise exception 'Only this restaurant''s team can set its wait'; end if;
+  update public.restaurants set wait_status = status, wait_until = until where id = target;
+  return until;
+end $$;
+
+-- answer_by_owner (from 20261206_round124.sql): needs "questions"
+create or replace function public.answer_by_owner()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.by_owner := public.team_can(
+    (select restaurant_id from public.restaurant_questions where id = new.question_id), 'questions');
+  return new;
+end $$;
+
+-- owner_answer_tip (from 20261206_round124.sql): needs "questions"
+create or replace function public.owner_answer_tip(tip uuid, reply text default null, heart boolean default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid;
+  clean text := nullif(btrim(coalesce(reply, '')), '');
+begin
+  select restaurant_id into rid from public.restaurant_tips where id = tip;
+  if rid is null or not public.team_can(rid, 'questions') then
+    raise exception 'Only this restaurant''s team can answer its tips';
+  end if;
+  update public.restaurant_tips
+     set owner_reply = case when reply is null then owner_reply else clean end,
+         owner_reply_at = case when reply is null then owner_reply_at when clean is null then null else now() end,
+         owner_heart = coalesce(heart, owner_heart)
+   where id = tip;
+end $$;
+
+-- owner_pin_question (from 20261206_round124.sql): needs "questions"
+create or replace function public.owner_pin_question(question uuid, pin boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  select restaurant_id into rid from public.restaurant_questions where id = question;
+  if rid is null or not public.team_can(rid, 'questions') then raise exception 'Only this restaurant''s team can do this'; end if;
+  if pin then
+    if not exists (select 1 from public.restaurant_answers a where a.question_id = question and a.by_owner) then
+      raise exception 'Answer it first, then pin it';
+    end if;
+    if (select count(*) from public.restaurant_questions where restaurant_id = rid and pinned and id <> question) >= 8 then
+      raise exception 'Up to 8 pinned questions';
+    end if;
+  end if;
+  update public.restaurant_questions set pinned = pin where id = question;
+end $$;
+
+-- owner_insights (from 20261119_round80.sql): needs "numbers"
+create or replace function public.owner_insights(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  result jsonb;
+begin
+  if not (public.team_can(target, 'numbers') or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  with v as (
+    select v.* from public.visits_for_totals v join public.places p on p.id = v.place_id where p.restaurant_id = target
+  ), pl as (
+    select * from public.places where restaurant_id = target
+  )
+  select jsonb_build_object(
+    'saved', (select count(*) from pl),
+    'want_to_try', (select count(*) from pl where status = 'Want to try'),
+    'been', (select count(*) from pl where status = 'Been'),
+    'visits', (select count(*) from v),
+    'by_month', (select case when (select count(*) from v) >= 5 then coalesce(jsonb_agg(jsonb_build_object('month', m, 'visits', n) order by m), '[]') end
+                   from (select to_char(date_trunc('month', visited_on), 'YYYY-MM') as m, count(*) as n
+                           from v where visited_on > current_date - interval '12 months' group by 1) x),
+    'per_head_by_quarter', (select coalesce(jsonb_agg(jsonb_build_object('quarter', q, 'per_head', ph) order by q), '[]')
+                   from (select to_char(date_trunc('quarter', visited_on), 'YYYY-"Q"Q') as q, round(avg(spend / people), 0) as ph
+                           from v where spend > 0 and people > 0 group by 1 having count(*) >= 3) x),
+    'rating', (select case when count(*) >= 3 then round(avg(coalesce(r.points, r.score * 20)) / 20.0, 1) end
+                 from public.place_ratings r join pl on pl.id = r.place_id where not r.draft),
+    'ratings', (select count(*) from public.place_ratings r join pl on pl.id = r.place_id where not r.draft),
+    'top_dishes', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'confirms', c) order by c desc), '[]') from (
+                     select d.name, count(*) filter (where dv.vote = 'confirm') as c
+                       from public.restaurant_dishes d join public.restaurant_dish_votes dv on dv.dish_id = d.id
+                      where d.restaurant_id = target group by d.id, d.name order by 2 desc limit 5) x where c > 0)
+  ) into result;
+  return result;
+end $$;
+
+-- owner_year (from 20261206_round124.sql): needs "numbers"
+create or replace function public.owner_year(target uuid, yr int)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  result jsonb;
+  y0 date := make_date(yr, 1, 1);
+  y1 date := make_date(yr + 1, 1, 1);
+  p0 date := make_date(yr - 1, 1, 1);
+begin
+  if not (public.team_can(target, 'numbers') or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  with pl as (select * from public.places where restaurant_id = target),
+  allv as (select v.*, pl.group_id from public.visits_for_totals v join pl on pl.id = v.place_id),
+  v as (select * from allv where visited_on >= y0 and visited_on < y1),
+  pv as (select * from allv where visited_on >= p0 and visited_on < y0),
+  firsts as (select group_id, min(visited_on) as first from allv group by group_id),
+  per_group as (select group_id, count(*) as n from v group by group_id),
+  r as (select coalesce(r.points, r.score * 20) as pts, r.updated_at, pl.group_id
+          from public.place_ratings r join pl on pl.id = r.place_id where not coalesce(r.draft, false)),
+  dr as (select lower(btrim(d.name)) as key, d.name, coalesce(x.points, x.score * 20) as pts, pl.group_id
+           from public.dish_ratings x join public.dishes d on d.id = x.dish_id join pl on pl.id = d.place_id
+          where x.updated_at >= y0 and x.updated_at < y1),
+  g as (select count(distinct group_id) as n from v)
+  select jsonb_build_object(
+    'year', yr,
+    'groups', (select n from g),
+    'visits', (select count(*) from v),
+    'visits_before', (select count(*) from pv),
+    'new_groups', (select count(*) from firsts where first >= y0 and first < y1),
+    'repeat_share', (select case when (select n from g) >= 3
+                       then round(100.0 * count(*) filter (where n >= 2) / count(*)) end from per_group),
+    'saved', (select count(*) from pl where created_at >= y0 and created_at < y1),
+    'saved_then_went', (select count(*) from pl where created_at >= y0 and created_at < y1 and status = 'Been'),
+    'by_month', (select coalesce(jsonb_agg(jsonb_build_object('m', m, 'n', n) order by m), '[]')
+                   from (select extract(month from visited_on)::int as m, count(*) as n from v group by 1) x),
+    'by_dow', (select case when (select count(*) from v) >= 8 then coalesce(jsonb_agg(jsonb_build_object('d', d, 'n', n) order by d), '[]') end
+                 from (select extract(dow from visited_on)::int as d, count(*) as n from v group by 1) x),
+    'rating', (select case when count(distinct group_id) >= 3 then round(avg(pts) / 20.0, 1) end
+                 from r where updated_at >= y0 and updated_at < y1),
+    'rating_before', (select case when count(distinct group_id) >= 3 then round(avg(pts) / 20.0, 1) end
+                        from r where updated_at >= p0 and updated_at < y0),
+    'per_head', (select case when count(distinct group_id) >= 3 then round(avg(spend / people), 0) end
+                   from v where spend > 0 and people > 0),
+    'per_head_before', (select case when count(distinct group_id) >= 3 then round(avg(spend / people), 0) end
+                          from pv where spend > 0 and people > 0),
+    'takeout_share', (select case when count(*) >= 5
+                        then round(100.0 * count(*) filter (where kind in ('takeout', 'delivery')) / count(*)) end from v),
+    'occasions', (select case when (select n from g) >= 3 then jsonb_build_object(
+                    'date', count(*) filter (where occasion = 'date'),
+                    'celebration', count(*) filter (where occasion = 'celebration')) end from v),
+    'top_dishes', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'score', score, 'groups', groups) order by score desc), '[]')
+                     from (select min(name) as name, round(avg(pts) / 20.0, 1) as score, count(distinct group_id) as groups
+                             from dr group by key having count(distinct group_id) >= 3 order by 2 desc limit 5) x),
+    'tips', (select count(*) from public.restaurant_tips t where t.restaurant_id = target and t.created_at >= y0 and t.created_at < y1),
+    'tips_answered', (select count(*) from public.restaurant_tips t where t.restaurant_id = target and t.created_at >= y0
+                        and t.created_at < y1 and t.owner_reply is not null),
+    'questions', (select count(*) from public.restaurant_questions q where q.restaurant_id = target and q.created_at >= y0 and q.created_at < y1),
+    'wishes', (select coalesce(jsonb_agg(jsonb_build_object('wish', wish, 'n', n) order by n desc), '[]')
+                 from (select wish, count(*) as n from public.restaurant_wishes w where w.restaurant_id = target
+                        group by wish order by 2 desc limit 3) x)
+  ) into result;
+  return result;
+end $$;
+
+-- owner_rating_trend (from 20261206_round124.sql): needs "numbers"
+create or replace function public.owner_rating_trend(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.team_can(target, 'numbers') or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('quarter', q, 'rating', rating, 'groups', groups) order by q), '[]'::jsonb)
+    from (select to_char(date_trunc('quarter', r.updated_at), 'YYYY-"Q"Q') as q,
+                 round(avg(coalesce(r.points, r.score * 20)) / 20.0, 2) as rating,
+                 count(distinct pl.group_id) as groups
+            from public.place_ratings r join public.places pl on pl.id = r.place_id
+           where pl.restaurant_id = target and not coalesce(r.draft, false)
+             and r.updated_at > date_trunc('quarter', now()) - interval '21 months'
+           group by 1 having count(distinct pl.group_id) >= 3) x);
+end $$;
+
+-- owner_headsups (from 20261201_round95.sql): needs "numbers"
+create or replace function public.owner_headsups(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.team_can(target, 'numbers') or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('starts_at', x.starts_at, 'party', x.party) order by x.starts_at), '[]')
+            from (select p.starts_at,
+                         greatest(1, coalesce(p.party, (select count(*) from public.plan_rsvps r
+                                                         where r.plan_id = p.id and r.answer = 'yes'))) as party
+                    from public.plan_headsups h
+                    join public.plans p on p.id = h.plan_id
+                    join public.places pl on pl.id = p.place_id
+                   where pl.restaurant_id = target and p.starts_at > now() - interval '2 hours'
+                   order by p.starts_at limit 30) x);
+end $$;
+
+-- owner_set_gallery (from 20261206_round124.sql): needs "page"
+create or replace function public.owner_set_gallery(target uuid, paths text[])
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.team_can(target, 'page') then raise exception 'Only this restaurant''s team can do this'; end if;
+  if cardinality(coalesce(paths, '{}')) > 8 then raise exception 'Up to 8 photos'; end if;
+  -- only photos filed under this restaurant (where the owner's uploads go)
+  if exists (select 1 from unnest(coalesce(paths, '{}')) p where p !~ ('^' || target::text || '/[A-Za-z0-9._/-]{1,200}$')) then
+    raise exception 'That photo isn''t this restaurant''s';
+  end if;
+  update public.restaurants set gallery = nullif(paths, '{}') where id = target;
+end $$;
+
+-- owner_set_links (from 20261206_round124.sql): needs "page"
+create or replace function public.owner_set_links(target uuid, order_links jsonb, waitlist jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  item jsonb;
+  clean_orders jsonb := '[]'::jsonb;
+  clean_wait jsonb;
+  ok_url constant text := '^https://[^[:space:]]{4,}$';
+begin
+  if not public.team_can(target, 'page') then raise exception 'Only this restaurant''s team can do this'; end if;
+  if order_links is not null and jsonb_typeof(order_links) <> 'array' then raise exception 'Those links aren''t right'; end if;
+  if jsonb_array_length(coalesce(order_links, '[]'::jsonb)) > 5 then raise exception 'Up to 5 ordering links'; end if;
+  for item in select * from jsonb_array_elements(coalesce(order_links, '[]'::jsonb)) loop
+    if coalesce(item->>'kind', '') not in ('ubereats', 'doordash', 'skip', 'own', 'other') then raise exception 'Pick where the link goes'; end if;
+    if coalesce(item->>'url', '') !~ ok_url or char_length(item->>'url') > 300 then raise exception 'Links start with https://'; end if;
+    clean_orders := clean_orders || jsonb_build_array(jsonb_build_object('kind', item->>'kind', 'url', item->>'url'));
+  end loop;
+  if waitlist is not null and jsonb_typeof(waitlist) = 'object' then
+    if coalesce(waitlist->>'kind', '') not in ('yelp', 'opentable', 'resy', 'waitwhile', 'tock', 'sevenrooms', 'other') then
+      raise exception 'Pick which waitlist you use';
+    end if;
+    if coalesce(waitlist->>'url', '') !~ ok_url or char_length(waitlist->>'url') > 300 then raise exception 'Links start with https://'; end if;
+    clean_wait := jsonb_build_object('kind', waitlist->>'kind', 'url', waitlist->>'url');
+  end if;
+  update public.restaurants
+     set links = nullif(jsonb_strip_nulls(jsonb_build_object(
+           'order', case when jsonb_array_length(clean_orders) > 0 then clean_orders end,
+           'waitlist', clean_wait)), '{}'::jsonb)
+   where id = target;
+  return (select links from public.restaurants where id = target);
+end $$;
+
+-- owner_set_reservation (from 20261112_owner_booking.sql): needs "page"
+create or replace function public.owner_set_reservation(target uuid, link text, on_ boolean)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare clean text := nullif(trim(coalesce(link, '')), '');
+begin
+  if not public.team_can(target, 'page') then raise exception 'Only this restaurant''s owner can change that'; end if;
+  if clean is not null and (clean !~* '^https?://' or char_length(clean) > 300 or clean ~ '\s') then
+    raise exception 'That doesn''t look like a web link (it should start with https://)';
+  end if;
+  if on_ and clean is null and not exists (select 1 from public.restaurant_reservations where restaurant_id = target and url is not null) then
+    raise exception 'Add your booking link first';
+  end if;
+  insert into public.restaurant_reservations (restaurant_id, url, enabled, owner_off, enabled_at, enabled_by)
+  values (target, clean, on_, not on_, case when on_ then now() end, case when on_ then auth.uid() end)
+  on conflict (restaurant_id) do update set
+    url = coalesce(clean, public.restaurant_reservations.url),
+    found_at = case when clean is not null then now() else public.restaurant_reservations.found_at end,
+    enabled = on_,
+    owner_off = not on_,
+    enabled_at = case when on_ then now() else null end,
+    enabled_by = case when on_ then auth.uid() else null end;
+  return on_;
+end $$;
+
+-- owner_set_tags (from 20261126_round89.sql): needs "page"
+create or replace function public.owner_set_tags(target uuid, tags text[])
+returns text[] language plpgsql security definer set search_path = public as $$
+declare
+  clean text[] := '{}';
+  t text;
+begin
+  if not public.team_can(target, 'page') then
+    raise exception 'Only the restaurant''s verified owner can change its tags';
+  end if;
+  foreach t in array coalesce(tags, '{}') loop
+    t := nullif(regexp_replace(btrim(t), '\s+', ' ', 'g'), '');
+    continue when t is null;
+    if char_length(t) < 2 or char_length(t) > 30 then raise exception 'Each tag is 2 to 30 characters'; end if;
+    if t ~* '(https?:|www\.|\.com\b|@)' then raise exception 'Tags can''t be links or emails'; end if;
+    if not (lower(t) = any (select lower(x) from unnest(clean) x)) then clean := clean || t; end if;
+  end loop;
+  if coalesce(array_length(clean, 1), 0) > 6 then raise exception 'Up to 6 tags'; end if;
+  update public.restaurants set owner_tags = nullif(clean, '{}'), updated_at = now() where id = target;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = auth.uid();
+  return clean;
+end $$;
+
+-- set_restaurant_names (from 20261121_round82.sql): needs "page"
+create or replace function public.set_restaurant_names(target uuid, local_name text, other_names text[])
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  clean text[];
+  n text;
+  local_clean text := nullif(btrim(coalesce(local_name, '')), '');
+begin
+  if not (public.team_can(target, 'page') or public.is_crumbs_admin()) then
+    raise exception 'Only the restaurant''s verified owner can change its names';
+  end if;
+  if local_clean is not null and char_length(local_clean) > 160 then
+    raise exception 'That name is too long (160 characters at most)';
+  end if;
+  clean := '{}';
+  foreach n in array coalesce(other_names, '{}') loop
+    n := nullif(btrim(n), '');
+    continue when n is null;
+    if char_length(n) > 80 then raise exception 'Each other name can be 80 characters at most'; end if;
+    if not (lower(n) = any (select lower(x) from unnest(clean) x)) then clean := clean || n; end if;
+  end loop;
+  if array_length(clean, 1) > 8 then raise exception 'Up to 8 other names'; end if;
+  update public.restaurants
+     set name_local = local_clean, aka = clean,
+         sources = sources || jsonb_build_object('name_local', 'owner', 'aka', 'owner')
+   where id = target;
+  return jsonb_build_object('name_local', local_clean, 'aka', to_jsonb(clean));
+end $$;
+
+-- keep_owner_value (from 20261025_v4_features.sql): needs "page"
+create or replace function public.keep_owner_value(target uuid, fact text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.team_can(target, 'page') then raise exception 'Only the restaurant can do this'; end if;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = auth.uid();
+  update public.restaurants set
+    verified = verified || jsonb_build_object(fact, coalesce(verified->fact, '{}'::jsonb) || jsonb_build_object('at', now(), 'claimed', true)),
+    sources = case when public.fact_value(restaurants, fact) is not null
+                   then sources || jsonb_build_object(fact, 'owner') else sources end
+   where id = target;
+end $$;
+
+-- owner_big_change (from 20261126_round89.sql): needs "page"
+create or replace function public.owner_big_change(target uuid, change text, new_value text default null,
+                                                   note text default null,
+                                                   lat double precision default null, lng double precision default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r public.restaurants%rowtype;
+  val text := nullif(btrim(coalesce(new_value, '')), '');
+  msg text := nullif(btrim(coalesce(note, '')), '');
+  today date := (now() at time zone 'America/Toronto')::date;
+  notice jsonb;
+  others text[];
+begin
+  if not public.team_can(target, 'page') then
+    raise exception 'Only the restaurant''s verified owner can do this';
+  end if;
+  if msg is not null and char_length(msg) > 200 then raise exception 'Keep the note to 200 characters'; end if;
+  select * into r from public.restaurants where id = target;
+  if change = 'clear' then
+    update public.restaurants set owner_notice = null, updated_at = now() where id = target;
+    return null;
+  elsif change = 'renamed' then
+    if val is null or char_length(val) > 160 then raise exception 'Type the new name (160 characters at most)'; end if;
+    if lower(val) = lower(r.name) then raise exception 'That''s the name you have now'; end if;
+    perform public.contribute_fact(target, 'name', to_jsonb(val), 'in_person');
+    select coalesce(array_agg(x order by o), '{}') into others
+      from (select x, min(o) as o
+              from unnest(array[r.name] || coalesce(r.aka, '{}')) with ordinality as u(x, o)
+             where lower(btrim(x)) <> lower(val)
+             group by x) s;
+    others := others[1:8];
+    perform public.set_restaurant_names(target, r.name_local, others);
+    notice := jsonb_build_object('kind', 'renamed', 'old', r.name, 'text', msg, 'at', today, 'until', today + 90);
+  elsif change = 'moved' then
+    if val is null or char_length(val) > 300 then raise exception 'Type the new address'; end if;
+    perform public.contribute_fact(target, 'address', to_jsonb(val), 'in_person');
+    if lat is not null and lng is not null and lat between -90 and 90 and lng between -180 and 180 then
+      perform public.contribute_fact(target, 'location', jsonb_build_object('lat', lat, 'lng', lng), 'in_person');
+    end if;
+    notice := jsonb_build_object('kind', 'moved', 'old', r.formatted_address, 'text', msg, 'at', today, 'until', today + 90);
+  elsif change = 'closed' then
+    perform public.contribute_fact(target, 'status', to_jsonb('CLOSED_PERMANENTLY'::text), 'in_person');
+    notice := jsonb_build_object('kind', 'closed', 'text', msg, 'at', today);
+  else
+    raise exception 'Unknown change';
+  end if;
+  update public.restaurants set owner_notice = jsonb_strip_nulls(notice), updated_at = now() where id = target;
+  return jsonb_strip_nulls(notice);
+end $$;
+
+-- owner_suggestions (from 20261025_v4_features.sql): needs "page"
+create or replace function public.owner_suggestions(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  r public.restaurants;
+begin
+  if not public.team_can(target, 'page') then raise exception 'Only the restaurant can see this'; end if;
+  select * into r from public.restaurants where id = target;
+  return (select coalesce(jsonb_agg(x order by x->>'field', (x->>'people')::int desc), '[]'::jsonb) from (
+    select jsonb_build_object('field', f.field, 'value', f.value, 'people', count(*),
+                              'photo', bool_or(f.evidence in ('photo', 'receipt')), 'latest', max(f.created_at)) as x
+      from public.restaurant_facts f
+     where f.restaurant_id = target
+       and not exists (select 1 from public.restaurant_managers m where m.restaurant_id = target and m.user_id = f.user_id)
+       and f.created_at > coalesce((r.verified->f.field->>'at')::timestamptz, '-infinity')
+       and f.value is distinct from public.fact_value(r, f.field)
+     group by f.field, f.value
+    union all
+    -- Menu prices members say are different (never who).
+    select jsonb_build_object('field', 'dish_price', 'dish_id', d.id, 'dish', d.name, 'current', d.price,
+                              'value', dp.price, 'people', count(*), 'photo', bool_or(dp.evidence = 'photo'),
+                              'latest', max(dp.created_at))
+      from public.restaurant_dish_prices dp join public.restaurant_dishes d on d.id = dp.dish_id
+     where d.restaurant_id = target and dp.created_at > d.price_set_at and dp.price is distinct from d.price
+     group by d.id, d.name, d.price, dp.price) s);
+end $$;
+
+-- contribute_fact (from 20261026_builders.sql): needs "fact"
+create or replace function public.contribute_fact(target uuid, fact text, val jsonb, how text default 'in_person')
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r public.restaurants;
+  me uuid := auth.uid();
+  v jsonb := val;
+  current jsonb;
+  agree integer;
+  src text;
+  applied boolean := false;
+  groups_agree integer;
+  claimed boolean;
+  was_claimed boolean;
+  manager boolean := public.team_can(target, case when fact = 'hours' then 'hours' else 'page' end);
+  last_at timestamptz;
+  new_info boolean;
+  confirming boolean;
+  locked boolean;
+  far boolean := false;
+  shaky boolean := false;
+  builder boolean := public.is_builder_user(auth.uid());
+  earned integer := 0;
+begin
+  if not (public.my_restaurant(target) or manager) then raise exception 'Not one of your restaurants'; end if;
+  if not manager and public.over_daily_cap('fact') then raise exception 'That’s a lot of details for one day — thank you! Try again tomorrow.'; end if;
+  -- #171 Someone whose details are rarely backed up needs a second person to agree first.
+  shaky := coalesce(public.user_trust(me) < 0.3, false);
+  select * into r from public.restaurants where id = target;
+  -- Verified by Owner: most details are the restaurant's to change. A member's answer is kept as
+  -- a suggestion the owner sees in "Your restaurants" (no points; applies only if enough people
+  -- agree while the owner is away — see settle_owner_suggestions).
+  locked := not manager and r.owner_verified and public.owner_locked(fact);
+  -- Validate + tidy each kind of fact.
+  if fact in ('name', 'address', 'phone', 'website', 'cuisine') then
+    if jsonb_typeof(v) <> 'string' or length(trim(v #>> '{}')) = 0 or length(v #>> '{}') > 300 then raise exception 'Bad value'; end if;
+    v := to_jsonb(trim(v #>> '{}'));
+    if fact = 'website' and (v #>> '{}') !~* '^https?://' then raise exception 'Website must start with http'; end if;
+  elsif fact = 'price_level' then
+    if jsonb_typeof(v) <> 'number' or (v::text)::int not between 0 and 4 then raise exception 'Bad price'; end if;
+  elsif fact = 'status' then
+    if (v #>> '{}') not in ('OPERATIONAL', 'CLOSED_TEMPORARILY', 'CLOSED_PERMANENTLY') then raise exception 'Bad status'; end if;
+  elsif fact = 'location' then
+    if jsonb_typeof(v->'lat') <> 'number' or jsonb_typeof(v->'lng') <> 'number' then raise exception 'Bad location'; end if;
+    -- ~1 m precision is plenty, and means two phones standing at the door can agree.
+    v := jsonb_build_object('lat', round((v->>'lat')::numeric, 5)::float8, 'lng', round((v->>'lng')::numeric, 5)::float8);
+  elsif fact = 'hours' then
+    if jsonb_typeof(v->'periods') <> 'array' or jsonb_array_length(v->'periods') > 30 or jsonb_typeof(v->'utc') <> 'number' then
+      raise exception 'Bad hours';
+    end if;
+  else
+    raise exception 'Unknown field';
+  end if;
+
+  insert into public.restaurant_facts (restaurant_id, field, value, evidence, user_id)
+  values (target, fact, v, how, me)
+  on conflict (restaurant_id, field, user_id) do update set value = excluded.value, evidence = excluded.evidence, created_at = now();
+  if manager then
+    update public.restaurant_managers set last_active_at = now() where restaurant_id = target and user_id = me;
+  end if;
+  if locked then
+    perform public.settle_owner_suggestions(target);
+    return jsonb_build_object('applied', false, 'agree', 1, 'claimed', false, 'points', 0, 'locked', true);
+  end if;
+
+  select count(*) into agree from public.restaurant_facts f where f.restaurant_id = target and f.field = fact and f.value = v;
+  -- Cross-check: how many different groups' members independently said the same thing.
+  select count(distinct p.group_id) into groups_agree
+    from public.restaurant_facts f
+    join public.group_members gm on gm.user_id = f.user_id
+    join public.places p on p.group_id = gm.group_id and p.restaurant_id = target
+   where f.restaurant_id = target and f.field = fact and f.value = v;
+  src := r.sources->>fact;
+  current := public.fact_value(r, fact);
+  -- A map pin moved more than ~300 m always needs two people.
+  if fact = 'location' and r.latitude is not null then
+    far := abs(r.latitude - (v->>'lat')::float8) > 0.003 or abs(r.longitude - (v->>'lng')::float8) > 0.004;
+  end if;
+
+  -- Claimed = verified as Crumbs' own: two different groups agree, or a member independently
+  -- confirmed what OpenStreetMap says, or two people agree and one of them had a photo.
+  was_claimed := coalesce((r.verified->fact->>'claimed')::boolean, false);
+  last_at := coalesce((r.verified->fact->>'at')::timestamptz, case when src = 'osm' then r.osm_checked_at end);
+  -- Points for NEW info: filling a gap, giving Crumbs its own copy of something only Google had,
+  -- or a re-check that's due. A change earns once it actually applies (below).
+  new_info := current is null or coalesce(src, 'google') not in ('crumbs', 'osm', 'owner')
+            or last_at is null or last_at < now() - make_interval(days => public.fact_refresh_days(fact));
+  -- A smaller point for helping make a detail Crumbs' own: confirming a member's or open-data
+  -- value that isn't claimed yet — only the first few confirmations, never the 30th.
+  confirming := not new_info and not was_claimed and current = v and src in ('crumbs', 'osm') and agree <= 3;
+  claimed := manager or groups_agree >= 2
+    or (src = 'osm' and current = v)
+    or (agree >= 2 and exists (select 1 from public.restaurant_facts f where f.restaurant_id = target
+                                 and f.field = fact and f.value = v and f.evidence in ('photo', 'receipt')));
+  -- The restaurant's own confirmed manager always wins; members need 3 to overrule them.
+  -- On a Verified-by-Owner page the details members may still change (e.g. a closure) need 3.
+  if manager or (src = 'owner' and (agree >= 3 or current = v))
+     or (not r.owner_verified or agree >= 3) and not ((far or shaky) and agree < 2 and not builder) and
+        (coalesce(src, '') not in ('crumbs', 'owner') or current is null or (src = 'crumbs' and (agree >= 2 or builder)) or current = v) then
+    applied := current is distinct from v or src is distinct from 'crumbs';
+    if src = 'owner' and not manager and current = v then applied := false; end if;
+    perform public.apply_fact(target, fact, v,
+      case when manager then 'owner' when src = 'owner' and current = v then 'owner' else 'crumbs' end,
+      jsonb_build_object('n', agree, 'groups', groups_agree, 'claimed', claimed, 'at', now()));
+  end if;
+  if applied and current is distinct from v then new_info := true; end if;
+  if manager then new_info := false; confirming := false; end if; -- owners keep their own page right
+  if new_info then
+    earned := public.award_points(me, 'fact', public.points_for('detail'), target, target || ':' || fact || ':' || to_char(now(), 'YYYY-MM'));
+  elsif confirming then
+    earned := public.award_points(me, 'confirm', public.points_for('confirm'), target, target || ':' || fact || ':confirm:' || to_char(now(), 'YYYY-MM'));
+  end if;
+  -- When it becomes Crumbs' own, the people who said it before get ONE small bonus each —
+  -- however many more agree later.
+  if claimed and not was_claimed and not manager then
+    perform public.award_points(f.user_id, 'backed', public.points_for('backed'), target, target || ':' || fact || ':backed:' || to_char(now(), 'YYYY-MM'))
+      from public.restaurant_facts f
+     where f.restaurant_id = target and f.field = fact and f.value = v and f.user_id is not null and f.user_id <> me;
+  end if;
+  return jsonb_build_object('applied', applied, 'agree', agree, 'claimed', claimed, 'points', earned);
+end $$;
+
+
+-- #406: a plan made from a restaurant's event remembers the event, so the restaurant sees how many
+-- groups are planning to go (a count only: never who or which group).
+alter table public.plans add column if not exists from_post uuid references public.restaurant_posts(id) on delete set null;
+create index if not exists plans_from_post_idx on public.plans (from_post) where from_post is not null;
+create or replace function public.owner_event_interest(target uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.team_can(target, 'specials') then raise exception 'Only the restaurant can see this'; end if;
+  return (select coalesce(jsonb_object_agg(p.id, (select count(distinct pl.group_id) from public.plans pl where pl.from_post = p.id)), '{}'::jsonb)
+            from public.restaurant_posts p
+           where p.restaurant_id = target and p.kind = 'event');
+end $$;
+revoke execute on function public.owner_event_interest(uuid) from public, anon;
+grant execute on function public.owner_event_interest(uuid) to authenticated;
+
+-- #399: a private note to the restaurant, from the bill-folder card's QR (/r/<city>/<name>/thanks).
+-- Signed-in members only (until the bot check is set up); the restaurant never sees who wrote it.
+create table if not exists public.restaurant_notes (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  user_id uuid default auth.uid() references auth.users(id) on delete set null,
+  stars smallint check (stars between 1 and 5),
+  body text not null check (char_length(body) between 1 and 600),
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists restaurant_notes_restaurant_idx on public.restaurant_notes (restaurant_id, created_at desc);
+alter table public.restaurant_notes enable row level security;
+-- no read rule: the team reads through owner_notes (without who), writers through send_restaurant_note
+do $$ begin
+  if to_regprocedure('public.crumbs_rate_limit()') is not null then
+    drop trigger if exists crumbs_rate_limit on public.restaurant_notes;
+    create trigger crumbs_rate_limit before insert on public.restaurant_notes for each row execute function public.crumbs_rate_limit(10);
+  end if;
+end $$;
+
+create or replace function public.send_restaurant_note(target uuid, note_stars integer, note text)
+returns void language plpgsql security definer set search_path = public as $$
+declare clean text := nullif(btrim(coalesce(note, '')), '');
+begin
+  if auth.uid() is null then raise exception 'Sign in to send it'; end if;
+  if not exists (select 1 from public.restaurants where id = target and owner_verified) then
+    raise exception 'This restaurant isn''t taking notes on Crumbs yet';
+  end if;
+  if clean is null then raise exception 'Write a few words'; end if;
+  if char_length(clean) > 600 then raise exception 'Keep it to 600 characters'; end if;
+  if note_stars is not null and note_stars not between 1 and 5 then raise exception 'Pick 1 to 5 stars'; end if;
+  if (select count(*) from public.restaurant_notes where restaurant_id = target and user_id = auth.uid()
+        and created_at > now() - interval '1 day') >= 3 then
+    raise exception 'You''ve sent them a few today. Try again tomorrow';
+  end if;
+  insert into public.restaurant_notes (restaurant_id, user_id, stars, body) values (target, auth.uid(), note_stars, clean);
+end $$;
+revoke execute on function public.send_restaurant_note(uuid, integer, text) from public, anon;
+grant execute on function public.send_restaurant_note(uuid, integer, text) to authenticated;
+
+create or replace function public.owner_notes(target uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare result jsonb;
+begin
+  if not public.team_can(target, 'questions') then raise exception 'Only the restaurant can see this'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'stars', n.stars, 'body', n.body, 'at', n.created_at, 'new', n.read_at is null)
+                            order by n.created_at desc), '[]')
+    into result
+    from (select * from public.restaurant_notes where restaurant_id = target order by created_at desc limit 100) n;
+  return result;
+end $$;
+revoke execute on function public.owner_notes(uuid) from public, anon;
+grant execute on function public.owner_notes(uuid) to authenticated;
+
+create or replace function public.owner_notes_read(target uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.team_can(target, 'questions') then raise exception 'Only the restaurant can do this'; end if;
+  update public.restaurant_notes set read_at = now() where restaurant_id = target and read_at is null;
+end $$;
+revoke execute on function public.owner_notes_read(uuid) from public, anon;
+grant execute on function public.owner_notes_read(uuid) to authenticated;
+
+-- How many new notes (for the owner overview).
+create or replace function public.owner_notes_new(target uuid)
+returns integer language sql stable security definer set search_path = public as $$
+  select case when public.team_can(target, 'questions')
+              then (select count(*)::integer from public.restaurant_notes where restaurant_id = target and read_at is null) else 0 end
+$$;
+revoke execute on function public.owner_notes_new(uuid) from public, anon;
+grant execute on function public.owner_notes_new(uuid) to authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

@@ -2,14 +2,44 @@
 // O6 (Round 95): hand over or share a restaurant page. Managers invite someone by their Crumbs
 // handle; they accept on their profile; anyone running the page can take someone off or leave
 // (the last one leaving makes the page unclaimed again).
+// #404 (Round 158): what each person can do (Menu, Specials & news, Hours, Live wait, Questions &
+// tips, Numbers, Team, Page details), picked when inviting and changed any time; Take off revokes.
+// Someone always keeps everything, and you can only hand out what you can do yourself.
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { UserMinus, UserPlus } from 'lucide-react'
 import { haptic } from '@/lib/motion'
 import { askConfirm } from '@/lib/ask'
+import { AREAS, AREA_IDS, areasText, canDo, cleanAreas, type Area } from '@/lib/team'
+import { OsCheck, OsField, OsGroup, OsPageHead, OsRow, OsToggleRow } from './owner-ui'
+import { Sheet } from './sheet'
 
-type Person = { id: string; name: string; handle: string | null; me?: boolean }
-type Team = { managers: Person[]; invites: Person[] }
-const notReady = (error: any) => /owner_team|owner_invite|schema cache|PGRST202/i.test(error?.message ?? '')
+type Person = { id: string; name: string; handle: string | null; me?: boolean; can?: Area[] | null }
+type Team = { managers: Person[]; invites: Person[]; mine?: Area[] | null }
+const notReady = (error: any) => /owner_team|owner_invite|owner_set_permissions|schema cache|PGRST202/i.test(error?.message ?? '')
+
+/** Everything, or a list of areas: the checkboxes for one person. */
+function AreaPicker({ value, onChange, mine }: { value: Area[] | null; onChange: (v: Area[] | null) => void; mine: Area[] | null }) {
+  const all = value === null
+  return (
+    <>
+      {mine === null && (
+        <OsGroup>
+          <OsToggleRow title="Everything" sub={all ? 'The same as you, including the team' : 'Only what’s ticked below'} on={all}
+            onChange={(on) => onChange(on ? null : ['menu'])} />
+        </OsGroup>
+      )}
+      {!all && (
+        <OsGroup label="What they can do">
+          {AREAS.filter(([id]) => canDo(mine, id)).map(([id, label, sub]) => (
+            <OsCheck key={id} label={label} sub={sub} checked={value!.includes(id)}
+              onChange={(on) => onChange(cleanAreas(on ? [...value!, id] : value!.filter((a) => a !== id)) ?? [...AREA_IDS])} />
+          ))}
+        </OsGroup>
+      )}
+    </>
+  )
+}
 
 export function OwnerTeam({
   restaurantId,
@@ -25,9 +55,12 @@ export function OwnerTeam({
   onLeft: () => void
 }) {
   const [team, setTeam] = useState<Team | null>(
-    demo ? { managers: [{ id: 'me', name: 'Jordan', handle: 'jordan', me: true }], invites: [] } : null,
+    demo ? { managers: [{ id: 'me', name: 'Jordan', handle: 'jordan', me: true, can: null }, { id: 'sam', name: 'Sam Lee', handle: 'samcooks', can: ['menu', 'wait'] }], invites: [], mine: null } : null,
   )
   const [handle, setHandle] = useState('')
+  const [inviteCan, setInviteCan] = useState<Area[] | null>(['menu', 'specials', 'wait'])
+  const [open, setOpen] = useState<Person | null>(null)
+  const [draft, setDraft] = useState<Area[] | null>(null)
   const [busy, setBusy] = useState(false)
   const load = useCallback(async () => {
     if (demo) return
@@ -38,84 +71,101 @@ export function OwnerTeam({
     Promise.resolve().then(load)
   }, [load])
   if (!team) return null
+  const mine = (team.mine ?? null) as Area[] | null
+  const canTeam = canDo(mine, 'team')
 
   async function invite() {
     const who = handle.trim()
     if (!who) return
+    if (inviteCan && !inviteCan.length) return toast.error('Tick at least one thing they can do')
     if (demo) return toast('Not available in demo mode')
     setBusy(true)
-    const { data, error } = await supabase.rpc('owner_invite_manager', { target: restaurantId, who })
+    const { data, error } = await supabase.rpc('owner_invite_manager', { target: restaurantId, who, areas: inviteCan })
     setBusy(false)
     if (error) return toast.error(notReady(error) ? 'This isn’t switched on yet' : error.message)
     haptic('success')
-    toast.success(`Invited ${data?.name ?? 'them'} . They say yes on their profile`)
+    toast.success(`Invited ${data?.name ?? 'them'}. They say yes on their profile`)
     setHandle('')
     load()
   }
-  async function remove(person: Person) {
+  async function savePerson() {
+    if (!open) return
+    if (draft && !draft.length) return toast.error('Tick at least one thing they can do')
+    setBusy(true)
+    try {
+      if (!demo) {
+        const { error } = await supabase.rpc('owner_set_permissions', { target: restaurantId, person: open.id, areas: draft })
+        if (error) throw new Error(notReady(error) ? 'Permissions aren’t switched on yet' : error.message)
+      }
+      setTeam((t) => t && { ...t, managers: t.managers.map((m) => (m.id === open.id ? { ...m, can: draft } : m)) })
+      haptic('success')
+      toast.success('Saved')
+      setOpen(null)
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not save that')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function remove(person: Person, invite = false) {
     const last = person.me && team!.managers.length === 1
     const question = person.me
       ? last
         ? `Leave ${name}? You’re the only one running it, so it goes back to being unclaimed.`
         : `Leave ${name}? The others keep running it.`
-      : `Take ${person.name} off ${name}?`
-    if (!(await askConfirm(question, { confirm: person.me ? 'Leave' : 'Take off', danger: true }))) return
+      : invite
+        ? `Cancel the invite to ${person.name}?`
+        : `Take ${person.name} off ${name}? They lose access straight away.`
+    if (!(await askConfirm(question, { confirm: person.me ? 'Leave' : invite ? 'Cancel invite' : 'Take off', danger: true }))) return
     if (demo) return toast('Not available in demo mode')
     const { error } = await supabase.rpc('owner_remove_manager', { target: restaurantId, person: person.id })
     if (error) return toast.error(error.message)
-    toast.success(person.me ? `You left ${name}` : `${person.name} is off ${name}`)
+    toast.success(person.me ? `You left ${name}` : invite ? 'Invite cancelled' : `${person.name} is off ${name}`)
+    setOpen(null)
     if (person.me) onLeft()
     else load()
   }
 
   return (
-    <section className="surface flex flex-col gap-2">
-      <h3 className="font-serif text-xl font-bold">Who runs this page</h3>
-      {team.managers.map((p) => (
-        <div key={p.id} className="flex items-center gap-2 text-sm">
-          <span className="min-w-0 flex-1">
-            {p.me ? 'You' : p.name}
-            {p.handle ? <span className="text-muted-foreground"> · @{p.handle}</span> : null}
-          </span>
-          <button className="text-xs font-semibold text-destructive underline" onClick={() => remove(p)}>
-            {p.me ? 'Leave' : 'Take off'}
+    <>
+      <OsGroup label="Who runs this page" note={canTeam ? 'Tap someone to change what they can do, or take them off.' : undefined}>
+        {team.managers.map((p) => (
+          <OsRow key={p.id} title={`${p.me ? 'You' : p.name}${p.handle ? ` · @${p.handle}` : ''}`} sub={areasText(p.can)}
+            onClick={p.me ? () => remove(p) : canTeam ? () => { setOpen(p); setDraft(p.can ?? null) } : undefined}
+            right={p.me ? <span className="os-value">Leave</span> : canTeam ? undefined : null} />
+        ))}
+        {team.invites.map((p) => (
+          <OsRow key={p.id} title={`${p.name}${p.handle ? ` · @${p.handle}` : ''}`} sub={`Invited · ${areasText(p.can)}`}
+            onClick={canTeam ? () => remove(p, true) : undefined} right={canTeam ? <span className="os-value">Cancel</span> : null} />
+        ))}
+      </OsGroup>
+
+      {canTeam && (
+        <section className="flex flex-col gap-3">
+          <h3 className="font-serif text-xl font-bold">Invite someone</h3>
+          <p className="os-note !px-0">By their Crumbs handle (Profile › Public profile). They say yes on their profile.</p>
+          <OsField label="Their handle">
+            <input className="field" placeholder="@handle" value={handle} onChange={(e) => setHandle(e.target.value)} />
+          </OsField>
+          <AreaPicker value={inviteCan} onChange={setInviteCan} mine={mine} />
+          <button type="button" className="primary" disabled={busy || !handle.trim()} onClick={invite}>
+            <UserPlus size={18} /> Invite
           </button>
-        </div>
-      ))}
-      {team.invites.map((p) => (
-        <div key={p.id} className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="min-w-0 flex-1">
-            {p.name}
-            {p.handle ? ` · @${p.handle}` : ''} · invited
-          </span>
-          <button className="text-xs font-semibold underline" onClick={() => remove(p)}>
-            Cancel
-          </button>
-        </div>
-      ))}
-      <p className="text-xs text-muted-foreground">
-        Handing over, or adding a manager? Invite them by their Crumbs handle (Profile → Public profile). They’ll
-        run the page the same as you.
-      </p>
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          invite()
-        }}
-      >
-        <input
-          className="field min-w-0 flex-1"
-          placeholder="@handle"
-          aria-label="Their Crumbs handle"
-          value={handle}
-          onChange={(event) => setHandle(event.target.value)}
-        />
-        <button className="secondary shrink-0" type="submit" disabled={busy || !handle.trim()}>
-          Invite
-        </button>
-      </form>
-    </section>
+        </section>
+      )}
+
+      {open && (
+        <Sheet label={open.name} page onClose={() => setOpen(null)}>
+          <div className="os-shell !gap-5 !pb-4">
+            <OsPageHead title={open.name} action={<button type="button" className="os-pill-btn" disabled={busy} onClick={savePerson}>Save</button>} />
+            <AreaPicker value={draft} onChange={setDraft} mine={mine} />
+            <OsGroup>
+              <OsRow icon={<UserMinus size={18} className="text-[#B3261E]" />} title="Take off this page" sub="They lose access straight away" danger onClick={() => remove(open)} right={null} />
+            </OsGroup>
+          </div>
+        </Sheet>
+      )}
+    </>
   )
 }
 

@@ -42,9 +42,10 @@ export function RestaurantExtras({
   async function makePlan(e: Extras['events'][number]) {
     if (!plan) return
     if (!demo) {
-      const { error } = await supabase
-        .from('plans')
-        .insert({ group_id: plan.groupId, created_by: plan.userId, title: e.title.slice(0, 80), starts_at: e.event_at, place_id: plan.placeId })
+      const row = { group_id: plan.groupId, created_by: plan.userId, title: e.title.slice(0, 80), starts_at: e.event_at, place_id: plan.placeId }
+      // #406 (Round 158): the plan remembers the event, so the restaurant can count groups going
+      let { error } = await supabase.from('plans').insert({ ...row, from_post: e.id })
+      if (error && /from_post|schema cache/i.test(error.message ?? '')) ({ error } = await supabase.from('plans').insert(row))
       if (error) return toast.error(error.message)
     }
     setMade((m) => [...m, e.id])

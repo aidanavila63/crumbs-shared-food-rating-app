@@ -1,5 +1,5 @@
 -- Rounds 124+ (the "all of #310–#347" rounds).
--- Expected refusals: 36
+-- Expected refusals: 48
 --   1 a signed-in person asks for the visits to nudge (the daily job's list)
 --   2 someone outside the group puts a meal on its week
 --   3 a member puts another group's meal on their week
@@ -36,6 +36,12 @@
 --  34 someone off the team sets the ordering and waitlist links
 --  35 someone off the team sets the restaurant's photos
 --  36 someone off the team pins a question
+--  37–41 Round 156 (today's picks, allergens, watching dishes, photo asks)
+--  42–44 Round 157 (scheduled changes, menu format, the daily run)
+--  45 someone off the team changes a person's permissions (Round 158)
+--  46 a private note to a restaurant that isn't on Crumbs
+--  47 someone off the team reads its private notes
+--  48 someone off the team asks how many groups plan to go to its event
 \set u '99999999-0000-0000-0000-000000000124'
 insert into auth.users (id, email) values (:'u', 'u124@example.com') on conflict do nothing;
 
@@ -537,5 +543,76 @@ begin
   perform public.owner_set_menu_format(m, 'tv');
   got := public.restaurant_menu_bits(r);
   if got->'menus'->0->>'format' <> 'tv' then raise exception 'menu format: %', got->'menus'; end if;
+  delete from public.restaurants where id = r;
+end $$;
+
+-- Round 158: permissions, private notes and event interest are the team's
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_set_permissions((select id from restaurants limit 1), gen_random_uuid(), array['menu']);  -- [refusal 45]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.send_restaurant_note(gen_random_uuid(), 5, 'Lovely');  -- [refusal 46]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_notes((select id from restaurants limit 1));  -- [refusal 47]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_event_interest((select id from restaurants limit 1));  -- [refusal 48]
+rollback;
+
+-- #404 / #399 / #406 (Round 158)
+do $$
+declare
+  a uuid := '99999999-0000-0000-0000-000000000124';
+  b uuid := '99999999-0000-0000-0000-000000000158';
+  r uuid := gen_random_uuid(); post uuid := gen_random_uuid(); g uuid := gen_random_uuid();
+  got jsonb; refused boolean;
+begin
+  insert into auth.users (id, email) values (b, 'u158@example.com') on conflict do nothing;
+  insert into public.profiles (id, display_name, handle) values (b, 'Bea', 'bea158') on conflict (id) do update set handle = 'bea158';
+  insert into public.restaurants (id, source_key, name, owner_verified) values (r, 'r158', 'R158', true);
+  insert into public.restaurant_managers (restaurant_id, user_id) values (r, a);
+  perform set_config('request.jwt.claim.sub', a::text, true);
+  -- A invites Bea for the menu only; she says yes
+  perform public.owner_invite_manager(r, '@bea158', array['menu', 'nonsense']);
+  perform set_config('request.jwt.claim.sub', b::text, true);
+  perform public.answer_manager_invite(r, true);
+  if (select can from public.restaurant_managers where restaurant_id = r and user_id = b) <> array['menu'] then raise exception 'invite areas'; end if;
+  -- Bea can build the menu but not set the wait, change the team or hand out more than she has
+  perform public.owner_menu_save(r, null, 'Brunch', null, null, null, 'always', null, null);
+  refused := false; begin perform public.set_wait(r, 'none'); exception when others then refused := true; end;
+  if not refused then raise exception 'wait without the permission'; end if;
+  refused := false; begin perform public.owner_set_permissions(r, b, null); exception when others then refused := true; end;
+  if not refused then raise exception 'gave herself everything'; end if;
+  refused := false; begin perform public.owner_remove_manager(r, a); exception when others then refused := true; end;
+  if not refused then raise exception 'took the owner off'; end if;
+  if public.team_can(r, 'specials') then raise exception 'specials without the permission'; end if;
+  -- A switches her to Live wait; now she can set it
+  perform set_config('request.jwt.claim.sub', a::text, true);
+  if public.owner_set_permissions(r, b, array['wait']) <> '["wait"]' then raise exception 'set permissions'; end if;
+  refused := false; begin perform public.owner_set_permissions(r, a, array['menu']); exception when others then refused := true; end;
+  if not refused then raise exception 'nobody kept everything'; end if;
+  got := public.owner_team(r);
+  if got->'managers'->1->'can' <> '["wait"]' or got->'mine' <> 'null' then raise exception 'team: %', got; end if;
+  perform set_config('request.jwt.claim.sub', b::text, true);
+  perform public.set_wait(r, 'none');
+  -- A leaves: Bea is the only one left and gets everything
+  perform set_config('request.jwt.claim.sub', a::text, true);
+  perform public.owner_remove_manager(r, a);
+  if (select can from public.restaurant_managers where restaurant_id = r and user_id = b) is not null then raise exception 'last one left without everything'; end if;
+  -- #399: A (now a diner) sends a private note; Bea reads it without who wrote it
+  perform public.send_restaurant_note(r, 4, '  The soup was cold  ');
+  perform set_config('request.jwt.claim.sub', b::text, true);
+  if public.owner_notes_new(r) <> 1 then raise exception 'new notes'; end if;
+  got := public.owner_notes(r);
+  if got->0->>'body' <> 'The soup was cold' or got->0 ? 'user_id' then raise exception 'notes: %', got; end if;
+  perform public.owner_notes_read(r);
+  if public.owner_notes_new(r) <> 0 then raise exception 'notes read'; end if;
+  -- #406: two plans from one group count once
+  insert into public.restaurant_posts (id, restaurant_id, kind, title, event_at) values (post, r, 'event', 'Jazz night', now() + interval '3 days');
+  insert into public.groups (id, name, created_by, join_code) values (g, 'r158', a, 'RTFWAC');
+  insert into public.plans (group_id, created_by, title, starts_at, from_post) values (g, a, 'Jazz night', now() + interval '3 days', post), (g, a, 'Jazz again', now() + interval '3 days', post);
+  if (public.owner_event_interest(r)->>post::text)::int <> 1 then raise exception 'event interest: %', public.owner_event_interest(r); end if;
+  delete from public.groups where id = g;
   delete from public.restaurants where id = r;
 end $$;

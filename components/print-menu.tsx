@@ -3,6 +3,8 @@
 // page, fold along the dashed line) with the QR to the menu, and the full menu.
 // Round 152: each one downloads as a PDF (a phone app can't come back from the print dialog), the
 // page has a Back button, and the pages shrink to fit a phone instead of running off the side.
+// #399 (Round 158): bill-folder cards, four to a page, with a QR to the restaurant's thanks page
+// (log the visit, or tell them privately how it went).
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { ChevronLeft, Download } from 'lucide-react'
@@ -16,6 +18,7 @@ import { torontoToday } from '@/lib/holidays'
 import { restaurantPath, type PublicRestaurant } from '@/lib/public-page'
 import { photoUrl } from '@/lib/photos'
 import { siteOrigin } from '@/lib/site'
+import { menuFont } from '@/lib/menu-fonts'
 
 export function PrintMenu({ data }: { data: PublicRestaurant }) {
   const design = useMemo(
@@ -23,15 +26,16 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
     [data.menu_design, data.menu_theme],
   )
   const look = useMemo(() => resolveLook(design), [design])
-  type What = 'tent' | 'menu' | 'allergens'
+  type What = 'tent' | 'menu' | 'cards' | 'allergens'
   const [what, setWhat] = useState<What>('tent')
   // the owner's Menu options page opens this straight on the allergen chart
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('what') === 'allergens') setTimeout(() => setWhat('allergens'), 0)
+    const asked = new URLSearchParams(window.location.search).get('what')
+    if (asked === 'allergens' || asked === 'cards') setTimeout(() => setWhat(asked), 0)
   }, [])
   const kinds: [What, string][] = design.allergens
-    ? [['tent', 'Table tents'], ['menu', 'Full menu'], ['allergens', 'Allergens']]
-    : [['tent', 'Table tents'], ['menu', 'Full menu']]
+    ? [['tent', 'Tents'], ['menu', 'Menu'], ['cards', 'Bill cards'], ['allergens', 'Allergens']]
+    : [['tent', 'Table tents'], ['menu', 'Full menu'], ['cards', 'Bill cards']]
   // #391 (Round 156): every dish on every menu with its allergens (today's picks aside, all of them)
   const chart = useMemo(() => {
     if (!design.allergens) return []
@@ -75,6 +79,19 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
       live = false
     }
   }, [link, data.name])
+  // #399: the bill-folder card's QR opens the thanks page
+  const [thanksQr, setThanksQr] = useState<string | null>(null)
+  useEffect(() => {
+    if (!link) return
+    let live = true
+    import('@/lib/brand-qr').then(async ({ brandQrSvg, svgDataUrl }) => {
+      const svg = await brandQrSvg(link.replace(/\/menu$/, '/thanks'), { size: 600, label: `QR code to tell ${data.name} how it went` })
+      if (live) setThanksQr(svgDataUrl(svg))
+    })
+    return () => {
+      live = false
+    }
+  }, [link, data.name])
   // the whole menu, whatever the time of day (printed menus stay on the table)
   const built = useMemo(
     () =>
@@ -89,8 +106,8 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
     if (!page.current || busy) return
     setBusy(true)
     try {
-      await downloadPdf([page.current], `${data.slug ?? 'menu'}-${what === 'tent' ? 'table-tents' : what === 'allergens' ? 'allergens' : 'menu'}.pdf`, {
-        split: what !== 'tent',
+      await downloadPdf([page.current], `${data.slug ?? 'menu'}-${what === 'tent' ? 'table-tents' : what === 'cards' ? 'bill-cards' : what === 'allergens' ? 'allergens' : 'menu'}.pdf`, {
+        split: what !== 'tent' && what !== 'cards',
       })
       haptic('success')
     } catch {
@@ -151,10 +168,10 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
           </button>
         )}
         <div
-          className={`segmented ${kinds.length === 3 ? 'segmented-3' : ''}`}
+          className={`segmented ${kinds.length === 4 ? 'segmented-4' : 'segmented-3'}`}
           role="radiogroup"
           aria-label="What to download"
-          style={{ minWidth: kinds.length === 3 ? 330 : 240 }}
+          style={{ minWidth: kinds.length === 4 ? 360 : 330 }}
         >
           <span
             className="segmented-thumb"
@@ -174,14 +191,16 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
             </button>
           ))}
         </div>
-        <button type="button" className="primary !min-h-10" disabled={busy || (what === 'tent' && !qr)} onClick={save}>
+        <button type="button" className="primary !min-h-10" disabled={busy || (what === 'tent' && !qr) || (what === 'cards' && !thanksQr)} onClick={save}>
           <Download size={18} /> {busy ? 'Making the PDF…' : 'Download PDF'}
         </button>
       </div>
       <p className="m-0 px-4 pt-4 text-center text-sm text-[#5F6E65]">
         {what === 'tent'
           ? 'Letter paper at 100%. Fold on the dashed line so both halves face out.'
-          : what === 'allergens'
+          : what === 'cards'
+            ? 'Letter paper at 100%. Cut on the dashed lines, one for each bill folder.'
+            : what === 'allergens'
             ? 'From what you ticked on each dish. Dishes you haven’t checked say so.'
             : 'Letter paper at 100%. Long menus run onto more pages.'}
       </p>
@@ -192,6 +211,14 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
               {tentHalf(true)}
               <div aria-hidden="true" style={{ borderTop: '2px dashed #9AA5A0' }} />
               {tentHalf(false)}
+            </div>
+          ) : what === 'cards' ? (
+            <div ref={page} style={{ width: AREA.width, height: AREA.height, background: '#fff', display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr' }}>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} style={{ borderRight: i % 2 === 0 ? '2px dashed #9AA5A0' : undefined, borderBottom: i < 2 ? '2px dashed #9AA5A0' : undefined, padding: 14 }}>
+                  <BillCard name={data.name} qr={thanksQr} logo={photoUrl(data.logo_path)} look={look} />
+                </div>
+              ))}
             </div>
           ) : what === 'allergens' ? (
             <div ref={page} style={{ width: AREA.width, background: '#fff' }}>
@@ -283,6 +310,27 @@ function FitWidth({ width, children }: { width: number; children: React.ReactNod
           {children}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** #399: one bill-folder card in the restaurant's own look. */
+function BillCard({ name, qr, logo, look }: { name: string; qr: string | null; logo: string | null; look: ReturnType<typeof resolveLook> }) {
+  const t = look.theme
+  return (
+    <div style={{ height: '100%', borderRadius: 18, background: t.bg, color: t.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center', padding: '18px 20px', fontFamily: menuFont(look.font.bf) }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {logo && <img src={logo} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: 'cover' }} />}
+      <p style={{ margin: 0, fontSize: 13, fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: t.A }}>Thanks for coming</p>
+      <p style={{ margin: 0, fontFamily: menuFont(look.font.hf), fontSize: 30, lineHeight: 1.05, color: t.head }}>{name}</p>
+      {qr ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={qr} alt={`QR code to tell ${name} how it went`} style={{ width: 150, height: 150, background: '#FBF4E8', borderRadius: 16, padding: 8 }} />
+      ) : (
+        <div style={{ width: 150, height: 150 }} />
+      )}
+      <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: t.head }}>How did we do?</p>
+      <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.35, color: t.muted }}>Scan to log your visit on Crumbs, or tell us privately how it went.</p>
     </div>
   )
 }

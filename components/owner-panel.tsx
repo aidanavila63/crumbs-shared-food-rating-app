@@ -24,6 +24,7 @@ import {
   BarChart3,
   Images,
   SlidersHorizontal,
+  Mail,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -62,6 +63,8 @@ import { torontoToday } from '@/lib/holidays'
 import { OwnerMenu, OwnerMenus } from './owner-menu-editor'
 import { OwnerDailyCard, OwnerMenuOptions } from './owner-menu-options'
 import { OwnerScheduled } from './owner-schedule'
+import { OwnerNotes, useNewNotes } from './owner-notes'
+import { canDo, PAGE_AREA, type Area } from '@/lib/team'
 import { PageFrame } from './page-frame'
 import { restaurantPath } from '@/lib/public-page'
 import { OsGroup, OsPageHead, OsRow, useWide } from './owner-ui'
@@ -316,6 +319,9 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
         ]
       : [],
   )
+  const [mine, setMine] = useState<Area[] | null>(null)
+  const may = (area: Area) => canDo(mine, area)
+  const [newNotes, setNewNotes] = useNewNotes(id, supabase, demo, canDo(mine, 'questions'))
   const [insights, setInsights] = useState<Insights | null>(
     demo ? { visits: 31, groups: 9, per_head: 26, takeout_share: 40 } : null,
   )
@@ -347,6 +353,8 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
       return reload()
     }, () => reload())
     loadInsights(supabase, id).then(setInsights)
+    // #404 (Round 158): what I can do here (null = everything)
+    supabase.rpc('my_team_areas', { target: id }).then(({ data, error }: { data: Area[] | null; error: unknown }) => !error && setMine(data ?? null), () => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, demo])
 
@@ -520,6 +528,10 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
     // #280 / #282 / #284 (Round 136)
     { id: 'questions', group: 'Your page', title: 'Questions', icon: <MessageCircleQuestion size={19} />, sub: 'Answer as the restaurant',
       body: () => <OwnerQuestions restaurantId={r.id} supabase={supabase} demo={demo} /> },
+    // #399 (Round 158)
+    { id: 'notes', group: 'Your page', title: 'Private notes', icon: <Mail size={19} />, sub: newNotes ? `${newNotes} new` : 'From the card in your bill folders',
+      body: () => <OwnerNotes restaurantId={r.id} supabase={supabase} demo={demo} onRead={() => setNewNotes(0)}
+        onPrint={tools?.city && tools.slug ? () => setFrame({ src: `${restaurantPath(tools.city!, tools.slug!)}/menu/print?what=cards`, title: 'Bill-folder cards' }) : undefined} /> },
     { id: 'photos', group: 'Grow', title: 'Ask for photos', icon: <Camera size={19} />, sub: 'Of a dish you want shown',
       body: () => <OwnerPhotoAsk restaurantId={r.id} supabase={supabase} demo={demo} /> },
     // #371 (Round 143)
@@ -580,18 +592,31 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   ]
   if (suggestions.length)
     pages.unshift({ id: 'suggest', group: '', title: 'Members suggest', icon: <Sparkles size={19} />, sub: `${suggestions.length} to check`, body: () => suggestionsPage })
-  const current = pages.find((p) => p.id === page) ?? null
+  // #404 (Round 158): only the pages this person may use
+  const shown = pages.filter((p) => canDo(mine, PAGE_AREA[p.id]))
+  const current = shown.find((p) => p.id === page) ?? null
 
   // #241 / #242 / #286 / #290 (Round 135): standing, setup checklist, fill in from the website
   const setup = (
     <>
       {/* #398 / #400 (Round 155): today's switches and the holiday check */}
-      <OwnerToday restaurantId={r.id} hours={r.opening_hours as Hours | null} utc={utc} supabase={supabase} demo={demo} onChanged={reload} goHours={() => go('hours')} />
+      {may('hours') && <OwnerToday restaurantId={r.id} hours={r.opening_hours as Hours | null} utc={utc} supabase={supabase} demo={demo} onChanged={reload} goHours={() => go('hours')} />}
       {/* #389 (Round 156): this morning's "of the day" picks */}
-      <OwnerDailyCard menu={menu} sections={sections} supabase={supabase} demo={demo} onMenu={setMenu} />
-      <OwnerSetup restaurantId={r.id} website={r.website} supabase={supabase} demo={demo} onChanged={reload} />
+      {may('menu') && <OwnerDailyCard menu={menu} sections={sections} supabase={supabase} demo={demo} onMenu={setMenu} />}
+      {may('page') && <OwnerSetup restaurantId={r.id} website={r.website} supabase={supabase} demo={demo} onChanged={reload} />}
+      {/* #399 (Round 158) */}
+      {newNotes > 0 && (
+        <button type="button" className="os-tip" onClick={() => go('notes')}>
+          <Mail size={20} aria-hidden="true" />
+          <span className="os-text">
+            <span className="os-title font-semibold">{newNotes} new private note{newNotes === 1 ? '' : 's'}</span>
+            <span className="os-sub">From the card in your bill folders</span>
+          </span>
+          <ChevronRight size={17} aria-hidden="true" />
+        </button>
+      )}
       {/* #378 (Round 145) */}
-      <OwnerTrend restaurantId={r.id} supabase={supabase} demo={demo} go={go} />
+      {may('numbers') && <OwnerTrend restaurantId={r.id} supabase={supabase} demo={demo} go={go} />}
     </>
   )
   const hero = (
@@ -603,14 +628,14 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
       </span>
     </div>
   )
-  const stats = (
+  const stats = may('numbers') && (
     <div className="os-stats">
       <div><b>{r.places_count}</b><span>saved you</span></div>
       {insights?.visits ? <div><b>{insights.visits}</b><span>visits logged</span></div> : null}
       <div><b>{(tools?.taps?.menu?.last30 ?? 0) + (tools?.taps?.table_menu?.last30 ?? 0)}</b><span>menu views (30 days)</span></div>
     </div>
   )
-  const tip = suggestions.length > 0 && (
+  const tip = suggestions.length > 0 && may('page') && (
     <button type="button" className="os-tip" onClick={() => go('suggest')}>
       <Sparkles size={20} aria-hidden="true" />
       <span className="os-text">
@@ -622,7 +647,7 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   )
   const groups = ['Your menu', 'Your page', 'Grow'].map((g) => (
     <OsGroup key={g} label={g}>
-      {pages.filter((p) => p.group === g).map((p) => (
+      {shown.filter((p) => p.group === g).map((p) => (
         <OsRow key={p.id} icon={p.icon} title={p.title} sub={p.sub} current={wide && p.id === page} onClick={() => go(p.id)} />
       ))}
     </OsGroup>
@@ -655,8 +680,8 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
                 {stats}
                 {tip}
                 <div className="os-body os-many">
-                  <OwnerTaps tools={tools} />
-                  <OwnerHeadsUps restaurantId={r.id} supabase={supabase} demo={demo} />
+                  {may('numbers') && <OwnerTaps tools={tools} />}
+                  {may('numbers') && <OwnerHeadsUps restaurantId={r.id} supabase={supabase} demo={demo} />}
                 </div>
               </>
             )}

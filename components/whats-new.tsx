@@ -7,6 +7,15 @@ export type WhatsNewEntry = { id: string; date: string; lines: string[] }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-11-r158',
+    date: 'November 29, 2026',
+    lines: [
+      'A restaurant’s bill-folder card: scan it to log your visit, or tell them privately how it went (they never see your name)',
+      'Owners: pick what each person on your team can do (Menu, Specials & news, Hours, Live wait, Questions & tips, Numbers, Team, Page details), and take anyone off',
+      'Owners: see how many groups plan to go to your events',
+    ],
+  },
+  {
     id: '2026-11-r157',
     date: 'November 29, 2026',
     lines: [
