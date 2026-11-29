@@ -77,6 +77,8 @@ export const EFFECTS = [
   ['courses', 'Courses', 'Tasting menu, one price'],
   ['combo', 'Combos', 'Bundles with a big price'],
   ['photos', 'Photo cards', 'A photo for each dish'],
+  // #389 (Round 156)
+  ['daily', 'Of the day', 'Switch on today’s picks each morning'],
 ] as const
 export type EffectId = (typeof EFFECTS)[number][0]
 export const EFFECT_IDS = EFFECTS.map((e) => e[0]) as EffectId[]
@@ -91,8 +93,10 @@ export type SectionDisplay = {
   note: string
   /** 'featured': the label on the highlight card */
   label: string
+  /** 'daily': picks stay on until switched off (otherwise they clear every night) */
+  keep: boolean
 }
-export const DEFAULT_DISPLAY: SectionDisplay = { effect: 'list', sizes: [], show_prices: true, note: '', label: '' }
+export const DEFAULT_DISPLAY: SectionDisplay = { effect: 'list', sizes: [], show_prices: true, note: '', label: '', keep: false }
 
 export function normalizeDisplay(raw: unknown): SectionDisplay {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -104,6 +108,7 @@ export function normalizeDisplay(raw: unknown): SectionDisplay {
     show_prices: r.show_prices !== false,
     note: typeof r.note === 'string' ? r.note.trim().slice(0, 120) : '',
     label: typeof r.label === 'string' ? r.label.trim().slice(0, 40) : '',
+    keep: r.keep === true,
   }
 }
 
@@ -229,11 +234,16 @@ export type MenuDesign = {
   specials: boolean
   /** hearts on dishes that groups on Crumbs love */
   loved: boolean
+  /** Round 156 menu options: #391 the allergen chart, #394 New on a dish for 30 days, #393 coming soon dishes */
+  allergens: boolean
+  auto_new: boolean
+  coming: boolean
 }
 
 export const DEFAULT_DESIGN: MenuDesign = {
   v: 2, mode: 'custom', style: 'trattoria', way: 0, bg: 'paper', frame: null, colours: ['#7B2D5B', '#FBF4E8', '#E9A23B'],
   font: 'style', layout: null, logo: 'top', plate: false, seasonal: true, patio: false, skip: [], night: null, specials: true, loved: true,
+  allergens: false, auto_new: false, coming: false,
 }
 
 export const normHex = (h: unknown): string | null => {
@@ -266,6 +276,9 @@ export function normalizeDesign(raw: unknown, legacyTheme?: string | null): Menu
   d.night = typeof r.night === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.night) ? r.night : null
   d.specials = r.specials !== false
   d.loved = r.loved !== false
+  d.allergens = r.allergens === true
+  d.auto_new = r.auto_new === true
+  d.coming = r.coming === true
   return d
 }
 
@@ -499,6 +512,8 @@ export const SEASON_LABEL: Record<Season, string> = {
 // ---------- dishes ----------
 /** Diet labels diners can filter by (same list as the rest of Crumbs). */
 export const DIET_FILTERS = ['Vegetarian', 'Vegan', 'Gluten-free', 'Dairy-free', 'Halal'] as const
+/** #391 (Round 156): Canada's priority allergens (Health Canada), plus gluten sources and sulphites. */
+export const ALLERGENS = ['Peanuts', 'Tree nuts', 'Sesame', 'Milk', 'Eggs', 'Fish', 'Shellfish', 'Soy', 'Wheat', 'Gluten', 'Mustard', 'Sulphites'] as const
 /** Owner badges that aren't diets. */
 export const BADGES = ['New', 'Popular', 'House favourite', 'Seasonal'] as const
 
@@ -523,6 +538,10 @@ export type MenuItemView = {
   soldOut?: boolean
   /** groups on Crumbs who loved this dish (shown at 3+) */
   loved?: number
+  /** #391: the allergens the restaurant checked (null = not checked; [] = none of them) */
+  allergens?: string[] | null
+  /** #393 */
+  comingSoon?: boolean
 }
 export type MenuSectionView = { id: string; name: string; local?: string | null; display: SectionDisplay; items: MenuItemView[] }
 export type MenuLogo = { img: string | null; text?: string; bg?: string; ink?: string; shape?: 'circle' | 'square' | 'shield' | 'oval' | 'ring' }

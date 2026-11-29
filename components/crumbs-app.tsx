@@ -140,6 +140,7 @@ const AddPlaceSheet = dynamic(() => import('./add-place-sheet').then((m) => m.Ad
 const SurpriseSheet = dynamic(() => import('./surprise-sheet').then((m) => m.SurpriseSheet), { ssr: false })
 const QuickLogSheet = dynamic(() => import('./quick-log-sheet').then((m) => m.QuickLogSheet), { ssr: false })
 const DraftsReview = dynamic(() => import('./drafts-review').then((m) => m.DraftsReview), { ssr: false })
+const MenuPhotoAsks = dynamic(() => import('./menu-photo-asks').then((m) => m.MenuPhotoAsks), { ssr: false })
 const LocationPrompt = dynamic(() => import('./location-setting').then((m) => m.LocationPrompt), { ssr: false })
 const LocationSetupHost = dynamic(() => import('./location-setup').then((m) => m.LocationSetupHost), { ssr: false })
 const Walkthrough = dynamic(() => import('./guidebook').then((m) => m.Walkthrough), { ssr: false })
@@ -1373,6 +1374,8 @@ function CrumbsShell() {
           </p>
         )}
         {!data.demo && <DraftsReview supabase={data.supabase} onApplied={() => data.load().catch(() => {})} />}
+        {/* #395 (Round 156): a restaurant asks to use your photo of a dish */}
+        {tab === 'Places' && <MenuPhotoAsks supabase={data.supabase} demo={data.demo} />}
         {me?.role === 'guest' && (
           <p className="next-time-note mb-4 text-sm">
             👀 You’re a guest in {data.group.name}. To add or

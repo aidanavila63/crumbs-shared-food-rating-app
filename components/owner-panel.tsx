@@ -23,6 +23,7 @@ import {
   MessageCircleQuestion,
   BarChart3,
   Images,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -57,7 +58,11 @@ import { OwnerBooking, OwnerInsights, OwnerPosts, OwnerPoster, OwnerSpecialHours
 import { OwnerMenuPdf } from './menu-pdf'
 import { OwnerTeam } from './owner-team'
 import { MAIN_MENU_ID } from '@/lib/table-menu-data'
+import { torontoToday } from '@/lib/holidays'
 import { OwnerMenu, OwnerMenus } from './owner-menu-editor'
+import { OwnerDailyCard, OwnerMenuOptions } from './owner-menu-options'
+import { PageFrame } from './page-frame'
+import { restaurantPath } from '@/lib/public-page'
 import { OsGroup, OsPageHead, OsRow, useWide } from './owner-ui'
 import { normalizeDesign, styleById } from '@/lib/menu-design'
 import { OwnerHeadsUps } from './plan-headsup'
@@ -131,6 +136,7 @@ const demoRestaurant = (): Restaurant =>
     places_count: 14,
     owner_verified: true,
     owner_tags: ['Family-run', 'Since 2009'],
+    menu_design: { v: 2, mode: 'custom', allergens: true, coming: true },
     sources: {
       address: 'owner',
       hours: 'owner',
@@ -146,6 +152,9 @@ const demoMenu = (): MenuDish[] =>
       ['Brisket Sandwich', 17, 'main', true, false],
       ['Mac & Cheese', 14, 'main', true, false],
       ['Fried Pickles', 8, 'starter', false, true],
+      ['Chili', 9, 'starter', true, false],
+      ['Tomato soup', 8, 'starter', true, false],
+      ['Split pea soup', 8, 'starter', true, false],
     ] as const
   ).map(([name, price, course, owner_ok, hidden], i) => ({
     id: `demo-owned-${i}`,
@@ -162,8 +171,10 @@ const demoMenu = (): MenuDish[] =>
     flags: hidden ? 2 : 0,
     hidden,
     price_checked_at: new Date().toISOString(),
-    section_id: i < 2 ? 'demo-cat-mains' : null,
+    section_id: i < 2 ? 'demo-cat-mains' : i > 2 ? 'demo-cat-soup' : null,
     position: i,
+    // Round 156: one soup on today
+    daily_on: i === 3 ? torontoToday() : null,
   })) as MenuDish[]
 const demoMenus = (): OwnerMenuRow[] => [
   { id: 'demo-menu-brunch', restaurant_id: 'demo-owned', name: 'Weekend brunch', position: 1, days: [0, 6], start_time: '10:00', end_time: '14:00', season: 'always', from_date: null, to_date: null },
@@ -171,6 +182,7 @@ const demoMenus = (): OwnerMenuRow[] => [
 ]
 const demoSections = (): MenuSection[] => [
   { id: 'demo-cat-mains', restaurant_id: 'demo-owned', name: 'Smokehouse', name_local: null, menu_name: null, position: 0, display: { effect: 'list' } },
+  { id: 'demo-cat-soup', restaurant_id: 'demo-owned', name: 'Soups of the day', name_local: null, menu_name: null, position: 1, display: { effect: 'daily' } },
 ]
 
 /** The list of pages you run; tap one to manage it. */
@@ -266,6 +278,8 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   const [menus, setMenus] = useState<OwnerMenuRow[]>(demo ? demoMenus() : [])
   // Round 103: which owner page is open (null = the list); a computer shows the list as a sidebar
   const [page, setPage] = useState<string | null>(null)
+  // Round 156: the printable allergen chart opens over the tools
+  const [frame, setFrame] = useState<string | null>(null)
   // Round 153: which menu the Menu page is building (main, or one from Menus & times)
   const [menuSel, setMenuSel] = useState<string>(MAIN_MENU_ID)
   const wide = useWide()
@@ -446,7 +460,12 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   const pages: OwnerPageDef[] = [
     { id: 'menu', group: 'Your menu', title: 'Menu', icon: <BookOpen size={19} />, sub: menus.length ? `${menus.length + 1} menus · ${menu.length} dish${menu.length === 1 ? '' : 'es'}` : `${menu.length} dish${menu.length === 1 ? '' : 'es'} · ${sections.length} categor${sections.length === 1 ? 'y' : 'ies'}`, wide: true,
       body: () => <OwnerMenu restaurantId={id} menu={menu} sections={sections} menus={menus} supabase={supabase} demo={demo} onMenu={setMenu} onSections={setSections} onChanged={reload} openPage={go}
-        selected={menus.some((m) => m.id === menuSel) ? menuSel : MAIN_MENU_ID} onSelect={setMenuSel} /> },
+        selected={menus.some((m) => m.id === menuSel) ? menuSel : MAIN_MENU_ID} onSelect={setMenuSel} options={look} /> },
+    // Round 156: #391 allergens, #394 New label, #393 coming soon
+    { id: 'options', group: 'Your menu', title: 'Menu options', icon: <SlidersHorizontal size={19} />,
+      sub: [look.allergens ? 'Allergens' : '', look.auto_new ? 'New label' : '', look.coming ? 'Coming soon' : ''].filter(Boolean).join(' · ') || 'Allergens, New label, coming soon',
+      body: () => <OwnerMenuOptions restaurant={r} supabase={supabase} demo={demo} onSaved={reload}
+        onPrint={tools?.city && tools.slug ? () => setFrame(`${restaurantPath(tools.city!, tools.slug!)}/menu/print?what=allergens`) : undefined} /> },
     { id: 'menus', group: 'Your menu', title: 'Menus & times', icon: <Clock size={19} />, sub: menus.length ? ['Main', ...menus.map((m) => m.name)].join(' · ') : 'Just your main menu',
       body: () => <OwnerMenus restaurantId={id} menus={menus} supabase={supabase} demo={demo} onMenus={setMenus} onChanged={reload}
         onBuild={(mid) => { setMenuSel(mid); go('menu') }} /> },
@@ -558,6 +577,8 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
     <>
       {/* #398 / #400 (Round 155): today's switches and the holiday check */}
       <OwnerToday restaurantId={r.id} hours={r.opening_hours as Hours | null} utc={utc} supabase={supabase} demo={demo} onChanged={reload} goHours={() => go('hours')} />
+      {/* #389 (Round 156): this morning's "of the day" picks */}
+      <OwnerDailyCard menu={menu} sections={sections} supabase={supabase} demo={demo} onMenu={setMenu} />
       <OwnerSetup restaurantId={r.id} website={r.website} supabase={supabase} demo={demo} onChanged={reload} />
       {/* #378 (Round 145) */}
       <OwnerTrend restaurantId={r.id} supabase={supabase} demo={demo} go={go} />
@@ -600,9 +621,11 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
     <div className={`os-body ${p.many ? 'os-many' : 'os-one'}`}>{p.body()}</div>
   )
 
+  const frameEl = frame && <PageFrame src={frame} title="Allergen chart" onClose={() => setFrame(null)} />
   if (wide)
     return (
       <div className="os-shell">
+        {frameEl}
         <div className="os-wide">
           <nav aria-label="Owner tools">
             {hero}
@@ -634,6 +657,7 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
   if (current)
     return (
       <div className="os-shell">
+        {frameEl}
         <OsPageHead back={r.name} onBack={() => go(null)} title={current.title} />
         {body(current)}
       </div>

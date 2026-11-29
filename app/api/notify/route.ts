@@ -197,6 +197,38 @@ async function handlePOST(request: Request) {
         ? `${name} has an event: ${post.title}`
         : `${name}: ${post.title}`
     tag = `crumbs-post-${post.id}`
+  } else if (body.type === 'dish_launched' || body.type === 'menu_photo_ask') {
+    // Round 156: #393 a coming-soon dish is on now: tell whoever tapped "Tell me when it's on" (once:
+    // the list is emptied as it's read). #395 a restaurant asks to use a member's photo of a dish:
+    // tell the members who logged it with a photo (once per ask). Only the restaurant's team can
+    // send either, and both need the server key.
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    if (!serviceKey || !projectUrl) return Response.json({ sent: 0, reason: 'not-configured' })
+    const svc = createServiceClient(projectUrl, serviceKey, { auth: { persistSession: false } })
+    const launch = body.type === 'dish_launched'
+    let dishId = String(body.dish ?? '')
+    if (!launch) {
+      const { data: ask } = await svc.from('menu_photo_asks').select('dish_id').eq('id', String(body.ask ?? '')).maybeSingle()
+      dishId = ask?.dish_id ?? ''
+    }
+    const { data: dish } = await svc
+      .from('restaurant_dishes')
+      .select('id,name,restaurant_id,restaurants(name)')
+      .eq('id', dishId)
+      .maybeSingle()
+    if (!dish) return Response.json({ sent: 0 })
+    const { data: manages } = await supabase.rpc('manages_restaurant', { target: dish.restaurant_id })
+    if (!manages) return Response.json({ sent: 0 })
+    const { data: people } = launch
+      ? await svc.rpc('dish_watchers_take', { dish: dish.id })
+      : await svc.rpc('menu_photo_people', { ask: String(body.ask) })
+    fixed = (people ?? []) as string[]
+    const name = (dish as any).restaurants?.name ?? 'A restaurant'
+    text = launch
+      ? `${name}: ${dish.name} is on the menu now`
+      : `${name} would like to use your photo of ${dish.name} on their menu. Open Crumbs to say yes or no`
+    tag = launch ? `crumbs-launch-${dish.id}` : `crumbs-photo-ask-${dish.id}`
   } else if (body.type === 'question_answered') {
     // #280 (Round 136): someone answered your question about a place
     const { data: answer } = await supabase
@@ -327,7 +359,7 @@ async function handlePOST(request: Request) {
             ? 'mention'
             : body.type === 'reaction' || body.type === 'owner_heart'
               ? 'reaction'
-            : body.type === 'restaurant_post'
+            : body.type === 'restaurant_post' || body.type === 'dish_launched' || body.type === 'menu_photo_ask'
               ? 'restaurant'
             : body.type === 'question_answered'
               ? 'mention'

@@ -15,6 +15,7 @@ import { Switch } from './switch'
 import { WEATHER_KEY, weatherNudgesOn } from './weather-nudge'
 import { PreferencesCard } from './preferences-card'
 import { NotificationsToggle } from './notifications-toggle'
+import { AllergenSetting } from './allergen-setting'
 import { LocationSwitchRow } from './location-setting'
 import { YourDataCard } from './your-data-card'
 import { LegalLinks } from './legal-page'
@@ -373,6 +374,9 @@ export function SettingsPanel({
         onHome={onHome}
         onProfile={onProfile}
       />
+
+      {/* #409 (Round 156) */}
+      <AllergenSetting />
 
       <NotificationsToggle userId={userId} supabase={supabase} />
 

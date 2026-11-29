@@ -47,6 +47,8 @@ export const BACKUP_TABLES = [
   'blocks', // #349 (Round 132)
   'owner_nudges', // #237 (Round 134)
   'restaurant_questions', // #280 (Round 136)
+  'menu_photo_asks', // #395 (Round 156)
+  'menu_photo_answers', // #395 (Round 156): a no isn't asked again
   'restaurant_answers',
   'restaurant_wishes', // #284 (Round 136)
   'licious_events', // #360 (Round 137)
@@ -101,6 +103,7 @@ export const BACKUP_TABLES = [
 
 /** Left out on purpose: they rebuild themselves, or (push keys) are no use once restored. */
 export const NOT_BACKED_UP = [
+  'dish_watches', // #393 (Round 156): "tell me when it's on", emptied once people are told
   'site_read_cache', // what a restaurant's website said last time: read again when needed
   'menu_read_cache', // same, for menus
   'usage_counts', // today's allowance counters

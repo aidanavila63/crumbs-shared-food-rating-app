@@ -165,11 +165,13 @@ export function OwnerTableQr({
             id: d.id, name: d.name, section: d.section_id ?? null, position: d.position ?? null, prices: d.prices ?? null, sold_out_on: d.sold_out_on ?? null,
             badges: d.badges ?? null, swatch: d.swatch ?? null, name_local: d.name_local ?? null, spice: d.spice ?? null, pairs_with: d.pairs_with ?? null,
             photo_path: d.photo_path ?? null, dietary: d.dietary, menu_ids: d.menu_ids ?? null,
+            daily_on: d.daily_on ?? null, coming_soon: d.coming_soon ?? false, allergens: d.allergens ?? null, added: d.created_at?.slice(0, 10) ?? null,
           })),
+          menu_design: design,
         },
         { today, meal: null, logo: photoUrl(logo) },
       ).data,
-    [name, restaurant?.cuisine, menu, sections, menus, today, logo],
+    [name, restaurant?.cuisine, menu, sections, menus, today, logo, design],
   )
   async function saveDesign(next: MenuDesign, quiet = false) {
     setSaving(true)

@@ -7,6 +7,16 @@ export type WhatsNewEntry = { id: string; date: string; lines: string[] }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-11-r156',
+    date: 'November 29, 2026',
+    lines: [
+      'Allergens on menus: turn it on in Settings and pick what you avoid. Only what the restaurant checked is shown',
+      'Coming soon dishes: tap Tell me when it’s on to get a notification when it launches',
+      'A restaurant can ask to use your photo of a dish on its menu. You say yes or no',
+      'Owners: “Of the day” categories, an allergen chart you can print, a New label and coming soon dishes (Menu options)',
+    ],
+  },
+  {
     id: '2026-11-r155',
     date: 'November 29, 2026',
     lines: [

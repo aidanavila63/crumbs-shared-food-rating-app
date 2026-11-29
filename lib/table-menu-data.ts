@@ -4,8 +4,15 @@
 // the owner's posts as today's specials, and "Loved by N groups" from groups' own dish ratings.
 // Dishes the owner hasn't put in a category are grouped by course, as before. Pure functions.
 import {
-  DIET_FILTERS, normalizeDisplay, type MenuItemView, type MenuSectionView, type MenuViewData, type SectionDisplay,
+  DIET_FILTERS, normalizeDesign, normalizeDisplay, type MenuItemView, type MenuSectionView, type MenuViewData, type SectionDisplay,
 } from './menu-design.ts'
+
+/** 'YYYY-MM-DD' n days earlier. */
+export function daysBefore(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - n)
+  return d.toISOString().slice(0, 10)
+}
 
 export type MealTime = 'breakfast' | 'lunch' | 'dinner' | 'late'
 
@@ -44,6 +51,12 @@ export type MenuBits = {
     photo_path: string | null
     dietary?: string[] | null
     menu_ids?: string[] | null
+    /** Round 156 */
+    daily_on?: string | null
+    coming_soon?: boolean | null
+    allergens?: string[] | null
+    /** 'YYYY-MM-DD' the dish was added */
+    added?: string | null
   }[] | null
 }
 
@@ -171,6 +184,8 @@ export type BuiltMenu = {
   diets: string[]
   /** some names are written in the restaurant's own language */
   hasLocal: boolean
+  /** #391: the restaurant keeps an allergen chart (some dishes are checked) */
+  allergens: boolean
 }
 
 export function buildTableMenu(
@@ -203,15 +218,20 @@ export function buildTableMenu(
     return true
   })
 
-  const item = (d: Dish): MenuItemView & { _pos: number; _section: string | null; _course: string } => {
+  // Round 156: the owner's menu options
+  const options = normalizeDesign(src.menu_design)
+  const newSince = opts.today ? daysBefore(opts.today, 30) : ''
+  const item = (d: Dish): MenuItemView & { _pos: number; _section: string | null; _course: string; _daily: string | null } => {
     const x = extra.get(d.name)
+    const badges = x?.badges ?? []
+    const isNew = options.auto_new && !!x?.added && !!newSince && x.added > newSince && !badges.includes('New')
     return {
       id: x?.id ?? `${d.name}`,
       name: d.name,
       local: x?.name_local ?? null,
       description: d.description,
       prices: x?.prices?.length ? x.prices.map((p) => (p === null ? null : Number(p))) : d.price === null ? [] : [Number(d.price)],
-      badges: x?.badges ?? [],
+      badges: isNew ? ['New', ...badges] : badges,
       diet: (x?.dietary ?? d.dietary ?? []).filter((t) => (DIET_FILTERS as readonly string[]).includes(t)),
       swatch: x?.swatch ?? null,
       spice: x?.spice ?? 0,
@@ -219,22 +239,27 @@ export function buildTableMenu(
       photo: x?.photo_path ?? null,
       soldOut: !!x?.sold_out_on && x.sold_out_on === opts.today,
       loved: loved.get(key(d.name)) ?? 0,
+      allergens: options.allergens && x?.allergens ? [...x.allergens] : null,
+      comingSoon: options.coming && !!x?.coming_soon,
+      _daily: x?.daily_on ?? null,
       _pos: x?.position ?? 10_000,
       _section: x?.section ?? null,
       _course: d.course ?? '',
     }
   }
   const items = dishes.map(item)
-  const strip = ({ _pos, _section, _course, ...rest }: ReturnType<typeof item>): MenuItemView => (void _pos, void _section, void _course, rest)
+  const strip = ({ _pos, _section, _course, _daily, ...rest }: ReturnType<typeof item>): MenuItemView => (void _pos, void _section, void _course, void _daily, rest)
   const byPos = (a: ReturnType<typeof item>, b: ReturnType<typeof item>) => a._pos - b._pos || a.name.localeCompare(b.name)
 
   const sections: MenuSectionView[] = []
   const ownSections = new Set<string>()
   for (const s of src.menu_sections ?? []) {
     ownSections.add(s.id)
-    const inIt = items.filter((i) => i._section === s.id).sort(byPos)
+    const display = normalizeDisplay(s.display)
+    // #389: an "of the day" category shows only what's switched on (today, or until switched off)
+    const inIt = items.filter((i) => i._section === s.id && (display.effect !== 'daily' || (!!i._daily && (display.keep || i._daily === opts.today)))).sort(byPos)
     if (!inIt.length) continue
-    sections.push({ id: s.id, name: s.name, local: s.name_local, display: normalizeDisplay(s.display), items: inIt.map(strip) })
+    sections.push({ id: s.id, name: s.name, local: s.name_local, display, items: inIt.map(strip) })
   }
   const plain: SectionDisplay = normalizeDisplay(null)
   for (const [course, label] of COURSES) {
@@ -258,6 +283,7 @@ export function buildTableMenu(
     notNow,
     diets: DIET_FILTERS.filter((t) => all.some((i) => i.diet?.includes(t))),
     hasLocal: all.some((i) => !!i.local) || sections.some((s) => !!s.local) || !!src.name_local,
+    allergens: options.allergens && all.some((i) => !!i.allergens),
   }
 }
 

@@ -19,6 +19,12 @@ import { isNight, normalizeDesign, resolveLook, seasonFor, torontoMinutes } from
 import { buildTableMenu, decodePreview, mealAt, MEAL_LABEL, menuInSeason, menuOpenNow, menuWhen, tableMenus, torontoWeekday } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { photoUrl } from '@/lib/photos'
+import { ALLERGENS } from '@/lib/menu-design'
+import { saveAllergens } from '@/lib/allergens'
+import { useAllergens } from './use-allergens'
+import { createClient } from '@/lib/supabase'
+import { isDemo } from '@/lib/demo'
+import { enablePush, pushIsOn, pushSupported } from '@/lib/push'
 
 function Pill({ on, onClick, children, label, t }: { on: boolean; onClick: () => void; children: React.ReactNode; label?: string; t: { ink: string; bg: string; line: string } }) {
   return (
@@ -82,6 +88,42 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
     [data, today, meal, tab?.key],
   )
   const season = today ? seasonFor(today, design) : null
+  // #409 (Round 156): the diner's own allergen setting (off until they turn it on)
+  const allergy = useAllergens()
+  const [allergyOpen, setAllergyOpen] = useState(false)
+  const avoid = built.allergens && allergy.on ? allergy.avoid : null
+  // #393: "Tell me when it's on" for coming-soon dishes, for people signed in to Crumbs
+  const [uid, setUid] = useState<string | null>(null)
+  const [watching, setWatching] = useState<Set<string>>(() => new Set())
+  const hasComing = built.data.sections.some((sec) => sec.items.some((i) => i.comingSoon))
+  useEffect(() => {
+    if (!hasComing || preview) return
+    if (isDemo()) {
+      setTimeout(() => setUid('demo'), 0)
+      return
+    }
+    let live = true
+    const supabase = createClient()
+    supabase.auth.getUser().then(async ({ data: auth }) => {
+      if (!live || !auth.user) return
+      setUid(auth.user.id)
+      const { data: rows } = await supabase.from('dish_watches').select('dish_id')
+      if (live && rows) setWatching(new Set(rows.map((r: { dish_id: string }) => r.dish_id)))
+    })
+    return () => { live = false }
+  }, [hasComing, preview])
+  async function watch(id: string) {
+    const on = !watching.has(id)
+    setWatching((cur) => { const n = new Set(cur); if (on) n.add(id); else n.delete(id); return n })
+    if (uid === 'demo') return
+    const supabase = createClient()
+    const { error } = await supabase.rpc('watch_dish', { dish: id, on_: on })
+    if (error) {
+      setWatching((cur) => { const n = new Set(cur); if (on) n.delete(id); else n.add(id); return n })
+      return
+    }
+    if (on && uid && pushSupported() && !(await pushIsOn())) enablePush(supabase, uid).catch(() => {})
+  }
   const t = look.theme
   const bar = { ink: t.ink, bg: t.bg, line: t.line }
 
@@ -115,8 +157,35 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
               <Pill key={d} t={bar} on={diet === d} onClick={() => setDiet(diet === d ? null : d)}>{d}</Pill>
             ))}
             {built.hasLocal && <Pill t={bar} on={local} onClick={() => setLocal(!local)} label="Show names in the restaurant’s own language">{local ? 'English names' : 'Original names'}</Pill>}
+            {built.allergens && (
+              <Pill t={bar} on={!!avoid} onClick={() => setAllergyOpen(!allergyOpen)} label="Allergens">
+                {avoid ? (avoid.length ? `Avoiding ${avoid.length}` : 'Allergens on') : 'Allergens'}
+              </Pill>
+            )}
             <Pill t={bar} on={big} onClick={() => setBig(!big)} label="Bigger text">A+</Pill>
           </div>
+          {allergyOpen && built.allergens && (
+            <div className="flex flex-col gap-2 rounded-2xl p-3" style={{ border: `1.5px solid ${t.line}` }}>
+              <label className="flex items-center justify-between gap-3 text-sm font-bold">
+                Show allergens on menus
+                <input type="checkbox" className="size-5" checked={allergy.on} onChange={(e) => saveAllergens({ ...allergy, on: e.target.checked })} />
+              </label>
+              {allergy.on && (
+                <>
+                  <p className="m-0 text-xs" style={{ color: t.muted }}>Dishes with what you avoid fade out. Kept on this phone.</p>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="What you avoid">
+                    {ALLERGENS.map((a) => {
+                      const on = allergy.avoid.includes(a)
+                      return (
+                        <Pill key={a} t={bar} on={on} onClick={() => saveAllergens({ ...allergy, avoid: on ? allergy.avoid.filter((x) => x !== a) : [...allergy.avoid, a] })}>{a}</Pill>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+              <p className="m-0 text-xs" style={{ color: t.muted }}>From the restaurant. Always tell your server about allergies.</p>
+            </div>
+          )}
           {(built.notNow > 0 || wholeMenu) && (
             <p className="m-0 text-xs" style={{ color: t.muted }}>
               {wholeMenu ? 'Showing the whole menu. ' : `${MEAL_LABEL[mealAt(torontoMinutes(clock ?? new Date()))]} menu: ${built.notNow} dish${built.notNow === 1 ? '' : 'es'} served at other times. `}
@@ -128,7 +197,7 @@ export function TableMenu({ data }: { data: PublicRestaurant }) {
           {diet && <p className="m-0 text-xs" style={{ color: t.muted }}>Labels come from the restaurant. Always check with your server about allergies.</p>}
         </nav>
         <div style={{ zoom: big ? 1.18 : 1 }}>
-          <MenuView data={built.data} design={design} look={look} season={season} diner={{ diet, local }} photoUrl={photoUrl} />
+          <MenuView data={built.data} design={design} look={look} season={season} diner={{ diet, local, avoid, watching, onWatch: uid ? watch : undefined }} photoUrl={photoUrl} />
         </div>
         <footer className="m-3 flex flex-col items-center gap-2 rounded-3xl bg-muted p-4 text-center text-sm text-foreground">
           <Wordmark height={22} />

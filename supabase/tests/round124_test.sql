@@ -414,3 +414,76 @@ begin
   end if;
   delete from public.restaurants where id = r;
 end $$;
+
+-- Round 156: today's picks, coming soon, allergens and photo asks are the restaurant team's alone;
+-- the server-only lists can't be read by anyone signed in
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_dish_daily((select id from restaurant_dishes limit 1), true);  -- [refusal 37]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_dish_more((select id from restaurant_dishes limit 1), true, null);  -- [refusal 38]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.owner_ask_menu_photo((select id from restaurant_dishes limit 1));  -- [refusal 39]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.dish_watchers_take(gen_random_uuid());  -- [refusal 40]
+rollback;
+begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
+select public.menu_photo_people(gen_random_uuid());  -- [refusal 41]
+rollback;
+
+-- #389 / #393 / #391 / #395 (Round 156)
+do $$
+declare
+  owner uuid := '99999999-0000-0000-0000-000000000124';
+  member uuid := '99999999-0000-0000-0000-0000000001a1';
+  r uuid := gen_random_uuid(); soup uuid := gen_random_uuid(); g uuid := gen_random_uuid(); p uuid := gen_random_uuid();
+  got jsonb; refused boolean; ask uuid; told uuid[];
+begin
+  insert into public.restaurants (id, source_key, name, owner_verified) values (r, 'r156', 'R156', true);
+  insert into public.restaurant_managers (restaurant_id, user_id) values (r, owner);
+  insert into public.restaurant_dishes (id, restaurant_id, name, name_key) values (soup, r, 'Lentil soup', public.dish_key('Lentil soup'));
+  insert into public.groups (id, name, created_by, join_code) values (g, 'r156', member, 'SPQXRT');
+  insert into public.places (id, group_id, name, google_place_id, created_by, restaurant_id) values (p, g, 'R156', 'r156-a', member, r);
+  insert into public.dishes (place_id, name, created_by, photo_path) values (p, 'lentil Soup', member, g::text || '/soup.jpg');
+  perform set_config('request.jwt.claim.sub', owner::text, true);
+  if public.owner_dish_daily(soup, true) is null then raise exception 'daily: not on'; end if;
+  -- allergens: only the 12, and "checked, none" stays an empty list
+  refused := false;
+  begin perform public.owner_dish_more(soup, null, array['Pollen']); exception when others then refused := true; end;
+  if not refused then raise exception 'allergens: a made-up one got in'; end if;
+  perform public.owner_dish_more(soup, true, '{}');
+  if (select allergens from public.restaurant_dishes where id = soup) <> '{}' then raise exception 'allergens: none not kept'; end if;
+  perform public.owner_dish_more(soup, null, array['Milk', 'Wheat', 'Milk']);
+  if (select allergens from public.restaurant_dishes where id = soup) <> array['Milk', 'Wheat'] then raise exception 'allergens: not cleaned'; end if;
+  -- the member asks to be told; launching returns true and the server takes the list once
+  perform set_config('request.jwt.claim.sub', member::text, true);
+  perform public.watch_dish(soup, true);
+  perform set_config('request.jwt.claim.sub', owner::text, true);
+  if public.dish_watchers_take(soup) <> '{}' then raise exception 'watchers: taken while still coming soon'; end if;
+  if not public.owner_dish_more(soup, false, array['Milk']) then raise exception 'launch: not reported'; end if;
+  told := public.dish_watchers_take(soup);
+  if told <> array[member] or public.dish_watchers_take(soup) <> '{}' then raise exception 'watchers: %', told; end if;
+  got := public.restaurant_menu_bits(r);
+  if (got->'menu_items'->0->>'daily_on') is null or got->'menu_items'->0->'allergens' <> '["Milk"]' then raise exception 'menu bits: %', got; end if;
+  -- the photo ask: one person has a photo; they see it, say yes, and it's on the menu
+  got := public.owner_ask_menu_photo(soup);
+  ask := (got->>'id')::uuid;
+  if (got->>'people')::int <> 1 then raise exception 'photo ask: %', got; end if;
+  if public.menu_photo_people(ask) <> array[member] or public.menu_photo_people(ask) <> '{}' then raise exception 'photo ask: told twice'; end if;
+  perform set_config('request.jwt.claim.sub', member::text, true);
+  got := public.my_menu_photo_asks();
+  if jsonb_array_length(got) <> 1 or got->0->'photos'->>0 <> g::text || '/soup.jpg' then raise exception 'my asks: %', got; end if;
+  refused := false;
+  begin perform public.answer_menu_photo_ask(ask, true, 'someone/else.jpg'); exception when others then refused := true; end;
+  if not refused then raise exception 'photo ask: someone else''s photo got in'; end if;
+  perform public.answer_menu_photo_ask(ask, true, g::text || '/soup.jpg');
+  if (select photo_path from public.restaurant_dishes where id = soup) <> g::text || '/soup.jpg' then raise exception 'photo ask: not on the menu'; end if;
+  if jsonb_array_length(public.my_menu_photo_asks()) <> 0 then raise exception 'my asks: still asked'; end if;
+  -- the owner can still save the dish with the member's photo on it
+  perform set_config('request.jwt.claim.sub', owner::text, true);
+  perform public.owner_dish_look(soup, null, null, null, null, null, null, 0, null, g::text || '/soup.jpg', null);
+  delete from public.groups where id = g;
+  delete from public.restaurants where id = r;
+end $$;

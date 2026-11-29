@@ -3,15 +3,15 @@
 // page, fold along the dashed line) with the QR to the menu, and the full menu.
 // Round 152: each one downloads as a PDF (a phone app can't come back from the print dialog), the
 // page has a Back button, and the pages shrink to fit a phone instead of running off the side.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { ChevronLeft, Download } from 'lucide-react'
 import { AREA, downloadPdf } from '@/lib/pdf-pages'
 import { goBack, isEmbedded } from '@/lib/back'
 import { haptic } from '@/lib/motion'
 import { MenuView } from './menu-view'
-import { normalizeDesign, resolveLook } from '@/lib/menu-design'
-import { buildTableMenu } from '@/lib/table-menu-data'
+import { ALLERGENS, normalizeDesign, normalizeDisplay, resolveLook, type MenuItemView } from '@/lib/menu-design'
+import { buildTableMenu, tableMenus } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { restaurantPath, type PublicRestaurant } from '@/lib/public-page'
 import { photoUrl } from '@/lib/photos'
@@ -23,7 +23,40 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
     [data.menu_design, data.menu_theme],
   )
   const look = useMemo(() => resolveLook(design), [design])
-  const [what, setWhat] = useState<'tent' | 'menu'>('tent')
+  type What = 'tent' | 'menu' | 'allergens'
+  const [what, setWhat] = useState<What>('tent')
+  // the owner's Menu options page opens this straight on the allergen chart
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('what') === 'allergens') setTimeout(() => setWhat('allergens'), 0)
+  }, [])
+  const kinds: [What, string][] = design.allergens
+    ? [['tent', 'Table tents'], ['menu', 'Full menu'], ['allergens', 'Allergens']]
+    : [['tent', 'Table tents'], ['menu', 'Full menu']]
+  // #391 (Round 156): every dish on every menu with its allergens (today's picks aside, all of them)
+  const chart = useMemo(() => {
+    if (!design.allergens) return []
+    const src = {
+      ...data,
+      menu_sections: data.menu_sections?.map((sec) => {
+        const disp = normalizeDisplay(sec.display)
+        return { ...sec, display: disp.effect === 'daily' ? { ...disp, effect: 'list' } : disp }
+      }),
+    }
+    const seen = new Set<string>()
+    const groups: { name: string; items: MenuItemView[] }[] = []
+    for (const tab of tableMenus(data)) {
+      for (const sec of buildTableMenu(src, { today: torontoToday(), meal: null, menu: tab.key }).data.sections) {
+        const items = sec.items.filter((i) => !seen.has(i.id))
+        items.forEach((i) => seen.add(i.id))
+        if (!items.length) continue
+        const name = tab.key ? `${tab.name} · ${sec.name}` : sec.name
+        const g = groups.find((x) => x.name === name)
+        if (g) g.items.push(...items)
+        else groups.push({ name, items })
+      }
+    }
+    return groups
+  }, [data, design.allergens])
   const [qr, setQr] = useState<string | null>(null)
   const link =
     data.city && data.slug ? `${siteOrigin()}${restaurantPath(data.city, data.slug)}/menu` : ''
@@ -55,8 +88,8 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
     if (!page.current || busy) return
     setBusy(true)
     try {
-      await downloadPdf([page.current], `${data.slug ?? 'menu'}-${what === 'tent' ? 'table-tents' : 'menu'}.pdf`, {
-        split: what === 'menu',
+      await downloadPdf([page.current], `${data.slug ?? 'menu'}-${what === 'tent' ? 'table-tents' : what === 'allergens' ? 'allergens' : 'menu'}.pdf`, {
+        split: what !== 'tent',
       })
       haptic('success')
     } catch {
@@ -117,34 +150,28 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
           </button>
         )}
         <div
-          className="segmented"
+          className={`segmented ${kinds.length === 3 ? 'segmented-3' : ''}`}
           role="radiogroup"
           aria-label="What to download"
-          style={{ minWidth: 240 }}
+          style={{ minWidth: kinds.length === 3 ? 330 : 240 }}
         >
           <span
             className="segmented-thumb"
             aria-hidden="true"
-            style={{ transform: what === 'menu' ? 'translateX(100%)' : 'none' }}
+            style={{ transform: `translateX(${kinds.findIndex(([k]) => k === what) * 100}%)` }}
           />
-          <button
-            type="button"
-            role="radio"
-            aria-checked={what === 'tent'}
-            className={what === 'tent' ? 'segmented-active' : ''}
-            onClick={() => setWhat('tent')}
-          >
-            Table tents
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={what === 'menu'}
-            className={what === 'menu' ? 'segmented-active' : ''}
-            onClick={() => setWhat('menu')}
-          >
-            Full menu
-          </button>
+          {kinds.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={what === k}
+              className={what === k ? 'segmented-active' : ''}
+              onClick={() => setWhat(k)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <button type="button" className="primary !min-h-10" disabled={busy || (what === 'tent' && !qr)} onClick={save}>
           <Download size={18} /> {busy ? 'Making the PDF…' : 'Download PDF'}
@@ -153,7 +180,9 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
       <p className="m-0 px-4 pt-4 text-center text-sm text-[#5F6E65]">
         {what === 'tent'
           ? 'Letter paper at 100%. Fold on the dashed line so both halves face out.'
-          : 'Letter paper at 100%. Long menus run onto more pages.'}
+          : what === 'allergens'
+            ? 'From what you ticked on each dish. Dishes you haven’t checked say so.'
+            : 'Letter paper at 100%. Long menus run onto more pages.'}
       </p>
       <FitWidth width={AREA.width}>
         <div className="bg-white shadow-lg">
@@ -162,6 +191,10 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
               {tentHalf(true)}
               <div aria-hidden="true" style={{ borderTop: '2px dashed #9AA5A0' }} />
               {tentHalf(false)}
+            </div>
+          ) : what === 'allergens' ? (
+            <div ref={page} style={{ width: AREA.width, background: '#fff' }}>
+              <AllergenChart name={data.name} groups={chart} />
             </div>
           ) : (
             <div ref={page} style={{ width: AREA.width, background: '#fff' }}>
@@ -175,6 +208,51 @@ export function PrintMenu({ data }: { data: PublicRestaurant }) {
 }
 
 const TENT_SCALE = 0.76
+
+/** #391 (Round 156): a plain chart, dishes down the side and the 12 allergens across. */
+function AllergenChart({ name, groups }: { name: string; groups: { name: string; items: MenuItemView[] }[] }) {
+  const cell: React.CSSProperties = { borderBottom: '1px solid #D9DED9', padding: '6px 0', textAlign: 'center', fontSize: 13, width: 40 }
+  return (
+    <div style={{ padding: '28px 26px', color: '#1C2A23', fontFamily: 'system-ui, sans-serif' }}>
+      <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800 }}>{name}: allergens</h1>
+      <p style={{ margin: '4px 0 16px', fontSize: 12.5, color: '#5F6E65' }}>
+        ● contains. Please tell your server about any allergy: kitchens share equipment.
+      </p>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <thead>
+          <tr>
+            <th style={{ textAlign: 'left', fontSize: 12, padding: '0 0 6px' }} />
+            {ALLERGENS.map((a) => (
+              <th key={a} style={{ width: 40, height: 86, verticalAlign: 'bottom', padding: '0 0 6px' }}>
+                <span style={{ display: 'inline-block', writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{a}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((g) => (
+            <Fragment key={g.name}>
+              <tr>
+                <td colSpan={ALLERGENS.length + 1} style={{ padding: '14px 0 4px', fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{g.name}</td>
+              </tr>
+              {g.items.map((it) => (
+                <tr key={it.id}>
+                  <td style={{ ...cell, textAlign: 'left', width: 'auto', fontWeight: 600, paddingRight: 8 }}>
+                    {it.name}
+                    {!it.allergens && <span style={{ fontWeight: 400, color: '#8A5A00' }}> · not checked</span>}
+                  </td>
+                  {ALLERGENS.map((a) => (
+                    <td key={a} style={cell}>{it.allergens?.includes(a) ? '●' : ''}</td>
+                  ))}
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 const noop = () => () => {}
 
 /** Draws `children` at their real width, shrunk to fit narrower screens (and centred on wider ones). */

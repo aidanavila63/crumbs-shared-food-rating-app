@@ -40,6 +40,9 @@ export const DEMO_RESTAURANT: PublicRestaurant = {
     { name: 'Beef pho', price: 15.5, course: 'main', dietary: null, description: 'Slow-simmered broth, rare beef', claimed: false },
     { name: 'Vermicelli bowl', price: 16, course: 'main', dietary: null, description: null, claimed: false },
     { name: 'Iced coffee', price: 5, course: 'drink', dietary: null, description: null, claimed: false },
+    { name: 'Lemongrass chicken soup', price: 9, course: 'starter', dietary: null, description: null, claimed: false },
+    { name: 'Hot and sour soup', price: 9, course: 'starter', dietary: null, description: null, claimed: false },
+    { name: 'Pandan waffle', price: 8, course: 'dessert', dietary: null, description: 'Coconut cream', claimed: false },
   ],
   spend: { per_head: 22, lunch: 17, dinner: 27 },
   wait: 10,
@@ -56,17 +59,22 @@ export const DEMO_RESTAURANT: PublicRestaurant = {
   tips: [{ kind: 'entrance', body: 'Door is on the side street, past the bakery.', photo_path: null }],
   posts: [],
   // Round 99: a table-menu look and categories, so /r/etobicoke/lantern-pho/menu shows them in the demo
-  menu_design: { v: 2, mode: 'style', style: 'lotus', way: 0, seasonal: true, specials: true, loved: true },
+  menu_design: { v: 2, mode: 'style', style: 'lotus', way: 0, seasonal: true, specials: true, loved: true, allergens: true, coming: true },
   menu_sections: [
+    // Round 156: an "of the day" category (kept on, so the demo always shows it)
+    { id: 'demo-sec-soup', name: 'Soup of the day', name_local: null, menu_name: null, display: { effect: 'daily', keep: true } },
     { id: 'demo-sec-pho', name: 'Phở', name_local: null, menu_name: null, display: { effect: 'sizes', sizes: ['Small', 'Large'] } },
     { id: 'demo-sec-start', name: 'To start', name_local: 'Khai vị', menu_name: null, display: { effect: 'list' } },
     { id: 'demo-sec-drinks', name: 'Drinks', name_local: null, menu_name: null, display: { effect: 'chips' } },
   ],
   menu_items: [
-    { id: 'demo-d1', name: 'Beef pho', section: 'demo-sec-pho', position: 0, prices: [13.5, 15.5], sold_out_on: null, badges: ['House favourite'], swatch: null, name_local: 'Phở bò', spice: 0, pairs_with: 'Iced coffee', photo_path: null },
+    { id: 'demo-d1', name: 'Beef pho', section: 'demo-sec-pho', position: 0, prices: [13.5, 15.5], sold_out_on: null, badges: ['House favourite'], swatch: null, name_local: 'Phở bò', spice: 0, pairs_with: 'Iced coffee', photo_path: null, allergens: ['Soy', 'Wheat'] },
     { id: 'demo-d2', name: 'Vermicelli bowl', section: 'demo-sec-pho', position: 1, prices: null, sold_out_on: null, badges: null, swatch: null, name_local: 'Bún', spice: 1, pairs_with: null, photo_path: null, dietary: ['Dairy-free'] },
-    { id: 'demo-d3', name: 'Spring rolls', section: 'demo-sec-start', position: 0, prices: null, sold_out_on: null, badges: ['Popular'], swatch: null, name_local: 'Gỏi cuốn', spice: 0, pairs_with: null, photo_path: null, dietary: ['Gluten-free'] },
-    { id: 'demo-d4', name: 'Iced coffee', section: 'demo-sec-drinks', position: 0, prices: null, sold_out_on: null, badges: null, swatch: '#7A4B2A', name_local: 'Cà phê sữa đá', spice: 0, pairs_with: null, photo_path: null },
+    { id: 'demo-d3', name: 'Spring rolls', section: 'demo-sec-start', position: 0, prices: null, sold_out_on: null, badges: ['Popular'], swatch: null, name_local: 'Gỏi cuốn', spice: 0, pairs_with: null, photo_path: null, dietary: ['Gluten-free'], allergens: ['Peanuts', 'Shellfish'] },
+    { id: 'demo-d4', name: 'Iced coffee', section: 'demo-sec-drinks', position: 0, prices: null, sold_out_on: null, badges: null, swatch: '#7A4B2A', name_local: 'Cà phê sữa đá', spice: 0, pairs_with: null, photo_path: null, allergens: ['Milk'] },
+    { id: 'demo-d5', name: 'Lemongrass chicken soup', section: 'demo-sec-soup', position: 0, prices: null, sold_out_on: null, badges: null, swatch: null, name_local: null, spice: 1, pairs_with: null, photo_path: null, daily_on: '2026-11-29', allergens: ['Fish'] },
+    { id: 'demo-d6', name: 'Hot and sour soup', section: 'demo-sec-soup', position: 1, prices: null, sold_out_on: null, badges: null, swatch: null, name_local: null, spice: 2, pairs_with: null, photo_path: null, daily_on: null },
+    { id: 'demo-d7', name: 'Pandan waffle', section: 'demo-sec-start', position: 1, prices: null, sold_out_on: null, badges: null, swatch: null, name_local: null, spice: 0, pairs_with: null, photo_path: null, coming_soon: true, allergens: ['Eggs', 'Milk', 'Wheat'] },
   ],
 }
 

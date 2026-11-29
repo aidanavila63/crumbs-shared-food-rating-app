@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 import {
   dishKey, menuDef, ownerEditDish, shareDishes, sortMenu, type MenuDish, type MenuSection, type OwnerMenuRow,
 } from '@/lib/restaurants'
-import { BADGES, DIET_FILTERS, EFFECTS, normalizeDisplay, normHex, type EffectId, type SectionDisplay } from '@/lib/menu-design'
+import { ALLERGENS, BADGES, DEFAULT_DESIGN, DIET_FILTERS, EFFECTS, normalizeDisplay, normHex, type EffectId, type MenuDesign, type SectionDisplay } from '@/lib/menu-design'
 import { MAIN_MENU_ID, menuWhen } from '@/lib/table-menu-data'
 import { torontoToday } from '@/lib/holidays'
 import { refreshPublicPages } from '@/lib/refresh-public'
@@ -30,9 +30,11 @@ const readPrice = (text: string) => {
   return text.trim() && Number.isFinite(n) ? Math.round(n * 100) / 100 : null
 }
 const notOnYet = (message: string, what = 'Menu categories') =>
-  /owner_dish_look|owner_menu|owner_dish_sold_out|restaurant_menu|schema cache|PGRST202|PGRST205/i.test(message) ? `${what} aren’t switched on yet` : message
+  /owner_dish_look|owner_menu|owner_dish_sold_out|owner_dish_daily|owner_dish_more|owner_ask_menu_photo|restaurant_menu|schema cache|PGRST202|PGRST205/i.test(message) ? `${what} aren’t switched on yet` : message
+/** #389 (Round 156): is this dish on today in an "of the day" category? */
+export const dailyOn = (d: MenuDish, display: SectionDisplay, today: string) => !!d.daily_on && (display.keep || d.daily_on === today)
 const SPICE: [number, string][] = [[0, 'None'], [1, 'Mild'], [2, 'Medium'], [3, 'Hot']]
-const MAIN_FEW: EffectId[] = ['list', 'sizes', 'swatches', 'chips', 'ladder', 'addons', 'photos']
+const MAIN_FEW: EffectId[] = ['list', 'sizes', 'swatches', 'chips', 'ladder', 'addons', 'photos', 'daily']
 /** views that need a colour per dish, a photo per dish, size names */
 const USES_COLOUR: EffectId[] = ['swatches', 'chips']
 const USES_SIZES: EffectId[] = ['sizes', 'ladder']
@@ -52,7 +54,10 @@ export function OwnerMenu({
   openPage,
   selected = MAIN_MENU_ID,
   onSelect,
+  options = DEFAULT_DESIGN,
 }: {
+  /** Round 156: the owner's menu options (allergen chart, coming soon) */
+  options?: MenuDesign
   /** Round 153: the menu being built (Main or one from Menus & times); each has its own categories */
   selected?: string
   onSelect?: (menuId: string) => void
@@ -117,6 +122,18 @@ export function OwnerMenu({
       toast.error(error?.message || 'Could not do that')
     }
   }
+  // #389: switch a dish on or off for today in an "of the day" category
+  async function daily(dish: MenuDish, display: SectionDisplay) {
+    const on = dailyOn(dish, display, today)
+    try {
+      if (!demo) await rpc('owner_dish_daily', { target_dish: dish.id, on_: !on }, '“Of the day”')
+      onMenu(menu.map((d) => (d.id === dish.id ? { ...d, daily_on: on ? null : today } : d)))
+      if (!demo) refreshPublicPages('restaurant')
+      haptic('tap')
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not do that')
+    }
+  }
   async function move(kind: 'cat' | 'dish', list: { id: string }[], i: number, by: -1 | 1) {
     const next = [...list]
     const j = i + by
@@ -159,8 +176,10 @@ export function OwnerMenu({
   }
 
   // ---------- the list ----------
-  const dishRow = (d: MenuDish, list: MenuDish[], i: number) => {
+  const dishRow = (d: MenuDish, list: MenuDish[], i: number, display?: SectionDisplay) => {
     const sold = d.sold_out_on === today
+    const isDaily = display?.effect === 'daily'
+    const onToday = isDaily && dailyOn(d, display!, today)
     const price = d.prices?.length ? d.prices.map(money).join(' / ') : money(d.price)
     const quiet = [...(d.badges ?? []), ...(d.dietary ?? []), d.spice ? ['', 'Mild', 'Medium', 'Hot'][d.spice] : ''].filter(Boolean).join(' · ')
     const selected = view.kind === 'dish' && view.id === d.id
@@ -184,10 +203,17 @@ export function OwnerMenu({
             <span className="os-sub">{quiet}</span>
           ) : null}
         </button>
-        <span className="flex flex-col items-center gap-0.5">
-          <span className={`text-[10px] font-bold uppercase tracking-wide ${sold ? 'text-[#B3261E]' : 'text-muted-foreground'}`}>{sold ? 'Sold out' : 'Sold out'}</span>
-          <OsSwitch on={sold} onChange={() => soldOut(d)} label={`${d.name} sold out today`} />
-        </span>
+        {isDaily ? (
+          <span className="flex flex-col items-center gap-0.5">
+            <span className={`text-[10px] font-bold uppercase tracking-wide ${onToday ? 'text-[#1E6B3C]' : 'text-muted-foreground'}`}>{display!.keep ? 'On' : 'Today'}</span>
+            <OsSwitch on={onToday} onChange={() => daily(d, display!)} label={`${d.name} on ${display!.keep ? 'the menu' : 'today'}`} />
+          </span>
+        ) : (
+          <span className="flex flex-col items-center gap-0.5">
+            <span className={`text-[10px] font-bold uppercase tracking-wide ${sold ? 'text-[#B3261E]' : 'text-muted-foreground'}`}>Sold out</span>
+            <OsSwitch on={sold} onChange={() => soldOut(d)} label={`${d.name} sold out today`} />
+          </span>
+        )}
       </div>
     )
   }
@@ -260,7 +286,8 @@ export function OwnerMenu({
                       <span className="os-text">
                         <span className="text-[1.03rem] font-semibold">{s.name}{s.name_local ? <span className="ml-1.5 font-normal text-muted-foreground">{s.name_local}</span> : null}</span>
                         <span className="os-sub">
-                          {[effectLabel(display.effect), display.sizes.length ? display.sizes.join(', ') : '', `${dishes.length} dish${dishes.length === 1 ? '' : 'es'}`].filter(Boolean).join(' · ')}
+                          {[effectLabel(display.effect), display.sizes.length ? display.sizes.join(', ') : '', `${dishes.length} dish${dishes.length === 1 ? '' : 'es'}`,
+                            display.effect === 'daily' ? `${dishes.filter((x) => dailyOn(x, display, today)).length} on${display.keep ? '' : ' today'}` : ''].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       {isOpen ? <ChevronUp size={19} className="text-muted-foreground" /> : <ChevronDown size={19} className="text-muted-foreground" />}
@@ -268,7 +295,12 @@ export function OwnerMenu({
                   </div>
                   {isOpen && (
                     <div className="os-cat-body">
-                      {dishes.map((d, k) => dishRow(d, dishes, k))}
+                      {display.effect === 'daily' && (
+                        <p className="os-note !px-0 pb-1">
+                          {display.keep ? 'Switch on what’s being served. It stays on until you switch it off.' : 'Switch on today’s picks. They clear by themselves tonight.'}
+                        </p>
+                      )}
+                      {dishes.map((d, k) => dishRow(d, dishes, k, display))}
                       <div className="flex flex-wrap items-center gap-x-5">
                         {addRow(s.id)}
                         {!(adding && adding.section === s.id) && (
@@ -313,7 +345,7 @@ export function OwnerMenu({
   const cat = view.kind === 'cat' ? (view.id ? sections.find((s) => s.id === view.id) ?? null : null) : undefined
   const close = () => setView({ kind: 'list' })
   const panel = dish ? (
-    <DishEditor key={dish.id} dish={dish} sections={ordered} menus={menus} restaurantId={restaurantId} supabase={supabase} demo={demo} today={today}
+    <DishEditor key={dish.id} dish={dish} sections={ordered} menus={menus} options={options} restaurantId={restaurantId} supabase={supabase} demo={demo} today={today}
       onClose={close} onSaved={async (next, msg) => { if (demo) onMenu(sortMenu(menu.map((x) => (x.id === next.id ? next : x)))); await done(msg); close() }}
       onRemoved={async () => { if (demo) onMenu(menu.filter((x) => x.id !== dish.id)); await done(`Removed ${dish.name}`); close() }}
       onSoldOut={() => soldOut(dish)} />
@@ -351,6 +383,7 @@ function DishEditor({
   dish,
   sections,
   menus,
+  options,
   restaurantId,
   supabase,
   demo,
@@ -363,6 +396,7 @@ function DishEditor({
   dish: MenuDish
   sections: MenuSection[]
   menus: OwnerMenuRow[]
+  options: MenuDesign
   restaurantId: string
   supabase: any
   demo: boolean
@@ -390,6 +424,27 @@ function DishEditor({
   const [menuIds, setMenuIds] = useState<string[] | null>(dish.menu_ids?.length ? dish.menu_ids : null)
   const [sheet, setSheet] = useState<null | 'category' | 'label' | 'menus'>(null)
   const [busy, setBusy] = useState(false)
+  // Round 156: #393 coming soon, #391 allergens (null = not checked by you)
+  const [coming, setComing] = useState(!!dish.coming_soon)
+  const [allergens, setAllergens] = useState<string[] | null>(dish.allergens ? [...dish.allergens] : null)
+  const [asked, setAsked] = useState<string | null>(null)
+  async function askPhoto() {
+    try {
+      let people = 2
+      if (!demo) {
+        const { data, error } = await supabase.rpc('owner_ask_menu_photo', { target_dish: dish.id })
+        if (error) throw new Error(notOnYet(error.message ?? '', 'Asking for members’ photos'))
+        people = Number(data?.people ?? 0)
+        if (people && data?.id) fetch('/api/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'menu_photo_ask', ask: data.id }) }).catch(() => {})
+      }
+      haptic('success')
+      setAsked(people
+        ? `Asked ${people} member${people === 1 ? '' : 's'} who logged it with a photo. If one says yes, it goes on this dish.`
+        : 'No one has logged it with a photo yet. Anyone who does in the next 30 days will be asked.')
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not ask')
+    }
+  }
   const old97 = [dish.served?.length ? `Only at ${dish.served.join(', ')}` : '', dish.season_from || dish.season_to ? `Seasonal ${dish.season_from ?? '…'} – ${dish.season_to ?? '…'}` : ''].filter(Boolean).join(' · ')
   const sectionName = sections.find((s) => s.id === section)?.name ?? 'None'
   const catMenu = sections.find((s) => s.id === section)?.menu_id ?? null
@@ -406,7 +461,9 @@ function DishEditor({
       badges: label ? [label] : null, spice: spice || null, swatch: USES_COLOUR.includes(display.effect) ? swatch : dish.swatch ?? null,
       name_local: hasLocal ? local.trim() || null : null, pairs_with: showPairs ? pairs.trim() || null : null,
       photo_path: display.effect === 'photos' ? photo : dish.photo_path ?? null, menu_ids: menuIds, owner_ok: true, hidden: false,
+      coming_soon: options.coming ? coming : dish.coming_soon ?? false, allergens: options.allergens ? allergens : dish.allergens ?? null,
     }
+    const moreChanged = !!next.coming_soon !== !!dish.coming_soon || JSON.stringify(next.allergens ?? null) !== JSON.stringify(dish.allergens ?? null)
     setBusy(true)
     try {
       if (!demo) {
@@ -416,8 +473,14 @@ function DishEditor({
           local: next.name_local, dish_spice: next.spice, pairs: next.pairs_with, photo: next.photo_path, dish_menus: menuIds,
         })
         if (error) throw new Error(notOnYet(error.message ?? '', 'Table menu details'))
+        if (moreChanged) {
+          const { data: launched, error: more } = await supabase.rpc('owner_dish_more', { target_dish: dish.id, coming: !!next.coming_soon, dish_allergens: next.allergens })
+          if (more) throw new Error(notOnYet(more.message ?? '', 'Coming soon and allergens'))
+          // #393: it's on now: tell whoever asked
+          if (launched) fetch('/api/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'dish_launched', dish: dish.id }) }).catch(() => {})
+        }
       }
-      await onSaved(next, 'Saved')
+      await onSaved(next, dish.coming_soon && !next.coming_soon ? 'Saved. People who asked are being told.' : 'Saved')
     } catch (error: any) {
       toast.error(error?.message || 'Could not save that')
     } finally {
@@ -493,6 +556,11 @@ function DishEditor({
             <PhotoButton path={photo} folder={restaurantId} supabase={supabase} demo={demo} label="Photo for its card" aspect={4 / 3} compact onChange={(p) => { setPhoto(p); return true }} />
           </div>
         )}
+        {/* #395 (Round 156) */}
+        {display.effect === 'photos' && !photo && (
+          asked ? <p className="os-note !px-0 py-3">{asked}</p>
+            : <OsRow title="Ask to use a member’s photo" sub="Members who logged it with a photo say yes or no" onClick={askPhoto} />
+        )}
         <OsCheck label="Has a name in another language" sub="Diners can switch between the two names" checked={hasLocal} onChange={setHasLocal} />
         {hasLocal && <div className="pb-3"><input className="field" aria-label="Name in the other language" maxLength={120} placeholder="e.g. 唐揚げ" value={local} onChange={(e) => setLocal(e.target.value)} /></div>}
         {showPairs ? (
@@ -502,12 +570,24 @@ function DishEditor({
         )}
       </OsGroup>
 
+      {options.allergens && (
+        <OsGroup label="Allergens" note="Diners only see these if they turn on allergens for themselves. Not checked shows as “Ask your server”.">
+          <OsToggleRow title="Checked by us" sub={allergens ? (allergens.length ? allergens.join(', ') : 'None of the 12') : 'Not checked yet'} on={!!allergens} onChange={(v) => setAllergens(v ? [] : null)} />
+          {allergens && (
+            <div className="os-grid2">
+              {ALLERGENS.map((a) => <OsCheck key={a} label={a} checked={allergens.includes(a)} onChange={(v) => setAllergens(v ? [...allergens, a] : allergens.filter((x) => x !== a))} />)}
+            </div>
+          )}
+        </OsGroup>
+      )}
+
       <OsGroup label="Where it shows" note={menus.length ? 'Days, hours and seasons belong to each menu (Menus & times).' : undefined}>
         {menus.length > 0 ? <OsRow title="Menus" sub={menusText} onClick={() => setSheet('menus')} /> : <OsRow title="Menus" sub="Your main menu" right={null} />}
         {old97 && <OsRow title="Older setting" sub={old97} right={<button type="button" className="text-sm font-semibold text-primary" onClick={clearOld}>Clear</button>} />}
       </OsGroup>
 
       <OsGroup>
+        {options.coming && <OsToggleRow title="Coming soon" sub={coming ? 'Diners can tap “Tell me when it’s on”. Switch off when it launches.' : 'Show it before it’s on the menu'} on={coming} onChange={setComing} />}
         <OsToggleRow title="Sold out today" sub="Comes back by itself tomorrow" on={sold} onChange={onSoldOut} />
         <OsRow icon={<Trash2 size={18} className="text-[#B3261E]" />} title="Remove dish" danger onClick={remove} right={null} />
       </OsGroup>
@@ -570,6 +650,7 @@ function EffectThumb({ id }: { id: EffectId }) {
     build: <>{[8, 20, 32].map((y, i) => <g key={i}><rect x={6} y={y - 3} width={7} height={7} rx={2} fill="none" stroke={p} strokeWidth={1.2} />{bar(17, y - 1, 26)}</g>)}</>,
     courses: <>{bar(16, 7, 24)}{bar(12, 15, 32)}{bar(16, 23, 24)}{bar(22, 31, 12, p)}</>,
     combo: <><rect x={6} y={6} width={44} height={26} rx={4} fill="none" stroke={g} strokeWidth={1.2} />{bar(11, 12, 20)}{bar(11, 19, 16)}<rect x={36} y={20} width={10} height={7} rx={2} fill={p} /></>,
+    daily: <><circle cx={10} cy={11} r={4} fill="#E9A23B" />{bar(18, 10, 20)}<rect x={42} y={7} width={9} height={6} rx={3} fill={p} />{bar(6, 21, 26)}<rect x={42} y={19} width={9} height={6} rx={3} fill={g} />{bar(6, 30, 22)}<rect x={42} y={28} width={9} height={6} rx={3} fill={p} /></>,
     photos: <><rect x={5} y={6} width={21} height={18} rx={3} fill="#D9C4A8" /><rect x={30} y={6} width={21} height={18} rx={3} fill="#B9CFB2" />{bar(5, 28, 15)}{bar(30, 28, 15)}</>,
   }
   return (
@@ -722,6 +803,7 @@ function CategoryEditor({
           <OsRow title="Note under the name" sub="e.g. “Changes every day”" right={<OsValue>Add</OsValue>} onClick={() => setShowNote(true)} />
         )}
         {(d.effect === 'swatches' || d.effect === 'photos' || d.effect === 'chips') && <OsToggleRow title="Show prices" on={d.show_prices} onChange={(v) => setD({ ...d, show_prices: v })} />}
+        {d.effect === 'daily' && <OsToggleRow title="Keep picks until I switch them off" sub={d.keep ? 'For a rotating list that changes now and then' : 'Off: picks clear every night'} on={d.keep} onChange={(v) => setD({ ...d, keep: v })} />}
         {d.effect === 'featured' && <div className="py-3"><OsField label="Label on the highlight card"><input className="field" maxLength={40} placeholder="Chef’s pick" value={d.label} onChange={(e) => setD({ ...d, label: e.target.value })} /></OsField></div>}
       </OsGroup>
       {section && menus.length > 0 && count > 0 && (

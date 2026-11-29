@@ -69,14 +69,14 @@ test('stored designs are cleaned up and old looks carry over', () => {
 })
 
 test('category display settings', () => {
-  assert.deepEqual(normalizeDisplay(null), { effect: 'list', sizes: [], show_prices: true, note: '', label: '' })
+  assert.deepEqual(normalizeDisplay(null), { effect: 'list', sizes: [], show_prices: true, note: '', label: '', keep: false })
   const d = normalizeDisplay({ effect: 'sizes', sizes: ['10"', ' 14" ', '', '18"', 'XL', 'XXL'], show_prices: false, note: 'x'.repeat(200) })
   assert.equal(d.effect, 'sizes')
   assert.deepEqual(d.sizes, ['10"', '14"', '18"', 'XL'])
   assert.equal(d.show_prices, false)
   assert.equal(d.note.length, 120)
   assert.equal(normalizeDisplay({ effect: 'teleport' }).effect, 'list')
-  assert.equal(EFFECT_IDS.length, 13)
+  assert.equal(EFFECT_IDS.length, 14)
 })
 
 test('every look, layout and background resolves', () => {

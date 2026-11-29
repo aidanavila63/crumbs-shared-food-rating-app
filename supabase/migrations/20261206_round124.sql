@@ -1165,5 +1165,297 @@ end $$;
 revoke execute on function public.owner_pin_question(uuid, boolean) from public, anon;
 grant execute on function public.owner_pin_question(uuid, boolean) to authenticated;
 
+-- ============================================================================================
+-- Round 156 (Nov 29): "of the day", coming soon, the New label, allergens, members' photos.
+-- #389: a dish switched on in an "Of the day" category shows today (or until switched off when the
+-- category keeps its picks). #393: coming soon, and who asked to be told. #391: the allergens the
+-- restaurant has checked (null = not checked; {} = checked, none of the 12).
+alter table public.restaurant_dishes add column if not exists daily_on date;
+alter table public.restaurant_dishes add column if not exists coming_soon boolean not null default false;
+alter table public.restaurant_dishes add column if not exists allergens text[];
+alter table public.restaurant_dishes drop constraint if exists restaurant_dishes_allergens_ok;
+alter table public.restaurant_dishes add constraint restaurant_dishes_allergens_ok check (
+  allergens is null or allergens <@ array['Peanuts', 'Tree nuts', 'Sesame', 'Milk', 'Eggs', 'Fish', 'Shellfish',
+                                          'Soy', 'Wheat', 'Gluten', 'Mustard', 'Sulphites']);
+
+create or replace function public.owner_dish_daily(target_dish uuid, on_ boolean)
+returns date language plpgsql security definer set search_path = public as $$
+declare rid uuid; today date := (now() at time zone 'America/Toronto')::date;
+begin
+  select restaurant_id into rid from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only the restaurant can do this'; end if;
+  update public.restaurant_dishes set daily_on = case when on_ then today end where id = target_dish;
+  return case when on_ then today end;
+end $$;
+revoke execute on function public.owner_dish_daily(uuid, boolean) from public, anon;
+grant execute on function public.owner_dish_daily(uuid, boolean) to authenticated;
+
+-- Coming soon and allergens. Returns true when the dish just came off "coming soon" (the app then
+-- tells whoever asked).
+create or replace function public.owner_dish_more(target_dish uuid, coming boolean, dish_allergens text[])
+returns boolean language plpgsql security definer set search_path = public as $$
+declare rid uuid; was boolean;
+begin
+  select restaurant_id, coming_soon into rid, was from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only the restaurant can do this'; end if;
+  if dish_allergens is not null and not dish_allergens <@ array['Peanuts', 'Tree nuts', 'Sesame', 'Milk', 'Eggs', 'Fish',
+       'Shellfish', 'Soy', 'Wheat', 'Gluten', 'Mustard', 'Sulphites'] then
+    raise exception 'That isn''t one of the allergens';
+  end if;
+  update public.restaurant_dishes
+     set coming_soon = coalesce(coming, coming_soon),
+         allergens = (select array_agg(distinct a order by a) from unnest(dish_allergens) a),
+         owner_ok = true
+   where id = target_dish;
+  -- array_agg of nothing is null: keep "checked, none" as an empty list
+  if dish_allergens is not null and cardinality(dish_allergens) = 0 then
+    update public.restaurant_dishes set allergens = '{}' where id = target_dish;
+  end if;
+  return was and coming is false;
+end $$;
+revoke execute on function public.owner_dish_more(uuid, boolean, text[]) from public, anon;
+grant execute on function public.owner_dish_more(uuid, boolean, text[]) to authenticated;
+
+-- "Tell me when it's on": one row per person per coming-soon dish, gone once they're told.
+create table if not exists public.dish_watches (
+  dish_id uuid not null references public.restaurant_dishes(id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (dish_id, user_id)
+);
+alter table public.dish_watches enable row level security;
+drop policy if exists dish_watches_own on public.dish_watches;
+create policy dish_watches_own on public.dish_watches for select to authenticated using (user_id = (select auth.uid()));
+
+create or replace function public.watch_dish(dish uuid, on_ boolean)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  if on_ then
+    if not exists (select 1 from public.restaurant_dishes where id = dish and coming_soon and not hidden) then
+      raise exception 'That dish isn''t coming soon';
+    end if;
+    insert into public.dish_watches (dish_id, user_id) values (dish, auth.uid()) on conflict do nothing;
+  else
+    delete from public.dish_watches where dish_id = dish and user_id = auth.uid();
+  end if;
+  return on_;
+end $$;
+revoke execute on function public.watch_dish(uuid, boolean) from public, anon;
+grant execute on function public.watch_dish(uuid, boolean) to authenticated;
+
+-- The server (after the owner launches the dish): who asked, then forget them.
+create or replace function public.dish_watchers_take(dish uuid)
+returns uuid[] language plpgsql security definer set search_path = public as $$
+declare people uuid[];
+begin
+  if exists (select 1 from public.restaurant_dishes where id = dish and coming_soon) then return '{}'; end if;
+  with gone as (delete from public.dish_watches where dish_id = dish returning user_id)
+  select coalesce(array_agg(user_id), '{}') into people from gone;
+  return people;
+end $$;
+revoke execute on function public.dish_watchers_take(uuid) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.dish_watchers_take(uuid) to service_role;
+  end if;
+end $$;
+
+-- #395: the restaurant asks to use a member's photo of a dish. Only people who logged that dish
+-- there with a photo are asked; the restaurant sees a photo only after its member says yes.
+create table if not exists public.menu_photo_asks (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  dish_id uuid not null unique references public.restaurant_dishes(id) on delete cascade,
+  asked_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  notified_at timestamptz,
+  done_at timestamptz
+);
+create table if not exists public.menu_photo_answers (
+  ask_id uuid not null references public.menu_photo_asks(id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  yes boolean not null,
+  created_at timestamptz not null default now(),
+  primary key (ask_id, user_id)
+);
+alter table public.menu_photo_asks enable row level security;
+alter table public.menu_photo_answers enable row level security;
+drop policy if exists menu_photo_asks_team on public.menu_photo_asks;
+create policy menu_photo_asks_team on public.menu_photo_asks for select to authenticated using (public.manages_restaurant(restaurant_id));
+
+-- the photos this person logged of the ask's dish, at a place linked to the restaurant
+create or replace function public.menu_photo_matches(ask uuid, person uuid)
+returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(distinct d.photo_path), '{}')
+    from public.menu_photo_asks a
+    join public.restaurant_dishes rd on rd.id = a.dish_id
+    join public.places p on p.restaurant_id = a.restaurant_id
+    join public.dishes d on d.place_id = p.id
+   where a.id = ask and d.created_by = person and d.photo_path is not null
+     and public.dish_key(d.name) = rd.name_key
+$$;
+revoke execute on function public.menu_photo_matches(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.owner_ask_menu_photo(target_dish uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare rid uuid; k text; aid uuid; people integer;
+begin
+  select restaurant_id, name_key into rid, k from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only the restaurant can do this'; end if;
+  insert into public.menu_photo_asks (restaurant_id, dish_id) values (rid, target_dish)
+  on conflict (dish_id) do update set done_at = null,
+    notified_at = case when menu_photo_asks.done_at is not null then null else menu_photo_asks.notified_at end,
+    created_at = case when menu_photo_asks.done_at is not null then now() else menu_photo_asks.created_at end
+  returning id into aid;
+  select count(distinct d.created_by) into people
+    from public.places p join public.dishes d on d.place_id = p.id
+   where p.restaurant_id = rid and d.photo_path is not null and d.created_by is not null and public.dish_key(d.name) = k
+     and not exists (select 1 from public.menu_photo_answers x where x.ask_id = aid and x.user_id = d.created_by);
+  return jsonb_build_object('id', aid, 'people', people);
+end $$;
+revoke execute on function public.owner_ask_menu_photo(uuid) from public, anon;
+grant execute on function public.owner_ask_menu_photo(uuid) to authenticated;
+
+-- The server: who to tell about an ask (once).
+create or replace function public.menu_photo_people(ask uuid)
+returns uuid[] language plpgsql security definer set search_path = public as $$
+declare rid uuid; k text; people uuid[];
+begin
+  update public.menu_photo_asks set notified_at = now()
+   where id = ask and notified_at is null and done_at is null
+  returning restaurant_id, (select name_key from public.restaurant_dishes where id = dish_id) into rid, k;
+  if rid is null then return '{}'; end if;
+  select coalesce(array_agg(distinct d.created_by), '{}') into people
+    from public.places p join public.dishes d on d.place_id = p.id
+   where p.restaurant_id = rid and d.photo_path is not null and d.created_by is not null and public.dish_key(d.name) = k
+     and not exists (select 1 from public.menu_photo_answers x where x.ask_id = ask and x.user_id = d.created_by);
+  return people;
+end $$;
+revoke execute on function public.menu_photo_people(uuid) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.menu_photo_people(uuid) to service_role;
+  end if;
+end $$;
+
+-- What a member is being asked (last 30 days, not answered, still open, and they have a photo).
+create or replace function public.my_menu_photo_asks()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'restaurant', r.name, 'dish', rd.name,
+                                               'photos', to_jsonb(m.photos[1:4])) order by a.created_at desc), '[]'::jsonb)
+    from public.menu_photo_asks a
+    join public.restaurants r on r.id = a.restaurant_id
+    join public.restaurant_dishes rd on rd.id = a.dish_id
+    cross join lateral (select public.menu_photo_matches(a.id, auth.uid()) as photos) m
+   where auth.uid() is not null and a.done_at is null and a.created_at > now() - interval '30 days'
+     and cardinality(m.photos) > 0
+     and not exists (select 1 from public.menu_photo_answers x where x.ask_id = a.id and x.user_id = auth.uid())
+$$;
+revoke execute on function public.my_menu_photo_asks() from public, anon;
+grant execute on function public.my_menu_photo_asks() to authenticated;
+
+create or replace function public.answer_menu_photo_ask(ask uuid, yes boolean, photo text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare a public.menu_photo_asks;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select * into a from public.menu_photo_asks where id = ask;
+  if a.id is null then raise exception 'That request has gone'; end if;
+  if yes then
+    if a.done_at is not null then raise exception 'They already have a photo of it. Thank you!'; end if;
+    if photo is null or not (photo = any (public.menu_photo_matches(ask, auth.uid()))) then
+      raise exception 'That isn''t one of your photos of this dish';
+    end if;
+    update public.restaurant_dishes set photo_path = photo where id = a.dish_id;
+    update public.menu_photo_asks set done_at = now() where id = ask;
+  end if;
+  insert into public.menu_photo_answers (ask_id, user_id, yes) values (ask, auth.uid(), yes)
+  on conflict (ask_id, user_id) do update set yes = excluded.yes;
+  return yes;
+end $$;
+revoke execute on function public.answer_menu_photo_ask(uuid, boolean, text) from public, anon;
+grant execute on function public.answer_menu_photo_ask(uuid, boolean, text) to authenticated;
+
+-- owner_dish_look again: a dish can keep a photo a member gave (it isn't in the restaurant's folder)
+create or replace function public.owner_dish_look(target_dish uuid, section uuid, size_prices numeric[],
+                                                  dish_badges text[], dish_diet text[], dish_swatch text, local text,
+                                                  dish_spice integer, pairs text, photo text, dish_menus uuid[] default null)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare rid uuid; had text;
+begin
+  select restaurant_id, photo_path into rid, had from public.restaurant_dishes where id = target_dish;
+  if rid is null or not public.manages_restaurant(rid) then raise exception 'Only the restaurant can do this'; end if;
+  if section is not null and not exists (select 1 from public.restaurant_menu_sections where id = section and restaurant_id = rid) then
+    raise exception 'That category isn''t on this menu';
+  end if;
+  if photo is not null and photo is distinct from had and not (photo like rid::text || '/%' or photo like 'r2:' || rid::text || '/%') then
+    raise exception 'That photo isn''t one of this restaurant''s photos';
+  end if;
+  if dish_diet is not null and not dish_diet <@ array['Vegetarian', 'Vegan', 'Gluten-free', 'Dairy-free', 'Halal'] then
+    raise exception 'That isn''t one of the diet labels';
+  end if;
+  if dish_menus is not null and exists (select 1 from unnest(dish_menus) m
+                                         where m <> '00000000-0000-0000-0000-000000000000'::uuid
+                                           and not exists (select 1 from public.restaurant_menus x where x.id = m and x.restaurant_id = rid)) then
+    raise exception 'That menu isn''t this restaurant''s';
+  end if;
+  if size_prices is not null and cardinality(size_prices) = 1 then size_prices := null; end if;
+  update public.restaurant_dishes
+     set section_id = section,
+         prices = size_prices,
+         price = case when size_prices is not null then size_prices[1] else price end,
+         badges = nullif(dish_badges, '{}'),
+         dietary = coalesce(dish_diet, dietary),
+         swatch = nullif(btrim(coalesce(dish_swatch, '')), ''),
+         name_local = nullif(btrim(coalesce(local, '')), ''),
+         spice = nullif(dish_spice, 0),
+         pairs_with = nullif(btrim(coalesce(pairs, '')), ''),
+         photo_path = photo,
+         menu_ids = (select nullif(array_agg(distinct m), '{}') from unnest(dish_menus) m),
+         menu_name = null,
+         owner_ok = true, hidden = false
+   where id = target_dish;
+  update public.restaurant_managers set last_active_at = now() where restaurant_id = rid and user_id = auth.uid();
+  return true;
+end $$;
+revoke execute on function public.owner_dish_look(uuid, uuid, numeric[], text[], text[], text, text, integer, text, text, uuid[]) from public, anon;
+grant execute on function public.owner_dish_look(uuid, uuid, numeric[], text[], text[], text, text, integer, text, text, uuid[]) to authenticated;
+
+-- The table menu also gets today's picks, coming soon, allergens and when a dish was added (for New).
+create or replace function public.restaurant_menu_bits(target uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'menu_design', case when r.owner_verified then r.menu_design end,
+    'menus', case when r.owner_verified then
+        (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'days', to_jsonb(m.days),
+                                                      'start', to_char(m.start_time, 'HH24:MI'), 'end', to_char(m.end_time, 'HH24:MI'),
+                                                      'season', m.season, 'from', m.from_date, 'to', m.to_date)
+                                   order by m.position, m.created_at), '[]'::jsonb)
+           from public.restaurant_menus m where m.restaurant_id = target) else '[]'::jsonb end,
+    'menu_sections', case when r.owner_verified then
+        (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'name_local', s.name_local,
+                                                      'menu_name', s.menu_name, 'menu_id', s.menu_id, 'display', s.display)
+                                   order by s.position, s.created_at), '[]'::jsonb)
+           from public.restaurant_menu_sections s where s.restaurant_id = target) else '[]'::jsonb end,
+    'menu_items', case when r.owner_verified then
+        (select coalesce(jsonb_agg(jsonb_build_object(
+                  'id', d.id, 'name', d.name, 'section', d.section_id, 'position', d.position, 'prices', to_jsonb(d.prices),
+                  'sold_out_on', d.sold_out_on, 'badges', to_jsonb(d.badges), 'swatch', d.swatch, 'name_local', d.name_local,
+                  'spice', d.spice, 'pairs_with', d.pairs_with, 'photo_path', d.photo_path, 'dietary', to_jsonb(d.dietary),
+                  'menu_ids', to_jsonb(d.menu_ids), 'daily_on', d.daily_on, 'coming_soon', d.coming_soon,
+                  'allergens', to_jsonb(d.allergens), 'added', (d.created_at at time zone 'America/Toronto')::date)
+                order by d.position nulls last, d.name), '[]'::jsonb)
+           from public.restaurant_dishes d
+          where d.restaurant_id = target and not d.hidden
+            and (d.section_id is not null or d.position is not null or d.prices is not null or d.sold_out_on is not null
+                 or d.badges is not null or d.swatch is not null or d.name_local is not null or d.spice is not null
+                 or d.pairs_with is not null or d.photo_path is not null or d.menu_ids is not null
+                 or d.daily_on is not null or d.coming_soon or d.allergens is not null
+                 or d.created_at > now() - interval '31 days')) else '[]'::jsonb end)
+    from public.restaurants r where r.id = target
+$$;
+revoke execute on function public.restaurant_menu_bits(uuid) from public, anon, authenticated;
+
 select public.crumbs_local_days();
 insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;

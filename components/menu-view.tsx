@@ -11,10 +11,19 @@ import {
 } from '@/lib/menu-design'
 import { STYLE_ART, SEASON_ART } from '@/lib/menu-art'
 import { menuFont, MONO } from '@/lib/menu-fonts'
+import { allergenFit } from '@/lib/allergens'
 
 export type { MenuItemView, MenuSectionView, MenuLogo, MenuViewData } from '@/lib/menu-design'
 
-export type DinerOptions = { diet?: string | null; local?: boolean }
+export type DinerOptions = {
+  diet?: string | null
+  local?: boolean
+  /** #409 (Round 156): the diner's own allergen setting (only when they turned it on) */
+  avoid?: string[] | null
+  /** #393: "Tell me when it's on" for coming-soon dishes (signed in only) */
+  watching?: Set<string>
+  onWatch?: (id: string) => void
+}
 
 const AUTO = 'auto'
 
@@ -207,6 +216,7 @@ export function MenuView({
   const swCycle = [mix(A, S, 0.3), mix(P, S, 0.3), A, mix(P, S, 0.55), mix(A, S, 0.6)]
   const dim = (it: MenuItemView) => {
     const off = !!it.soldOut || (!!diner.diet && !(it.diet ?? []).includes(diner.diet))
+      || (!!diner.avoid?.length && allergenFit(it.allergens, diner.avoid) === 'clash')
     return off ? { opacity: 0.38 } : undefined
   }
   const nameOf = (it: { name: string; local?: string | null }) => (diner.local && it.local ? it.local : it.name)
@@ -215,10 +225,27 @@ export function MenuView({
   const Extras = ({ it, centre = false }: { it: MenuItemView; centre?: boolean }) => {
     const loved = design.loved && (it.loved ?? 0) >= 3
     const tags = [...(it.diet ?? []), ...(it.badges ?? [])]
-    if (!tags.length && !loved && !it.spice && !it.soldOut) return null
+    // #391 / #409: allergens only for diners who turned the setting on, and only what the restaurant checked
+    const fit = diner.avoid ? allergenFit(it.allergens, diner.avoid) : null
+    const allergenLine = !diner.avoid
+      ? null
+      : it.allergens === null || it.allergens === undefined
+        ? 'Allergens not checked. Ask your server'
+        : it.allergens.length
+          ? `Contains ${it.allergens.join(', ').toLowerCase()}`
+          : 'None of the 12 major allergens'
+    const watching = !!diner.watching?.has(it.id)
+    if (!tags.length && !loved && !it.spice && !it.soldOut && !it.comingSoon && !allergenLine) return null
     return (
       <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center', justifyContent: centre ? 'center' : 'flex-start' }}>
         {it.soldOut && <span style={{ padding: '2px 7px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: t.ink, color: t.bg }}>Sold out today</span>}
+        {it.comingSoon && <span style={{ padding: '2px 7px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: t.A, color: t.onA }}>Coming soon</span>}
+        {it.comingSoon && diner.onWatch && (
+          <button type="button" aria-pressed={watching} onClick={() => diner.onWatch!(it.id)}
+            style={{ padding: '2px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800, border: `1.5px solid ${t.ink}`, background: watching ? t.ink : 'transparent', color: watching ? t.bg : t.ink }}>
+            {watching ? '✓ We’ll tell you' : 'Tell me when it’s on'}
+          </button>
+        )}
         {loved && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: t.badgeBg, color: t.badgeInk }}>
             <Heart colour={t.dark ? '#FF7A9A' : '#D6336C'} />Loved by {it.loved} groups
@@ -228,6 +255,11 @@ export function MenuView({
           <span key={b} style={{ padding: '2px 7px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: t.badgeBg, color: t.badgeInk }}>{b}</span>
         ))}
         <Chili n={it.spice ?? 0} colour={t.dark ? '#FF6B4A' : '#C8321E'} />
+        {allergenLine && (
+          <span style={{ flexBasis: '100%', fontSize: 11.5, fontWeight: fit === 'clash' ? 800 : 600, color: fit === 'clash' ? (t.dark ? '#FF8A80' : '#B3261E') : t.muted, textAlign: centre ? 'center' : 'left' }}>
+            {allergenLine}
+          </span>
+        )}
       </span>
     )
   }
@@ -332,7 +364,7 @@ export function MenuView({
         {note && <p style={{ margin: 0, fontSize: 13.5, fontStyle: 'italic', color: t.muted, textAlign: centred ? 'center' : 'left' }}>{D.note}</p>}
         {showSizesNote && <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: t.muted, textAlign: 'right' }}>{sizes.join(' / ')}</p>}
 
-        {D.effect === 'list' && (
+        {(D.effect === 'list' || D.effect === 'daily') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: R.gap }}>
             {items.map((it) => (
               <div key={it.id} style={{ display: 'flex', gap: 12, alignItems: 'stretch', padding: R.pad, borderBottom: R.border, ...dim(it) }}>

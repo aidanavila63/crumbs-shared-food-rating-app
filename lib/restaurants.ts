@@ -258,6 +258,11 @@ export type MenuDish = {
   photo_path?: string | null
   /** Round 103: the menus the owner put it on (none = its category's menu) */
   menu_ids?: string[] | null
+  /** Round 156: #389 on today (an "of the day" category), #393 coming soon, #391 checked allergens */
+  daily_on?: string | null
+  coming_soon?: boolean | null
+  allergens?: string[] | null
+  created_at?: string
 }
 
 /** Round 99 (O15 v2): a category the owner made for their menu, in their order. */
