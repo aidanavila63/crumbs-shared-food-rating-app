@@ -2,7 +2,8 @@
 
 ## Current state (Nov 29 — read this first)
 - **Live:** Rounds 1–159 (`main` at `ed661af`, pushed Nov 29 evening). 42 SQL files; the newest is `20261206_round124`, which Rounds 124–159 keep adding to (re-run it after 155–159 if not done yet).
-- **Round 160 (this patch):** fixes CI. The database tests failed now and then on Round 159's push (`round124_test` 53 errors, expected 51): a test picked "the second person" on a team where both joined in the same instant. No app change; no need to re-run the SQL for it.
+- **Round 161 (this patch): run `20261206_round124.sql` again** — it now records the date of each run, so Admin › Database updates shows today's date after a re-run (it kept the first run's date, Nov 28, which made it look like the re-run hadn't happened).
+- **Round 160 (pushed as 387bc6e, CI green):** fixes CI. The database tests failed now and then on Round 159's push (`round124_test` 53 errors, expected 51): a test picked "the second person" on a team where both joined in the same instant. No app change; no need to re-run the SQL for it.
 - **Next:** #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418 (to be decided), 419, 421, 423, #361 Crumbs Crawl. More screenshot fixes from Aidan are coming. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging. His to-do list with steps: https://claude.ai/artifact/XhoSk9fB6NEZX1ZgFSXuHN
 
 ## Earlier state (Nov 17)
@@ -1675,3 +1676,9 @@ No SQL to run (the one SQL change is a tie-break that only matters when two peop
 - **Also made steady:** `round124_test` used "any restaurant" (`restaurants limit 1`) and "any dish" in about 30 places, which can be a different one from run to run. It now makes one fixed restaurant and dish with no team at the top and uses those.
 **Checks:** DB suite all files pass 14 times in a row locally (`round124_test` 51).
 **Not verified:** the GitHub run itself (it runs when this is pushed).
+
+## Round 161 - Database updates shows the last run (Nov 29, Claude)
+**SQL: run `supabase/migrations/20261206_round124.sql` again** (safe to re-run).
+- Aidan saw "run 11/28/2026" in Admin › Database updates after re-running the file on Nov 29. The file's last line skipped its own record when it was already there, so the date stayed at the first run. `20261206_round124.sql` is re-run every round, so its record now updates to the time of each run. Other SQL files are run once and keep their first date.
+**Checks:** DB suite all files pass (the file is loaded twice there).
+**Not verified:** the date in Admin after his re-run.

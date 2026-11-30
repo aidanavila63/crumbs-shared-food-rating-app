@@ -3045,4 +3045,6 @@ revoke execute on function public.claim_plan_item(uuid, boolean) from public, an
 grant execute on function public.claim_plan_item(uuid, boolean) to authenticated;
 
 select public.crumbs_local_days();
-insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do nothing;
+-- Round 161: this file grows every round and is run again each time, so the date shown in Admin ›
+-- Database updates is the last run, not the first.
+insert into public.crumbs_migrations (name) values ('20261206_round124') on conflict (name) do update set ran_at = now();
