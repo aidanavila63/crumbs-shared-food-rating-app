@@ -1709,7 +1709,7 @@ begin
   if not (public.manages_restaurant(target) or public.is_crumbs_admin()) then raise exception 'Owners only'; end if;
   return jsonb_build_object(
     'managers', (select coalesce(jsonb_agg(jsonb_build_object('id', m.user_id, 'me', m.user_id = auth.uid(),
-                   'name', coalesce(p.display_name, 'Someone'), 'handle', p.handle, 'can', to_jsonb(m.can)) order by m.since), '[]')
+                   'name', coalesce(p.display_name, 'Someone'), 'handle', p.handle, 'can', to_jsonb(m.can)) order by m.since, m.user_id), '[]')
                    from public.restaurant_managers m left join public.profiles p on p.id = m.user_id
                   where m.restaurant_id = target),
     'invites', (select coalesce(jsonb_agg(jsonb_build_object('id', i.user_id, 'name', coalesce(p.display_name, 'Someone'),
@@ -1741,7 +1741,7 @@ begin
   elsif not exists (select 1 from public.restaurant_managers where restaurant_id = target and can is null) then
     update public.restaurant_managers set can = null
      where restaurant_id = target
-       and user_id = (select user_id from public.restaurant_managers where restaurant_id = target order by since limit 1);
+       and user_id = (select user_id from public.restaurant_managers where restaurant_id = target order by since, user_id limit 1);
   end if;
   return left_over;
 end $$;

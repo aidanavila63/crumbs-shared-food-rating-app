@@ -1,13 +1,9 @@
 # Crumbs devlog
 
 ## Current state (Nov 29 — read this first)
-- **Live:** Rounds 1–154 (`main` at `f2381e1`). 42 SQL files; the newest is `20261206_round124`, which Rounds 124–155 keep adding to.
-- **Round 155 (this patch): run `20261206_round124.sql` again** (new: menu and category copies, patio, ordering/waitlist links, the owner's photos, pinned questions). Copy a menu or category, Patio open / Closed today switches and the holiday check on the owner overview, Order online and Join the waitlist buttons (the restaurant's own systems), the owner's photos (first = cover), pinned FAQ.
-- **Round 156 (patch on top of 155): run `20261206_round124.sql` again** (new: "of the day" picks, coming soon + "tell me", allergens, photo asks). "Of the day" categories, Menu options (allergen chart, New label, coming soon), the diner's own allergen setting, a restaurant asking to use a member's photo.
-- **Round 157 (patch on top of 156): run `20261206_round124.sql` again** (new: scheduled changes, menu format). Set menus, scheduled changes, TV menus.
-- **Round 158 (patch on top of 157): run `20261206_round124.sql` again** (new: team permissions, event interest, private notes). Team permissions, bill-folder cards and private notes, event interest.
-- **Round 159 (patch on top of 158): run `20261206_round124.sql` again** (new: 14-night polls, trip days, gatherings). My order, Find a date, trips day by day, gatherings.
-- **Next:** #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418 (to be decided), 419, 421, 423, #361 Crumbs Crawl. More screenshot fixes from Aidan are coming. from the ideas list below. More screenshot fixes from Aidan are coming. #361 Crumbs Crawl is parked to revisit. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging.
+- **Live:** Rounds 1–159 (`main` at `ed661af`, pushed Nov 29 evening). 42 SQL files; the newest is `20261206_round124`, which Rounds 124–159 keep adding to (re-run it after 155–159 if not done yet).
+- **Round 160 (this patch):** fixes CI. The database tests failed now and then on Round 159's push (`round124_test` 53 errors, expected 51): a test picked "the second person" on a team where both joined in the same instant. No app change; no need to re-run the SQL for it.
+- **Next:** #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418 (to be decided), 419, 421, 423, #361 Crumbs Crawl. More screenshot fixes from Aidan are coming. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging. His to-do list with steps: https://claude.ai/artifact/XhoSk9fB6NEZX1ZgFSXuHN
 
 ## Earlier state (Nov 17)
 - `main` is live on Vercel with **Rounds 1–83**. Aidan applied `crumbs-rounds77-83.patch` and pushed on Nov 17 (7893900..a216922), ran all seven SQL files (Admin → Database updates: 28 of 28, newest `20261122_round83`) and tested everything on his phone: all good. A long group name ends in "…" in the header, as designed; he may want look-and-feel changes later.
@@ -1671,3 +1667,11 @@ Aidan: pass on #381. Removed `/api/neighbourhoods`, `lib/neighbourhoods.ts`, the
 - What's new entry added. Backups include `plan_items`. `round93_test` updated for 14 days. Demo: a Friendsgiving potluck on Home.
 **Checks:** unit tests 363 pass (new `tests/round159.test.ts`); typecheck; eslint 0 errors; DB suite all files pass (`round124_test` now 51 refusals + claim once, host takes it back); click-through smoke test; demo screenshots of Host something, a gathering, hosting a BBQ, Find a date, the poll with Go with it, a trip day by day, + Add on the table menu, the order bar and sheet, and Show the server.
 **Not verified:** against the live database; Log visit with these on a phone (the hand-off to Quick log after signing in); realtime on bring lists with two phones.
+
+## Round 160 - CI fix for the database tests (Nov 29, Claude)
+No SQL to run (the one SQL change is a tie-break that only matters when two people join a team in the same instant; it goes in with the next re-run).
+- **Why CI failed on Round 159:** `round124_test` got 53 errors instead of 51, on GitHub and about one run in ten here. Round 158's permissions check read the team's second person by position; `owner_team` sorts by when each joined, and in the test both joined in one transaction (the same time), so the order flipped at random. That check failed, and Round 159's check then failed too because it uses the person the 158 check makes.
+- **Fixed:** the test finds the person by id; `owner_team` and `owner_remove_manager` sort by join time, then person, so the order is always the same.
+- **Also made steady:** `round124_test` used "any restaurant" (`restaurants limit 1`) and "any dish" in about 30 places, which can be a different one from run to run. It now makes one fixed restaurant and dish with no team at the top and uses those.
+**Checks:** DB suite all files pass 14 times in a row locally (`round124_test` 51).
+**Not verified:** the GitHub run itself (it runs when this is pushed).

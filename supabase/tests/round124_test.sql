@@ -75,6 +75,12 @@ end $$;
 \set wh '99999999-0000-0000-0000-0000000001b2'
 \set m1 '99999999-0000-0000-0000-0000000001c1'
 \set m2 '99999999-0000-0000-0000-0000000001c2'
+-- One fixed restaurant with no team for the tests below ("restaurants limit 1" picked a different
+-- one from run to run, so a few checks passed here and failed on GitHub).
+\set r0 '99999999-0000-0000-0000-0000001240f0'
+insert into public.restaurants (id, source_key, name) values (:'r0', 'r124-fixed', 'Fixed Test Place 124') on conflict (id) do nothing;
+\set d0 '99999999-0000-0000-0000-0000001240d0'
+insert into public.restaurant_dishes (id, restaurant_id, name, name_key) values (:'d0', :'r0', 'Fixed dish', public.dish_key('Fixed dish')) on conflict (id) do nothing;
 insert into auth.users (id, email) values (:'wa', 'wa124@example.com'), (:'wb', 'wb124@example.com') on conflict do nothing;
 insert into profiles (id, display_name) values (:'wa', 'Wa'), (:'wb', 'Wb') on conflict do nothing;
 update profiles set access = 'approved' where id in (:'wa', :'wb');
@@ -144,7 +150,7 @@ delete from blocks where blocker = :'wa';
 
 -- #248 / #278 (Round 133): live wait and tip replies are the restaurant team's alone
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.set_wait((select id from restaurants limit 1), '15');  -- [refusal 11]
+select public.set_wait(:'r0', '15');  -- [refusal 11]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.owner_answer_tip(gen_random_uuid(), 'thanks');  -- [refusal 12]
@@ -155,8 +161,8 @@ rollback;
 
 -- #237 (Round 134): Tell the owner needs a logged visit
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select 1 / (case when public.tell_owner_check((select id from restaurants r where not exists (select 1 from restaurant_managers m where m.restaurant_id = r.id) limit 1)) = 'no_visit' then 1 else 0 end);
-select public.record_owner_nudge((select id from restaurants r where not exists (select 1 from restaurant_managers m where m.restaurant_id = r.id) limit 1));  -- [refusal 13]
+select 1 / (case when public.tell_owner_check(:'r0') = 'no_visit' then 1 else 0 end);
+select public.record_owner_nudge(:'r0');  -- [refusal 13]
 rollback;
 
 -- #286 (Round 135): anyone can read a restaurant's standing
@@ -166,23 +172,23 @@ rollback;
 
 -- #280 (Round 136): questions; "The restaurant" can't be claimed by a member
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-insert into restaurant_questions (restaurant_id, body) values ((select id from restaurants limit 1), 'Dog-friendly patio?');
+insert into restaurant_questions (restaurant_id, body) values (:'r0', 'Dog-friendly patio?');
 insert into restaurant_answers (question_id, body, by_owner) values ((select id from restaurant_questions limit 1), 'Yes', true);
 select 1 / (case when (select bool_or(by_owner) from restaurant_answers) = false then 1 else 0 end);
-insert into restaurant_questions (restaurant_id, body, user_id) values ((select id from restaurants limit 1), 'Someone else asking?', :'wa');  -- [refusal 14]
+insert into restaurant_questions (restaurant_id, body, user_id) values (:'r0', 'Someone else asking?', :'wa');  -- [refusal 14]
 rollback;
 -- #284: wishes are your own; totals hide under 3
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-insert into restaurant_wishes (restaurant_id, wish) values ((select id from restaurants limit 1), 'vegan');
-select 1 / (case when public.restaurant_wish_totals((select id from restaurants limit 1)) = '{}'::jsonb then 1 else 0 end);
-insert into restaurant_wishes (restaurant_id, wish, user_id) values ((select id from restaurants limit 1), 'kids', :'wa');  -- [refusal 15]
+insert into restaurant_wishes (restaurant_id, wish) values (:'r0', 'vegan');
+select 1 / (case when public.restaurant_wish_totals(:'r0') = '{}'::jsonb then 1 else 0 end);
+insert into restaurant_wishes (restaurant_id, wish, user_id) values (:'r0', 'kids', :'wa');  -- [refusal 15]
 rollback;
 -- #282 / #354: who gets a photo request or a special is the server's to look up
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.recent_visitors((select id from restaurants limit 1));  -- [refusal 16]
+select public.recent_visitors(:'r0');  -- [refusal 16]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.restaurant_savers((select id from restaurants limit 1));  -- [refusal 17]
+select public.restaurant_savers(:'r0');  -- [refusal 17]
 rollback;
 
 -- #353 (Round 137): the calendar link is the key; a wrong one gets nothing, a real one gets plans
@@ -197,7 +203,7 @@ select 1 / (case when public.my_calendar_token() <> public.my_calendar_token(tru
 rollback;
 -- #360: Winterlicious tags are the restaurant team's or an admin's
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-insert into licious_restaurants (event_id, restaurant_id) values ('winterlicious-2027', (select id from restaurants limit 1));  -- [refusal 18]
+insert into licious_restaurants (event_id, restaurant_id) values ('winterlicious-2027', :'r0');  -- [refusal 18]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.admin_tag_licious('winterlicious-2027', array['x']);  -- [refusal 19]
@@ -205,7 +211,7 @@ rollback;
 begin;
 update profiles set is_admin = true where id = :'wb';
 set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select 1 / (case when (public.admin_tag_licious('winterlicious-2027', array[(select name from restaurants limit 1), 'No Such Place']) ->> 'tagged')::int = 1 then 1 else 0 end);
+select 1 / (case when (public.admin_tag_licious('winterlicious-2027', array['Fixed Test Place 124', 'No Such Place']) ->> 'tagged')::int = 1 then 1 else 0 end);
 rollback;
 begin; set local role anon;
 select count(*) from licious_restaurants;
@@ -239,7 +245,7 @@ delete from groups where id = :'pg';
 
 -- #371 / #372 (Round 143): the year in review is the restaurant team's; the top dish is public
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_year((select id from restaurants limit 1), 2026);  -- [refusal 23]
+select public.owner_year(:'r0', 2026);  -- [refusal 23]
 rollback;
 begin; set local role anon;
 select public.restaurant_top_dish(gen_random_uuid());
@@ -247,7 +253,7 @@ rollback;
 -- the top dish needs 3 groups and a high score
 do $$
 declare
-  rest uuid := (select id from public.restaurants limit 1);
+  rest uuid := '99999999-0000-0000-0000-0000001240f0';
   u uuid := '99999999-0000-0000-0000-000000000124';
   g uuid; p uuid; d uuid; got jsonb;
 begin
@@ -294,17 +300,17 @@ end $$;
 
 -- #378 / #376 (Round 145): trends for owners and admins only
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.restaurant_trend((select id from restaurants limit 1));  -- [refusal 27]
+select public.restaurant_trend(:'r0');  -- [refusal 27]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.admin_trending_unclaimed();  -- [refusal 28]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_rating_trend((select id from restaurants limit 1));  -- [refusal 29]
+select public.owner_rating_trend(:'r0');  -- [refusal 29]
 rollback;
 -- #383 (Round 146): an event needs its date
 begin;
-insert into restaurant_posts (restaurant_id, kind, title) values ((select id from restaurants limit 1), 'event', 'Trivia');  -- [refusal 30]
+insert into restaurant_posts (restaurant_id, kind, title) values (:'r0', 'event', 'Trivia');  -- [refusal 30]
 rollback;
 -- #386 (Round 147): only the new group's maker links it, only to a group they're not in
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
@@ -359,16 +365,16 @@ end $$;
 
 -- Round 155: menu copies, patio, links, photos and pinned questions are the restaurant team's alone
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_menu_copy((select id from restaurants limit 1), null, 'Copy');  -- [refusal 32]
+select public.owner_menu_copy(:'r0', null, 'Copy');  -- [refusal 32]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_set_patio((select id from restaurants limit 1), true);  -- [refusal 33]
+select public.owner_set_patio(:'r0', true);  -- [refusal 33]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_set_links((select id from restaurants limit 1), '[]'::jsonb, null);  -- [refusal 34]
+select public.owner_set_links(:'r0', '[]'::jsonb, null);  -- [refusal 34]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_set_gallery((select id from restaurants limit 1), '{}');  -- [refusal 35]
+select public.owner_set_gallery(:'r0', '{}');  -- [refusal 35]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.owner_pin_question(gen_random_uuid(), true);  -- [refusal 36]
@@ -427,13 +433,13 @@ end $$;
 -- Round 156: today's picks, coming soon, allergens and photo asks are the restaurant team's alone;
 -- the server-only lists can't be read by anyone signed in
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_dish_daily((select id from restaurant_dishes limit 1), true);  -- [refusal 37]
+select public.owner_dish_daily(:'d0', true);  -- [refusal 37]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_dish_more((select id from restaurant_dishes limit 1), true, null);  -- [refusal 38]
+select public.owner_dish_more(:'d0', true, null);  -- [refusal 38]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_ask_menu_photo((select id from restaurant_dishes limit 1));  -- [refusal 39]
+select public.owner_ask_menu_photo(:'d0');  -- [refusal 39]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.dish_watchers_take(gen_random_uuid());  -- [refusal 40]
@@ -499,7 +505,7 @@ end $$;
 
 -- Round 157: scheduled changes and menu formats are the restaurant team's; only the server runs them all
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_schedule_change((select id from restaurants limit 1), 'percent', null, 5, current_date + 3);  -- [refusal 42]
+select public.owner_schedule_change(:'r0', 'percent', null, 5, current_date + 3);  -- [refusal 42]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.owner_set_menu_format(gen_random_uuid(), 'tv');  -- [refusal 43]
@@ -551,16 +557,16 @@ end $$;
 
 -- Round 158: permissions, private notes and event interest are the team's
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_set_permissions((select id from restaurants limit 1), gen_random_uuid(), array['menu']);  -- [refusal 45]
+select public.owner_set_permissions(:'r0', gen_random_uuid(), array['menu']);  -- [refusal 45]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
 select public.send_restaurant_note(gen_random_uuid(), 5, 'Lovely');  -- [refusal 46]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_notes((select id from restaurants limit 1));  -- [refusal 47]
+select public.owner_notes(:'r0');  -- [refusal 47]
 rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :'wb';
-select public.owner_event_interest((select id from restaurants limit 1));  -- [refusal 48]
+select public.owner_event_interest(:'r0');  -- [refusal 48]
 rollback;
 
 -- #404 / #399 / #406 (Round 158)
@@ -596,7 +602,10 @@ begin
   refused := false; begin perform public.owner_set_permissions(r, a, array['menu']); exception when others then refused := true; end;
   if not refused then raise exception 'nobody kept everything'; end if;
   got := public.owner_team(r);
-  if got->'managers'->1->'can' <> '["wait"]' or got->'mine' <> 'null' then raise exception 'team: %', got; end if;
+  -- (both joined in this one transaction, so they share a start time: find Bea by id, not position)
+  if not got->'managers' @> jsonb_build_array(jsonb_build_object('id', b, 'can', '["wait"]'::jsonb)) or got->'mine' <> 'null' then
+    raise exception 'team: %', got;
+  end if;
   perform set_config('request.jwt.claim.sub', b::text, true);
   perform public.set_wait(r, 'none');
   -- A leaves: Bea is the only one left and gets everything
