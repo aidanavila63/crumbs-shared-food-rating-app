@@ -86,7 +86,7 @@ jobs:
           key: screens-main-${{ github.sha }}
           restore-keys: screens-main-
       - run: node tests/e2e/screens.mjs http://localhost:3000
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screens
