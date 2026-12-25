@@ -138,7 +138,6 @@ export function GroupLocationsCard({
 
   return (
     <section className="surface settings-card">
-      <h3 className="settings-heading">Group locations</h3>
       <p className="text-sm text-muted-foreground">
         Spots everyone in {group.name} shares: the office for a lunch group, your neighbourhood,
         the campus. Pick one above your places to see just what’s near it. The main one (⭐) is

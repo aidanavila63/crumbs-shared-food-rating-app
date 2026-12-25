@@ -224,7 +224,7 @@ export function GroupActions({
               </div>
               <div className="mt-3 flex gap-2">
                 <button className="secondary flex-1 !min-h-10 text-sm" onClick={copyLink}>
-                  <Link2 size={16} /> Copy invite link
+                  <Link2 size={16} /> Copy link
                 </button>
                 <button
                   className={`${showQr ? 'primary' : 'secondary'} flex-1 !min-h-10 text-sm`}

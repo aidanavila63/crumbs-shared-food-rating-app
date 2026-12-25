@@ -57,9 +57,9 @@ export function NewNearby({ places, home, demo }: { places: Place[]; home: { lat
   }
   return (
     <section className="surface flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="card-heading flex items-center gap-2">
-          <Sparkles size={16} className="text-primary" aria-hidden="true" /> New near you
+          <Sparkles size={18} className="shrink-0 text-primary" aria-hidden="true" /> New near you
         </h3>
         <div className="flex gap-1" role="radiogroup" aria-label="How far">
           {[1, 2, 5].map((n) => (

@@ -5,6 +5,7 @@
 // photo and is remembered for the rest of the visit, so it isn't tried again.
 import { useState } from 'react'
 import { photoUrl, thumbPath } from '@/lib/photos'
+import { motionAllowed } from '@/lib/motion'
 
 const missing = new Set<string>()
 
@@ -34,6 +35,15 @@ export function ThumbImg({
       className={className}
       loading="lazy"
       decoding="async"
+      ref={(img) => {
+        // Round 167: a photo that had to download fades in over its colour; a ready one just shows
+        if (!img || img.complete) return
+        img.addEventListener(
+          'load',
+          () => motionAllowed() && img.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }),
+          { once: true },
+        )
+      }}
       onError={() => {
         const small = thumbPath(path)
         if (small && !missing.has(small)) {

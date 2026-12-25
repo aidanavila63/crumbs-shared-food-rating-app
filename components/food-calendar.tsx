@@ -44,7 +44,7 @@ export function FoodCalendar({ places, onSelect }: { places: Place[]; onSelect?:
           <ChevronRight size={18} />
         </button>
       </div>
-      <div className="cal-grid" role="grid" aria-label={`${title}: ${count} day${count === 1 ? '' : 's'} out`}>
+      <div className="cal-grid" role="group" aria-label={`${title}: ${count} day${count === 1 ? '' : 's'} out`}>
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
           <span key={i} className="cal-head" aria-hidden="true">
             {d}

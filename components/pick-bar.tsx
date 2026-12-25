@@ -28,7 +28,7 @@ export function PickBar({
     <>
       <div className="pick-bar" role="toolbar" aria-label="Chosen places">
         <span className="pick-count" aria-live="polite">
-          {none ? 'Tap places to choose' : `${count} chosen`}
+          {none ? 'Choose places' : `${count} chosen`}
         </span>
         <button className="pick-btn" disabled={none || !lists.length} onClick={() => setChoosing(true)}>
           <ListPlus size={18} aria-hidden="true" />

@@ -51,7 +51,7 @@ await step('quick log opens', async () => {
   await page.getByRole('button', { name: 'Add or log' }).first().click()
   await page.getByRole('button', { name: /^Log a visit/ }).first().click()
   await page.getByText('Where are you eating?').waitFor({ timeout: 5000 })
-  await page.getByRole('button', { name: 'Close', exact: true }).first().click()
+  await page.getByRole('button', { name: /^Close / }).first().click()
   await page.waitForTimeout(600)
 })
 await step('settings and guidebook', async () => {

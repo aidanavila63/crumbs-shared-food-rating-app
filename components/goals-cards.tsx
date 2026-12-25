@@ -22,7 +22,7 @@ export function StreakCard({ places }: { places: Place[] }) {
     <div className="surface">
       <p className="text-sm text-muted-foreground">Eating-out streak</p>
       <p className="font-serif text-5xl text-primary">
-        <span className={streak.current > 0 ? 'streak-flame' : ''} aria-hidden="true">
+        <span className={`streak-mark ${streak.current > 0 ? 'streak-flame' : ''}`} aria-hidden="true">
           🔥
         </span>{' '}
         {shown} <span className="text-2xl">week{streak.current === 1 ? '' : 's'}</span>
@@ -31,7 +31,7 @@ export function StreakCard({ places }: { places: Place[] }) {
         {streak.current === 0
           ? 'Log a visit this week to start a streak.'
           : streak.thisWeekDone
-            ? 'This week is counted. Nice.'
+            ? 'This week is counted.'
             : 'Log a visit by Sunday to keep it going.'}{' '}
         Best ever: {streak.best} week{streak.best === 1 ? '' : 's'}.
       </p>

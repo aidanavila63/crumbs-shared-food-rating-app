@@ -59,6 +59,7 @@ import { undoableDelete } from '@/lib/undoable'
 import { UnderlineTabs } from './underline-tabs'
 import { YoureHere } from './youre-here'
 import { StatusRow } from './places-filter'
+import { MotionList } from './motion-list'
 import { Sheet } from './sheet'
 import { DnCard, DnRow } from './diner-ui'
 import { PfHead, PfStrip, PhotoCard, placeEmoji, placePhoto } from './photo-first'
@@ -1362,7 +1363,7 @@ function CrumbsShell() {
     <SocialContext.Provider value={social}>
     <ScaleContext.Provider value={data.v4 ? settingsOf(data.group).scale : '5'}>
     <main className="app-main min-h-screen bg-background pb-28">
-      <div className="app-column mx-auto max-w-6xl px-4 sm:px-8">
+      <div className="app-column app-ready mx-auto max-w-6xl px-4 sm:px-8">
         {/* D1 (Round 83): one compact line — badge, group name (switch / start / join), ⋯ menu, you. */}
         <header className="app-header">
           <button
@@ -1791,7 +1792,7 @@ function CrumbsShell() {
                                 />
                               )}
                               <div className="pf-group place-section">
-                                <div className="place-list place-rows">
+                                <MotionList className="place-list place-rows" ids={part.places.map((p) => p.id)}>
                                   {part.places.map((place) => (
                                     <PlaceCard
                                       key={place.id}
@@ -1805,7 +1806,7 @@ function CrumbsShell() {
                                       quiet={!!part.title}
                                     />
                                   ))}
-                                </div>
+                                </MotionList>
                               </div>
                             </section>
                           ),

@@ -2,7 +2,7 @@
 
 ## Current state (Dec 25 — read this first)
 - **Live:** Rounds 1–161 and 165 (`main` at `1eb5069`, pushed Dec 25). 162–164 were never pushed; 165 replaces them, don't apply them.
-- **Round 166 (this patch, no SQL):** put you back after a restart, photo memory, a record of restarts.
+- **Rounds 166–167 (one patch, no SQL):** 166 puts you back after a restart, photo memory, a record of restarts. 167 is the finish-and-motion pass.
 - **Next:** testing 155–159 and 165 on his phone; #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418, 419, 421, 423, #361 Crumbs Crawl. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging. His to-do list with steps: https://claude.ai/artifact/XhoSk9fB6NEZX1ZgFSXuHN · public rollout plan (launch blockers L1–L14): https://claude.ai/artifact/5juBtWZQZ7c1Wm5MVeD748
 
 ## Earlier state (Nov 17)
@@ -1720,3 +1720,21 @@ Aidan, with 165 live: adding a cookie recipe, "it restarted again and took me ba
 - **Recipe closing by itself:** a background answer that left before the recipe was saved could drop it from the list and close it. It stays open now, and can't show twice.
 **Checks:** unit tests 374 pass (new `tests/round166.test.ts`); typecheck; eslint 0 errors (53 warnings, none new); smoke test; in Chrome with the fake backend: the page was crashed on purpose while editing a recipe and came back to it with the steps and ingredient still there, recorded and logged; a 24 MP photo cropped and saved; all of Round 165's reload checks again.
 **Not verified:** on his iPhone, and in Safari's engine (not available here). If it restarts again, read Settings › Recent restarts first.
+
+## Round 167 - Finish and motion (Dec 25, Claude)
+No SQL. On top of Round 166.
+Aidan: "I would like it to be flawless, clean, and add animations when needed and if possible."
+**How it was checked:** 61 screens of the demo opened by a script that looks for sideways overflow, cut-off words, small buttons, poor contrast, missing labels and errors, then looked at by eye: light at 390 px, light at 320 px, dark, and dark with the largest text.
+**Cleaned up:**
+- The round close button no longer sits on words (what's behind it fades out), and sheets have one close button instead of two (`smoke.mjs` updated to match).
+- About 40 small text buttons have a thumb-sized touch area and answer when pressed; so do search results.
+- "Want to try" sits under a place's name in lists, so names aren't cut short. "New near you" and "Trending" headings fit on one line. The streak flame doesn't cover its label. Colour choices fit one row. Cuisine squares don't spill. Titles aren't repeated inside Group settings and Group locations.
+- Every page is on the warm off-white (Terms, Thanks and Not found were still the old green). The welcome page no longer scrolls sideways on a narrow phone.
+- Dark: sheets have an edge, the picked option stands out in every switch, tags and "up on last week" are readable. Largest text: the search row lines up.
+**Motion (only when something happens; transform and opacity; off with Settings › Animations or the phone's Reduce Motion):**
+- `lib/use-list-motion.ts` + `components/motion-list.tsx`: rows on Places and Home glide when they move and fade in when new.
+- `sheet.tsx`: pull a sheet down by its handle to close it; let go early and it slides back.
+- Photos fade in over their colour once downloaded (`thumb-img.tsx`); fold-out rows open smoothly where the phone supports it; the app fades in over its outline; the no-signal and update pills rise straight up (they slid in sideways).
+- Lighter on the phone: sheets dim the page instead of blurring it, and loading blocks pulse instead of repainting a moving gradient. Both use less graphics memory, which also matters for the restarts in 166.
+**Checks:** unit tests 375 pass (new `tests/round167.test.ts`); typecheck; eslint 0 errors (53 warnings, none new); smoke test; the script above finds nothing left except "Mediterranean" touching its square's edge at 320 px and links inside sentences; list motion and the sheet pull tested with animations on and off; Round 165's reload checks and Round 166's crash test again.
+**Not verified:** on his iPhone: how the motion feels, pulling a sheet down, and fold-out rows (they simply open on older iOS).

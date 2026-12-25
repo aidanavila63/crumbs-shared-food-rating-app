@@ -13,7 +13,7 @@
 }
 @keyframes sheet-down {
   to {
-    transform: translateY(60px);
+    transform: translateY(var(--drop, 60px));
     opacity: 0;
   }
 }
@@ -464,7 +464,7 @@ button.chip:active {
   font-weight: 600;
   font-size: 0.875rem;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
-  animation: rise-in 0.3s ease both;
+  animation: pill-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 /* E9 (Round 77): several places on one spot when zoomed out */
@@ -1464,7 +1464,8 @@ html { font-synthesis-weight: none; }
 .app-title { margin-top: 12px; }
 .pf-head { margin-top: 6px; }
 /* Square buttons with only an icon: the side padding was squeezing the icon to half its size */
-.primary.size-12, .secondary.size-12 { padding: 0; }
+.primary.size-12, .secondary.size-12 { padding: 0; width: 48px; height: 48px; min-height: 48px; }
+label.field { min-width: 0; }
 .primary.size-12 svg, .secondary.size-12 svg { width: 24px; height: 24px; flex: none; }
 .list-new { display: flex; gap: 8px; }
 .list-new .field { min-width: 0; }
@@ -1477,7 +1478,7 @@ html { font-synthesis-weight: none; }
 .opening-cards .skeleton { flex: none; width: 160px; height: 208px; }
 .opening-list { display: block; height: 216px; }
 /* No signal: a small pill above the tab bar, never over the header or what you're tapping */
-.offline-pill { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 61; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: 0.82rem; font-weight: 650; text-align: center; pointer-events: none; box-shadow: 0 6px 20px rgb(0 0 0 / 18%); animation: fade-in 0.2s ease backwards; }
+.offline-pill { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 61; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 999px; background: var(--foreground); color: var(--background); font-size: 0.82rem; font-weight: 650; text-align: center; pointer-events: none; box-shadow: 0 6px 20px rgb(0 0 0 / 18%); animation: pill-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @media (min-width: 1024px) { .offline-pill { bottom: 24px; } }
 /* Dark: the selected tab stands out, and the live wait / patio lines are readable */
 @media (prefers-color-scheme: dark) {
@@ -1486,3 +1487,53 @@ html { font-synthesis-weight: none; }
 }
 :root[data-theme='dark'] .seg-tabs .utab-bar { background: color-mix(in srgb, var(--foreground) 16%, var(--card)); }
 :root[data-theme='dark'] .wait-line:not(.wait-full) { color: #9fdcb9; }
+
+/* ================= Round 167: finish and motion ================= */
+/* Motion here only answers something that happened, and only moves transform and opacity. */
+@keyframes pill-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+/* The app fades in over its outline as it opens */
+.app-ready { animation: fade-in 0.24s ease; }
+/* Fold-out rows open smoothly (phones that can't do this yet simply open them) */
+@supports selector(::details-content) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; opacity: 0; overflow: clip; transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, content-visibility 0.24s allow-discrete; }
+  details[open]::details-content { height: auto; opacity: 1; }
+  html[data-motion='off'] details::details-content { transition: none; }
+  @media (prefers-reduced-motion: reduce) { details::details-content { transition: none; } }
+}
+/* What's behind the round close button fades out, so it never sits on top of words */
+.sheet-backdrop:not(.sheet-page-backdrop)::after,
+.overlay-panel:not(.overlay-page)::after { content: ''; position: fixed; left: 50%; bottom: 0; width: 100%; max-width: 560px; height: calc(116px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: linear-gradient(transparent, var(--background) 62%); pointer-events: none; animation: fade-in 0.3s ease 0.1s backwards; }
+.sheet-close { z-index: 2; }
+/* One way to close a sheet, not two */
+.sheet-backdrop:not(.sheet-page-backdrop) .sheet > div > .icon-btn[aria-label='Close'] { display: none; }
+/* Small text buttons: the same look, a full thumb-sized touch area, and an answer when pressed */
+@layer base {
+  button:is(.text-sm, .text-xs, .underline, .text-left, .pick-start, .pf-head-link, .see-all):not(.primary, .secondary, .chip, .field, .surface, .surface-soft, .icon-btn, .absolute, .fixed) { position: relative; }
+}
+button:is(.text-sm, .text-xs, .underline, .pick-start, .pf-head-link, .see-all):not(.primary, .secondary, .chip, .surface, .surface-soft, .icon-btn)::after { content: ''; position: absolute; inset: -11px -6px; }
+.pick-start, .pf-head-link, .see-all { position: relative; }
+button:is(.text-sm, .text-xs, .underline, .pf-head-link, .see-all):not(:disabled):active { opacity: 0.55; }
+/* The streak's flame no longer covers its label */
+.streak-mark { display: inline-block; font-size: 0.8em; line-height: 1; }
+/* long cuisine names stay inside their square */
+.bingo-grid > * { padding: 2px; overflow: hidden; font-size: min(0.6rem, 2.35vw); letter-spacing: -0.015em; line-height: 1.15; }
+/* search results: rows you can hit */
+.rise-panel button.text-left { padding: 6px 0; }
+.chip button { position: relative; }
+.chip button::after { content: ''; position: absolute; inset: -12px -10px; }
+.onboard { overflow-x: clip; }
+/* Dark: tags and "up on last week" are readable */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.tag, .section-label.text-primary) { color: color-mix(in srgb, var(--primary) 78%, #fff); }
+  :root:not([data-theme='light']) .text-emerald-700 { color: #7fd6a6; }
+}
+:root[data-theme='dark'] :is(.tag, .section-label.text-primary) { color: color-mix(in srgb, var(--primary) 78%, #fff); }
+:root[data-theme='dark'] .text-emerald-700 { color: #7fd6a6; }
+/* Dark: a sheet has an edge, and the picked option in every switch stands out */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sheet:not(.sheet-page) { box-shadow: 0 -1px 0 var(--border), 0 -18px 50px rgb(0 0 0 / 45%); }
+  :root:not([data-theme='light']) .segmented-thumb { background: color-mix(in srgb, var(--foreground) 16%, var(--card)); }
+}
+:root[data-theme='dark'] .sheet:not(.sheet-page) { box-shadow: 0 -1px 0 var(--border), 0 -18px 50px rgb(0 0 0 / 45%); }
+:root[data-theme='dark'] .segmented-thumb { background: color-mix(in srgb, var(--foreground) 16%, var(--card)); }

@@ -89,7 +89,6 @@ export function GroupSettingsCard({
 
   return (
     <section className="surface settings-card">
-      <h3 className="settings-heading">Group settings</h3>
       <p className="text-sm text-muted-foreground">
         {personal
           ? 'Your private space. Only you can see it, and nobody can join it.'
@@ -232,14 +231,14 @@ export function GroupSettingsCard({
               >
                 {group.emoji ? <GroupBadge group={group} size={22} /> : '＋'}
               </button>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Group colour">
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Group colour">
                 {COLORS.map((color) => (
                   <button
                     key={color}
                     role="radio"
                     aria-checked={group.color === color}
                     aria-label={`Colour ${color}`}
-                    className={`swatch !size-9 ${group.color === color ? 'swatch-on' : ''}`}
+                    className={`swatch !size-8 ${group.color === color ? 'swatch-on' : ''}`}
                     style={{ background: color }}
                     onClick={() => {
                       haptic('select')

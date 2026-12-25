@@ -73,9 +73,9 @@ export function TrendingNear({
   const savedNames = new Map(places.map((p) => [normName(p.name), p]))
   return (
     <section className="surface flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="card-heading flex items-center gap-2">
-          <Flame size={16} className="text-primary" aria-hidden="true" /> Trending on Crumbs
+          <Flame size={18} className="shrink-0 text-primary" aria-hidden="true" /> Trending on Crumbs
         </h3>
         <div className="flex gap-1" role="radiogroup" aria-label="How far">
           {[2, 5, 10].map((n) => (

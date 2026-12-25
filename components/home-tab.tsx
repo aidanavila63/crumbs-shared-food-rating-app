@@ -2,6 +2,7 @@
 // #77 Home cooking: meals you make yourselves, kept apart from restaurants.
 import { PLACE_FOR, keep, kept } from '@/lib/resume'
 import { doing } from '@/lib/restarts'
+import { MotionList } from './motion-list'
 import { Gatherings } from './gatherings'
 import { WeekPlan } from './week-plan'
 import { EmptyCard, HomeArt } from './empty-art'
@@ -466,7 +467,7 @@ export function HomeTab({
                   {rest.length > 0 && (
                     <section className="flex flex-col gap-2">
                       {split && <PfHead title="Cooked" />}
-                      <div className="pf-group">
+                      <MotionList className="pf-group" ids={rest.map((m) => m.id)}>
                         {rest.map((meal) => {
                           const avg = mealAverage(meal)
                           const last = lastCooked(meal)
@@ -520,7 +521,7 @@ export function HomeTab({
                             </button>
                           )
                         })}
-                      </div>
+                      </MotionList>
                     </section>
                   )}
                 </>

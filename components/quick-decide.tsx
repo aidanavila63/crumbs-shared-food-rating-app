@@ -50,7 +50,7 @@ export function QuickDecide({
         {!chosen ? (
           <>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Tap one. No overthinking.</span>
+              <span className="text-muted-foreground">Tap one before the time runs out</span>
               <strong className={left <= 10 ? 'text-destructive' : ''}>{left}s</strong>
             </div>
             <span className="owned-bar" aria-hidden="true">
@@ -67,7 +67,7 @@ export function QuickDecide({
                   }}
                 >
                   <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-muted-foreground uppercase">
+                    <span className="section-label block">
                       {labels[i] ?? 'Option'}
                     </span>
                     <span className="block font-serif text-2xl font-bold">{place.name}</span>

@@ -78,11 +78,9 @@ export const PlaceCard = memo(function PlaceCard({
               aria-label="Pinned"
             />
           )}
-          {place.status === 'Want to try' && !quiet && (
-            <span className="tag-outline shrink-0">Want to try</span>
-          )}
         </span>
         <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+          {place.status === 'Want to try' && !quiet && <span className="font-semibold text-primary">Want to try · </span>}
           {closed ? (
             <span className="font-semibold text-destructive">Permanently closed</span>
           ) : hours ? (

@@ -26,7 +26,7 @@
   --accent-l: #7b2d5b;
   --accent-d: #d08ab4;
   --accent-d-fg: #2a0f1f;
-  --background: #eef3ee;
+  --background: #f3f1ec;
   --foreground: #1c2a23;
   --card: #ffffff;
   --card-foreground: #1c2a23;
@@ -319,8 +319,7 @@ textarea.field {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(10 18 14 / 48%);
-  backdrop-filter: blur(3px);
+  background: rgb(10 18 14 / 52%);
   animation: fade-in 0.18s ease;
 }
 .sheet {
@@ -340,7 +339,16 @@ textarea.field {
   height: 5px;
   border-radius: 999px;
   background: var(--border);
-  margin: 0 auto 14px;
+  display: block;
+}
+/* the handle's touch area: pull it down to close */
+.sheet-grip {
+  display: grid;
+  place-items: center;
+  margin: -10px -18px 0;
+  padding: 10px 0 14px;
+  touch-action: none;
+  cursor: grab;
 }
 @keyframes sheet-up {
   from {
@@ -466,13 +474,12 @@ textarea.field {
 /* Loading skeleton */
 .skeleton {
   border-radius: 24px;
-  background: linear-gradient(90deg, var(--muted) 25%, var(--card) 50%, var(--muted) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  background: var(--muted);
+  animation: shimmer 1.6s ease-in-out infinite;
 }
 @keyframes shimmer {
-  to {
-    background-position: -200% 0;
+  50% {
+    opacity: 0.45;
   }
 }
 
