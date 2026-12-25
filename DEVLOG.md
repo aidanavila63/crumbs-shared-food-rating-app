@@ -1,8 +1,8 @@
 # Crumbs devlog
 
 ## Current state (Dec 25 — read this first)
-- **Live before this patch:** Rounds 1–161 (`main` at `d8878bb`, checked Dec 25).
-- **Round 165 (this patch, no SQL)** goes straight on top of 161. It **replaces `crumbs-round162.patch`, `crumbs-round163.patch` and `crumbs-round164.patch`** (sent Dec 7, never pushed): what they fixed is rebuilt in here, so don't apply them.
+- **Live:** Rounds 1–161 and 165 (`main` at `1eb5069`, pushed Dec 25). 162–164 were never pushed; 165 replaces them, don't apply them.
+- **Round 166 (this patch, no SQL):** put you back after a restart, photo memory, a record of restarts.
 - **Next:** testing 155–159 and 165 on his phone; #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418, 419, 421, 423, #361 Crumbs Crawl. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging. His to-do list with steps: https://claude.ai/artifact/XhoSk9fB6NEZX1ZgFSXuHN · public rollout plan (launch blockers L1–L14): https://claude.ai/artifact/5juBtWZQZ7c1Wm5MVeD748
 
 ## Earlier state (Nov 17)
@@ -1709,3 +1709,14 @@ Aidan: "occasionally the entire app will refresh, even without switching from on
 **Rules from this:** never `window.location.reload()` for a data change (use `load()` / `refreshGroups()`); font variables stay on `<html>`; one IndexedDB name per feature.
 **Checks:** unit tests 372 pass (new `tests/round165.test.ts`, `tests/sw-harness.ts`); typecheck; eslint 0 errors (53 warnings, none new); production build; click-through smoke test; in Chrome with a fake backend: every case above stays put, one reload when opening on an old version and never a second, airplane-mode open with fonts and places, signal returning, a notification for a place in another group, sign-out clearing the copies; screenshots in light, dark and at computer width.
 **Not verified:** on his iPhone (an iPhone can also reload a web app by itself when it runs low on memory, which no code can fully stop); against the live database; a real push notification; the Google map. The database tests weren't run (no SQL changed). The first open after this goes live can still show the old version once.
+
+## Round 166 - Back where you were after a restart, and a record of why (Dec 25, Claude)
+No SQL. Apply on `1eb5069` (Round 165).
+Aidan, with 165 live: adding a cookie recipe, "it restarted again and took me back to homepage. It did make the base for the recipe." The version hadn't changed.
+**What's known:** nothing in the recipe screens reloads the app, the version was the same, Vercel has no errors, and the same steps don't restart it in Chrome. So the likely cause is the iPhone stopping the page itself (low on memory, or after being in another app). **Not proven**: that's what the record below is for.
+- **Photo memory (`photo-cropper.tsx`):** the full photo stayed in memory for good after cropping (up to ~190 MB for a 48 MP one), and was shown at full size too. It now works on a copy of at most 2600 px and lets the full one go. `freeCanvas` empties canvases (iPhones hold on to them). The menu reader lets its photo go too.
+- **Back where you were (`lib/resume.ts`):** within 15 minutes, Crumbs opens on the same tab, Places/Lists/Home page, place, profile page, open recipe or half-filled "Add a meal". Unsaved recipe edits are kept on the phone for 7 days until Save or Cancel. Cleared on sign-out.
+- **Record of restarts (`lib/restarts.ts`):** the app notes what's on screen (never what's typed) and works out how the last visit ended: stopped on screen, closed in the background, reloaded for an update, or left. Settings › Recent restarts on this phone shows the last 8. One stopped on screen also goes to Admin's error log ("Restarted by the phone: Home, editing a recipe").
+- **Recipe closing by itself:** a background answer that left before the recipe was saved could drop it from the list and close it. It stays open now, and can't show twice.
+**Checks:** unit tests 374 pass (new `tests/round166.test.ts`); typecheck; eslint 0 errors (53 warnings, none new); smoke test; in Chrome with the fake backend: the page was crashed on purpose while editing a recipe and came back to it with the steps and ingredient still there, recorded and logged; a 24 MP photo cropped and saved; all of Round 165's reload checks again.
+**Not verified:** on his iPhone, and in Safari's engine (not available here). If it restarts again, read Settings › Recent restarts first.

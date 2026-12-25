@@ -1,5 +1,7 @@
 'use client'
 // #77 Home cooking: meals you make yourselves, kept apart from restaurants.
+import { PLACE_FOR, keep, kept } from '@/lib/resume'
+import { doing } from '@/lib/restarts'
 import { Gatherings } from './gatherings'
 import { WeekPlan } from './week-plan'
 import { EmptyCard, HomeArt } from './empty-art'
@@ -33,6 +35,8 @@ const today = () => new Date().toISOString().slice(0, 10)
 export { mealAverage } from '@/lib/meals'
 
 const HOME_FILTERS = ['All', 'Cooked', 'Want to cook', 'Shared'] as const
+
+type HomeOpen = { group: string; openId: string | null; adding: boolean; name: string; status: HomeMeal['status'] }
 
 export function HomeTab({
   meals,
@@ -104,14 +108,28 @@ export function HomeTab({
     'Want to cook': meals.filter((m) => m.status === 'Want to cook').length,
     Shared: meals.filter((m) => m.recipe_public).length,
   }
-  const [adding, setAdding] = useState(false)
-  const [name, setName] = useState('')
-  const [status, setStatus] = useState<HomeMeal['status']>('Cooked')
+  // Round 166: what was open and typed, if the phone restarted Crumbs
+  const [back] = useState(() => {
+    const saved = demo ? null : kept<HomeOpen>('home', PLACE_FOR)
+    return saved?.group === groupId ? saved : null
+  })
+  const [adding, setAdding] = useState(!!back?.adding)
+  const [name, setName] = useState(back?.name ?? '')
+  const [status, setStatus] = useState<HomeMeal['status']>(back?.status ?? 'Cooked')
   const [busy, setBusy] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(back?.openId ?? null)
   // #123 search your meals and recipes shared on Crumbs
   const [query, setQuery] = useState('')
-  const open = meals.find((meal) => meal.id === openId) ?? null
+  const listed = meals.find((meal) => meal.id === openId) ?? null
+  // An answer that left before the recipe was saved can miss it for a moment: keep it open anyway.
+  const [lastOpen, setLastOpen] = useState<HomeMeal | null>(null)
+  if (listed && listed !== lastOpen) setLastOpen(listed)
+  const open = listed ?? (openId && lastOpen?.id === openId ? lastOpen : null)
+  useEffect(() => {
+    if (demo) return
+    keep('home', openId || adding ? { group: groupId, openId, adding, name, status } : null)
+    doing(openId ? 'Home, a recipe is open' : adding ? 'Home, adding a meal' : 'Home')
+  }, [demo, groupId, openId, adding, name, status])
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -183,7 +201,8 @@ export function HomeTab({
         const cook = await logCook(meal, true)
         if (cook) meal = { ...meal, home_meal_cooks: [cook] }
       }
-      setMeals((current) => [meal, ...current])
+      // (the live update may have brought it in already)
+      setMeals((current) => [meal, ...current.filter((m) => m.id !== meal.id)])
       track('home_meal_added', { status })
       haptic('success')
       setName('')

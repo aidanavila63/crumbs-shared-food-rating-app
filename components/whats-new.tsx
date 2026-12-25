@@ -7,6 +7,16 @@ export type WhatsNewEntry = { id: string; date: string; lines: string[] }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-12-r166',
+    date: 'December 25, 2026',
+    lines: [
+      'If your phone restarts Crumbs, it opens on the screen you were on, with the recipe you were typing',
+      'Unsaved recipe changes are kept on your phone until you save or cancel',
+      'Adding a photo uses far less memory',
+      'Settings lists recent restarts and what ended them',
+    ],
+  },
+  {
     id: '2026-12-r165',
     date: 'December 25, 2026',
     lines: [

@@ -4,6 +4,7 @@ import { BlockedCard } from './block-button'
 import { CalendarLink } from './calendar-link'
 import { BirthdayField } from './birthday-field'
 import { buildLabel } from './site-notice'
+import { WHY, restarts } from '@/lib/restarts'
 import { useState } from 'react'
 import { FileUp, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
@@ -78,6 +79,7 @@ export function SettingsPanel({
   onReload?: () => void
 }) {
   const [guide, setGuide] = useState(false)
+  const [recent] = useState(() => (typeof window === 'undefined' ? [] : restarts()))
   const [tour, setTour] = useState(false)
   const prefs = useMotionPrefs()
   const theme = useThemePrefs()
@@ -523,6 +525,24 @@ export function SettingsPanel({
       </button>
       <LegalLinks />
       <p className="text-center text-xs text-muted-foreground">Crumbs version {buildLabel()}</p>
+      {recent.length > 0 && (
+        <details className="surface text-sm">
+          <summary className="font-semibold">Recent restarts on this phone</summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {recent.map((r) => (
+              <li key={r.at}>
+                <span className="block font-semibold">
+                  {new Date(r.at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                </span>
+                <span className="block text-muted-foreground">{WHY[r.why]}</span>
+                <span className="block text-muted-foreground">
+                  {r.doing} · {r.build}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   )
 }

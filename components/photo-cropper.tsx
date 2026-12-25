@@ -2,10 +2,14 @@
 // Crop a photo before it's saved: drag to move, pinch or use the slider to zoom. A faint outline
 // shows exactly what will be visible (the rest is dimmed). The result is a small JPEG, which also
 // keeps photo storage low.
+import { freeCanvas } from '@/lib/photos'
 import { useEffect, useRef, useState } from 'react'
 import { Overlay } from './overlay'
 
 type View = { x: number; y: number; zoom: number }
+
+/** Longest side of the copy you crop from: sharp enough even zoomed in. */
+const WORK_SIZE = 2600
 
 export function PhotoCropper({
   file,
@@ -26,7 +30,7 @@ export function PhotoCropper({
   onDone: (blob: Blob) => void
   onCancel: () => void
 }) {
-  const [img, setImg] = useState<ImageBitmap | null>(null)
+  const [img, setImg] = useState<HTMLCanvasElement | null>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [view, setView] = useState<View>({ x: 0, y: 0, zoom: 1 })
   const [busy, setBusy] = useState(false)
@@ -37,14 +41,32 @@ export function PhotoCropper({
 
   useEffect(() => {
     let cancelled = false
-    const u = URL.createObjectURL(file)
-    setUrl(u)
+    let shown: string | null = null
+    const canvas = document.createElement('canvas')
+    // Round 166: work on a smaller copy and let the full photo go at once. The whole photo used to
+    // stay in memory (up to ~190 MB for a 48 MP one), enough for an iPhone to restart the app.
     createImageBitmap(file, { imageOrientation: 'from-image' })
-      .then((bitmap) => !cancelled && setImg(bitmap))
-      .catch(() => onCancel())
+      .then(async (bitmap) => {
+        const fit = Math.min(1, WORK_SIZE / Math.max(bitmap.width, bitmap.height))
+        if (!cancelled) {
+          canvas.width = Math.round(bitmap.width * fit)
+          canvas.height = Math.round(bitmap.height * fit)
+          canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+        }
+        bitmap.close?.()
+        if (cancelled) return
+        const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+        if (cancelled) return
+        if (!small) return onCancel()
+        shown = URL.createObjectURL(small)
+        setUrl(shown)
+        setImg(canvas)
+      })
+      .catch(() => !cancelled && onCancel())
     return () => {
       cancelled = true
-      URL.revokeObjectURL(u)
+      if (shown) URL.revokeObjectURL(shown)
+      freeCanvas(canvas)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file])
@@ -134,6 +156,7 @@ export function PhotoCropper({
     canvas.toBlob(
       (blob) => {
         setBusy(false)
+        freeCanvas(canvas)
         if (blob) onDone(blob)
       },
       'image/jpeg',

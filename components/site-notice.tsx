@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { haptic } from '@/lib/motion'
 import { updateAction } from '@/lib/update-policy'
+import { reloading } from '@/lib/restarts'
 
 const LOOK_EVERY = 5 * 60_000
 // Round 165 (Aidan: the whole app reloads while he's using it): a newer version may reload the app by
@@ -15,6 +16,7 @@ const SAVED_KEY = 'crumbs-saved-build'
 
 /** Refresh to the newest version, waiting for the network (not the saved copy; see sw.js). */
 export function refreshToNewest() {
+  reloading('update')
   try {
     sessionStorage.setItem(AUTO_KEY, String(Date.now()))
   } catch {}

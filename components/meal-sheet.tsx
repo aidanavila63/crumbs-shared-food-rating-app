@@ -14,6 +14,8 @@ import { isPersonal, orderSpaces } from '@/lib/spaces'
 import { listEmoji } from '@/lib/group-look'
 import { dishAverage } from '@/lib/stats'
 import { haptic } from '@/lib/motion'
+import { TYPED_FOR, keep, kept } from '@/lib/resume'
+import { doing } from '@/lib/restarts'
 import {
   CUISINES,
   MEAL_KINDS,
@@ -92,7 +94,6 @@ export function MealSheet({
   const fromElsewhere = !demo && sharedIn(meal, groupId)
   const myRole = members.find((m) => m.id === userId)?.role
   const canTakeOut = fromElsewhere && !editable && (myRole === 'owner' || myRole === 'admin')
-  const [mode, setMode] = useState<Mode>(hasRecipe ? 'read' : 'log')
   // Groups this recipe is shared with (only its owner sees the full list).
   const [shares, setShares] = useState<string[] | null>(null)
   useEffect(() => {
@@ -163,7 +164,13 @@ export function MealSheet({
     cook: meal.cook_minutes ? String(meal.cook_minutes) : '',
     notes: meal.notes ?? '',
   })
-  const [draft, setDraft] = useState(startDraft)
+  // Round 166: what you type is kept on this phone until you save or cancel, so nothing is lost if
+  // the phone restarts Crumbs or you close the recipe by accident.
+  const typedKey = `meal-${meal.id}`
+  const keptDraft = () => (demo || !editable ? null : kept<ReturnType<typeof startDraft>>(typedKey, TYPED_FOR))
+  const [draft, setDraft] = useState(() => ({ ...startDraft(), ...keptDraft() }))
+  const [restored] = useState(() => !!keptDraft())
+  const [mode, setMode] = useState<Mode>(() => (keptDraft() ? 'edit' : hasRecipe ? 'read' : 'log'))
   const set = (changes: Partial<ReturnType<typeof startDraft>>) =>
     setDraft((d) => ({ ...d, ...changes }))
   const dirty =
@@ -178,6 +185,12 @@ export function MealSheet({
     numberOrNull(draft.cook, 2880) !== (meal.cook_minutes ?? null) ||
     (draft.notes.trim() || null) !== (meal.notes ?? null) ||
     ingredientReady(draft.next)
+
+  useEffect(() => {
+    if (demo || mode !== 'edit') return
+    doing('Home, editing a recipe')
+    keep(typedKey, dirty ? draft : null)
+  }, [demo, mode, dirty, draft, typedKey])
 
   const [cooked, setCooked] = useState(false)
   async function save(changes: Partial<HomeMeal>) {
@@ -249,6 +262,7 @@ export function MealSheet({
     })
     if (!ok) return
     haptic('success')
+    keep(typedKey, null)
     toast.success('Recipe saved')
     setDraft({ ...startDraft(), ingredients, next: blank() })
     setMode('read')
@@ -340,7 +354,7 @@ export function MealSheet({
             onClick={() => {
               if (m === mode) return
               haptic('tap')
-              if (m === 'edit') setDraft(startDraft())
+              if (m === 'edit') setDraft({ ...startDraft(), ...keptDraft() })
               setMode(m)
             }}
           >
@@ -597,6 +611,9 @@ export function MealSheet({
 
       {mode === 'edit' && (
         <div key="edit" className="rise-panel mt-5 flex flex-col gap-5">
+          {restored && dirty && (
+            <p className="next-time-note text-sm">Your unsaved changes are back. Save recipe to keep them, or Cancel.</p>
+          )}
           <input
             className="field"
             aria-label="Name"
@@ -748,6 +765,7 @@ export function MealSheet({
             <button
               className="secondary flex-1"
               onClick={() => {
+                keep(typedKey, null)
                 setDraft(startDraft())
                 setMode(hasRecipe ? 'read' : 'log')
               }}

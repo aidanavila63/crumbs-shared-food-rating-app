@@ -174,7 +174,7 @@ export function cacheGroup(groupId: string, data: Record<string, unknown>, { for
 export function forgetCopies() {
   lastSaved.clear()
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith('crumbs-cache-')) localStorage.removeItem(key)
+    for (const key of Object.keys(localStorage)) if (/^crumbs-(cache|resume)-/.test(key)) localStorage.removeItem(key)
   } catch {}
   return openDb().then((db) => {
     if (!db) return

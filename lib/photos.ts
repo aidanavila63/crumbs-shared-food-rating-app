@@ -48,6 +48,12 @@ export function pathFromUrl(url?: string | null, r2Base = process.env.NEXT_PUBLI
   return base && url.startsWith(`${base}/`) ? `${R2_PREFIX}${url.slice(base.length + 1)}` : null
 }
 
+/** iPhones keep a canvas's memory until it's emptied (Round 166). */
+export function freeCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0
+  canvas.height = 0
+}
+
 /** Shrinks a phone photo to at most `max` pixels on the long side (and fixes its rotation). */
 export async function shrinkImage(file: File | Blob, max = 1280, quality = 0.82): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -59,7 +65,7 @@ export async function shrinkImage(file: File | Blob, max = 1280, quality = 0.82)
   bitmap.close?.()
   return new Promise((resolve, reject) =>
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('Could not read that photo'))),
+      (blob) => (freeCanvas(canvas), blob ? resolve(blob) : reject(new Error('Could not read that photo'))),
       'image/jpeg',
       quality,
     ),

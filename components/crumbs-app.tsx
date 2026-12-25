@@ -40,7 +40,9 @@ import { haptic, motionAllowed, useMotionPrefs } from '@/lib/motion'
 import { distanceKm } from '@/lib/stats'
 import { useUserLocation } from '@/lib/use-user-location'
 import { cleanCode, invitePath, isJoinCode, pendingInvite } from '@/lib/invite'
-import { SiteNotice } from './site-notice'
+import { BUILD_ID, SiteNotice } from './site-notice'
+import { PLACE_FOR, keep, kept } from '@/lib/resume'
+import { doing, watchRestarts, type Restart } from '@/lib/restarts'
 import { ConsentScreen, useConsentNeeded } from './consent-screen'
 import { FromPicker } from './from-picker'
 import { useGrow } from '@/lib/use-grow'
@@ -275,6 +277,24 @@ function CrumbsShell() {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.demo, data.group?.id, data.user?.id])
+  // Round 166: note how the last visit ended; one the phone stopped on screen goes to the error log
+  const [ended, setEnded] = useState<Restart | null>(null)
+  useEffect(() => {
+    if (data.demo) return
+    const watch = watchRestarts(BUILD_ID)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEnded(watch.ended)
+    return watch.stop
+  }, [data.demo])
+  useEffect(() => {
+    if (!ended || ended.why !== 'screen' || !data.v4 || !data.user?.id) return
+    data.supabase
+      .from('client_errors')
+      .insert({ user_id: data.user.id, message: `Restarted by the phone: ${ended.doing} (${ended.build})`.slice(0, 500), stack: null, url: '/' })
+      .then(() => {})
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEnded(null)
+  }, [ended, data.v4, data.user?.id, data.supabase])
   // #110 Send a few browser errors to the admin error log (only once the table exists).
   useEffect(() => {
     if (data.demo || !data.v4 || !data.user?.id) return
@@ -301,7 +321,19 @@ function CrumbsShell() {
       OLD_TABS[saved] ?? (tabs.some((item) => item.id === saved) ? (saved as Tab) : 'Places')
     if (next !== 'Places') setTabState(next)
     if (saved === 'Lists') setPlacesView('lists')
+    // Round 166: the phone restarted Crumbs a moment ago: back to the same screen
+    const view = kept<{ tab: Tab; placesView: 'places' | 'lists' | 'home' }>('view', PLACE_FOR)
+    if (!view || inTry()) return
+    if (tabs.some((item) => item.id === view.tab)) setTabState(view.tab)
+    if (['places', 'lists', 'home'].includes(view.placesView)) setPlacesView(view.placesView)
   }, [])
+  const viewRead = useRef(false)
+  useEffect(() => {
+    // (the first run is before the saved screen is put back)
+    if (viewRead.current) keep('view', { tab, placesView })
+    viewRead.current = true
+    if (tab !== 'Places' || placesView !== 'home') doing(tab === 'Places' ? placesView : tab)
+  }, [tab, placesView])
   const [hub, setHub] = useState<HubPage[]>([])
   const [switching, setSwitching] = useState(false)
   // Each tab keeps its own scroll spot; tapping the tab you're on goes back to the top.
@@ -384,7 +416,7 @@ function CrumbsShell() {
   // reopens what you had open, like the tab above, so Back lands where you left.
   useLayoutEffect(() => {
     try {
-      const open = JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? 'null') as SavedOpen | null
+      const open = (JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? 'null') ?? (inTry() ? null : kept('open', PLACE_FOR))) as SavedOpen | null
       if (open && Date.now() - open.at < 60 * 60 * 1000) {
         if (open.hub?.length) setHub(open.hub)
         if (open.place) setSelectedId(open.place)
@@ -393,8 +425,10 @@ function CrumbsShell() {
   }, [])
   useEffect(() => {
     try {
+      if (!data.demo && (selectedId || hub.length)) doing(selectedId ? 'A place is open' : `Profile, ${hub.at(-1)}`)
       const open: SavedOpen = { hub: hub.filter((page) => page !== 'whatsnew'), place: selectedId, at: Date.now() }
       sessionStorage.setItem(OPEN_KEY, JSON.stringify(open))
+      keep('open', open.hub.length || open.place ? open : null)
     } catch {}
   }, [hub, selectedId])
   const userId = data.user?.id
