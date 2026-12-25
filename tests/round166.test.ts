@@ -33,3 +33,18 @@ test('restarts: tells the phone stopping Crumbs from ordinary opens', async () =
   assert.equal(howItEnded({ ...last, left: true }, 2000, 'reload')?.why, 'page')
   assert.equal(howItEnded({ ...last, left: true }, 2000, 'back_forward'), null)
 })
+
+test('drafts: lists the recipes with something unsaved, skipping old ones', async () => {
+  const { keptUnder } = await import('../lib/resume.ts')
+  const now = Date.now()
+  const real = (globalThis as any).localStorage
+  const rows: Record<string, string> = {
+    'crumbs-resume-meal-a': JSON.stringify({ at: now, value: { name: 'x' } }),
+    'crumbs-resume-meal-b': JSON.stringify({ at: now - 5000, value: { name: 'y' } }),
+    'crumbs-resume-note-a': JSON.stringify({ at: now, value: 'hi' }),
+  }
+  const fake = { getItem: (k: string) => rows[k] ?? null, removeItem: (k: string) => void delete rows[k] }
+  ;(globalThis as any).localStorage = Object.assign(Object.create(fake), rows)
+  assert.deepEqual(keptUnder('meal-', 1000), ['a'])
+  ;(globalThis as any).localStorage = real
+})

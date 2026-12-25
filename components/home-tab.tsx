@@ -1,6 +1,6 @@
 'use client'
 // #77 Home cooking: meals you make yourselves, kept apart from restaurants.
-import { PLACE_FOR, keep, kept } from '@/lib/resume'
+import { PLACE_FOR, TYPED_FOR, keep, kept, keptUnder } from '@/lib/resume'
 import { doing } from '@/lib/restarts'
 import { MotionList } from './motion-list'
 import { Gatherings } from './gatherings'
@@ -115,12 +115,21 @@ export function HomeTab({
     return saved?.group === groupId ? saved : null
   })
   const [adding, setAdding] = useState(!!back?.adding)
-  const [name, setName] = useState(back?.name ?? '')
+  const [name, setName] = useState(() => back?.name || (demo ? '' : (kept<string>('new-meal', TYPED_FOR) ?? '')))
   const [status, setStatus] = useState<HomeMeal['status']>(back?.status ?? 'Cooked')
   const [busy, setBusy] = useState(false)
   const [openId, setOpenId] = useState<string | null>(back?.openId ?? null)
   // #123 search your meals and recipes shared on Crumbs
   const [query, setQuery] = useState('')
+  // Round 168: recipes with changes you haven't saved say so in the list
+  const [drafts, setDrafts] = useState<string[]>([])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!demo && !openId) setDrafts(keptUnder('meal-', TYPED_FOR))
+  }, [demo, openId])
+  useEffect(() => {
+    if (!demo) keep('new-meal', name.trim() ? name : null)
+  }, [demo, name])
   const listed = meals.find((meal) => meal.id === openId) ?? null
   // An answer that left before the recipe was saved can miss it for a moment: keep it open anyway.
   const [lastOpen, setLastOpen] = useState<HomeMeal | null>(null)
@@ -455,7 +464,7 @@ export function HomeTab({
                           <PhotoCard
                             key={meal.id}
                             title={meal.name}
-                            sub={[meal.kind, meal.cuisine].filter(Boolean).join(' · ') || undefined}
+                            sub={drafts.includes(meal.id) ? 'Draft not saved' : [meal.kind, meal.cuisine].filter(Boolean).join(' · ') || undefined}
                             path={meal.photo_path}
                             seed={meal.name}
                             onClick={() => setOpenId(meal.id)}
@@ -473,6 +482,7 @@ export function HomeTab({
                           const last = lastCooked(meal)
                           const made = meal.home_meal_cooks.length
                           const extra = [
+                            drafts.includes(meal.id) ? 'Draft not saved' : null,
                             meal.verdict === 'again'
                               ? '👍 Make again'
                               : meal.verdict === 'never'

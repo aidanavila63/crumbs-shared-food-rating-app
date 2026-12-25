@@ -27,3 +27,16 @@ export function kept<T>(key: string, maxAge: number, now = Date.now()): T | null
     return null
   }
 }
+
+/** Everything still kept under `prefix` ("meal-" → the ids of recipes with unsaved changes). */
+export function keptUnder(prefix: string, maxAge: number): string[] {
+  try {
+    return Object.keys(localStorage)
+      .filter((key) => key.startsWith(RESUME + prefix))
+      .map((key) => key.slice(RESUME.length))
+      .filter((key) => kept(key, maxAge) !== null)
+      .map((key) => key.slice(prefix.length))
+  } catch {
+    return []
+  }
+}

@@ -138,7 +138,12 @@ export function MealSheet({
     onRemoved?.()
   }
   const mine = meal.home_meal_ratings.find((r) => r.user_id === userId)
-  const [note, setNote] = useState(mine?.notes ?? '')
+  // Round 168: a note you haven't saved yet is kept too (it saves with the stars)
+  const noteKey = `note-${meal.id}`
+  const [note, setNote] = useState(() => (demo ? null : kept<string>(noteKey, TYPED_FOR)) ?? mine?.notes ?? '')
+  useEffect(() => {
+    if (!demo) keep(noteKey, note.trim() === (mine?.notes ?? '') ? null : note)
+  }, [demo, noteKey, note, mine?.notes])
   const avg = mealAverage(meal)
   const link = safeUrl(meal.recipe_url)
   const photo = photoUrl(meal.photo_path)
@@ -612,7 +617,7 @@ export function MealSheet({
       {mode === 'edit' && (
         <div key="edit" className="rise-panel mt-5 flex flex-col gap-5">
           {restored && dirty && (
-            <p className="next-time-note text-sm">Your unsaved changes are back. Save recipe to keep them, or Cancel.</p>
+            <p className="next-time-note text-sm">Your draft is back. Save recipe to keep it, or Cancel to drop it.</p>
           )}
           <input
             className="field"
@@ -776,6 +781,9 @@ export function MealSheet({
               Save recipe
             </button>
           </div>
+          {dirty && !demo && (
+            <p role="status" className="m-0 text-center text-xs text-muted-foreground">Draft kept on this phone</p>
+          )}
 
           <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
             <span className="text-sm font-semibold">Photo</span>

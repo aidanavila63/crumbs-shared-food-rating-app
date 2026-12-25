@@ -2,7 +2,7 @@
 
 ## Current state (Dec 25 — read this first)
 - **Live:** Rounds 1–161 and 165 (`main` at `1eb5069`, pushed Dec 25). 162–164 were never pushed; 165 replaces them, don't apply them.
-- **Rounds 166–167 (one patch, no SQL):** 166 puts you back after a restart, photo memory, a record of restarts. 167 is the finish-and-motion pass.
+- **Rounds 166–168 (pushed together, no SQL):** 166 puts you back after a restart, photo memory, a record of restarts. 167 is the finish-and-motion pass. **Round 168** (same push): recipe drafts.
 - **Next:** testing 155–159 and 165 on his phone; #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418, 419, 421, 423, #361 Crumbs Crawl. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging. His to-do list with steps: https://claude.ai/artifact/XhoSk9fB6NEZX1ZgFSXuHN · public rollout plan (launch blockers L1–L14): https://claude.ai/artifact/5juBtWZQZ7c1Wm5MVeD748
 
 ## Earlier state (Nov 17)
@@ -1738,3 +1738,12 @@ Aidan: "I would like it to be flawless, clean, and add animations when needed an
 - Lighter on the phone: sheets dim the page instead of blurring it, and loading blocks pulse instead of repainting a moving gradient. Both use less graphics memory, which also matters for the restarts in 166.
 **Checks:** unit tests 375 pass (new `tests/round167.test.ts`); typecheck; eslint 0 errors (53 warnings, none new); smoke test; the script above finds nothing left except "Mediterranean" touching its square's edge at 320 px and links inside sentences; list motion and the sheet pull tested with animations on and off; Round 165's reload checks and Round 166's crash test again.
 **Not verified:** on his iPhone: how the motion feels, pulling a sheet down, and fold-out rows (they simply open on older iOS).
+
+## Round 168 - Recipe drafts (Dec 25, Claude)
+No SQL. Pushed with Rounds 166 and 167.
+Aidan: "after something is added on the recipes it will keep or save as a draft so it doesn't get lost if it refreshes."
+- Round 166 already kept what's typed on a recipe's Edit tab. Now everything typed is covered: the name in "Add a meal" (7 days, was 15 minutes) and the note on the Log tab too.
+- It shows: "Draft kept on this phone" under Save recipe while there's something unsaved, "Draft not saved" on the recipe in Home (`keptUnder` in `lib/resume.ts`), and "Your draft is back" when it reopens.
+- Drafts last 7 days, until Save recipe or Cancel. They stay on that phone: another device or your group doesn't see them. Signing out clears them. Photos, diet and spice save straight away as before.
+**Checks:** unit tests 376 pass; typecheck; eslint 0 errors (53 warnings, none new); smoke test; in Chrome with the fake backend: every field on the Edit tab, two ingredients (one not added yet), the note and a half-typed name came back after a restart, and saving cleared the draft.
+**Not verified:** on his iPhone.

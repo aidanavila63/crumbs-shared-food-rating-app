@@ -11,7 +11,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     date: 'December 25, 2026',
     lines: [
       'If your phone restarts Crumbs, it opens on the screen you were on, with the recipe you were typing',
-      'Unsaved recipe changes are kept on your phone until you save or cancel',
+      'Recipes keep a draft as you type, for 7 days or until you save or cancel. The recipe says “Draft not saved” in Home',
       'Adding a photo uses far less memory',
       'Settings lists recent restarts and what ended them',
       'Pull a sheet down by its handle to close it',
