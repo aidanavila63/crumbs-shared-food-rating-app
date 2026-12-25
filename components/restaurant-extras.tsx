@@ -60,7 +60,7 @@ export function RestaurantExtras({
             {new Date(e.event_at).toLocaleDateString(undefined, { month: 'short' })}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-bold uppercase tracking-wider text-primary">Coming up</span>
+            <span className="section-label block text-primary">Coming up</span>
             <span className="block font-semibold">{e.title}</span>
             <span className="block text-xs text-muted-foreground">
               {new Date(e.event_at).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}

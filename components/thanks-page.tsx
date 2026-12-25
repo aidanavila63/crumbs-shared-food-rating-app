@@ -77,7 +77,7 @@ export function ThanksPage({ data }: { data: PublicRestaurant }) {
       <header className="flex flex-col items-center gap-3 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {logo && <img src={logo} alt="" className="size-16 rounded-2xl object-cover" />}
-        <p className="m-0 text-sm font-semibold uppercase tracking-[0.14em] text-primary">Thanks for coming</p>
+        <p className="section-label m-0 text-primary">Thanks for coming</p>
         <h1 className="m-0 font-serif text-4xl leading-tight">{data.name}</h1>
       </header>
 

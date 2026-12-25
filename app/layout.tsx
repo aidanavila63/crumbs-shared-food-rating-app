@@ -64,11 +64,17 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // suppressHydrationWarning: the early script below sets data-theme/accent/motion before React loads.
-    <html lang="en" suppressHydrationWarning>
+    // The font variables belong on <html>: the theme's --font-sans / --font-serif are worked out there,
+    // so on <body> they came out empty and the app fell back to Times (Round 165).
+    <html
+      lang="en"
+      className={`${figtree.variable} ${youngSerif.variable} ${fredoka.variable} ${readable.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: EARLY_PREFS_SCRIPT }} />
       </head>
-      <body className={`${figtree.variable} ${youngSerif.variable} ${fredoka.variable} ${readable.variable}`}>
+      <body>
         {children}
         <OfflineBanner />
         <ThemeColor />

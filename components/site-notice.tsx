@@ -4,15 +4,14 @@
 // when Crumbs comes back to the screen (at most every few minutes).
 import { useEffect, useState } from 'react'
 import { haptic } from '@/lib/motion'
+import { updateAction } from '@/lib/update-policy'
 
 const LOOK_EVERY = 5 * 60_000
-// Round 91 (Aidan: "occasionally stuck on an old version"): a phone can open Crumbs from its saved
-// copy (weak signal) or keep it open in the background for days. When a newer version is live,
-// Crumbs now refreshes by itself at a safe moment — right after opening, before you've touched
-// anything, or when you come back after 10+ minutes away — and otherwise shows the button.
-const OPENED_GRACE = 15_000
-const AWAY_LONG = 10 * 60_000
+// Round 165 (Aidan: the whole app reloads while he's using it): a newer version may reload the app by
+// itself only while it is still opening (lib/update-policy.ts). After that Crumbs only shows the
+// button; the next open uses the new version by itself.
 const AUTO_KEY = 'crumbs-auto-update'
+const SAVED_KEY = 'crumbs-saved-build'
 
 /** Refresh to the newest version, waiting for the network (not the saved copy; see sw.js). */
 export function refreshToNewest() {
@@ -22,13 +21,24 @@ export function refreshToNewest() {
   window.location.replace('/?update=1')
 }
 
-/** At most once every 2 minutes, so a phone that keeps getting the old copy can't loop. */
-function mayAutoRefresh() {
+/** How long since this phone last reloaded for an update (0 when that can't be kept: never reload). */
+function sinceAuto() {
   try {
-    return Date.now() - Number(sessionStorage.getItem(AUTO_KEY) ?? 0) > 120_000
+    return Date.now() - Number(sessionStorage.getItem(AUTO_KEY) ?? 0)
   } catch {
-    return false
+    return 0
   }
+}
+
+/** Running the newest version: keep the copy saved on the phone the same, once per version (163). */
+function keepSavedCopy() {
+  try {
+    if (localStorage.getItem(SAVED_KEY) === BUILD_ID) return
+    const worker = navigator.serviceWorker?.controller
+    if (!worker) return
+    worker.postMessage({ type: 'crumbs-save' })
+    localStorage.setItem(SAVED_KEY, BUILD_ID)
+  } catch {}
 }
 export const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? 'local'
 
@@ -54,37 +64,57 @@ export function SiteNotice({ supabase, demo }: { supabase: any; demo: boolean })
 
   useEffect(() => {
     if (demo) return
-    let last = 0
-    const opened = Date.now()
+    let lookedNotice = 0
+    let lookedVersion = 0
+    const opened = Date.now() - performance.now()
     let touched = false
-    let hiddenAt = 0
+    let left = false
     const touch = () => {
       touched = true
     }
     window.addEventListener('pointerdown', touch, { once: true })
     window.addEventListener('keydown', touch, { once: true })
-    const look = async () => {
-      if (document.visibilityState !== 'visible') {
-        hiddenAt = Date.now()
-        return
-      }
-      const backAfterLong = hiddenAt > 0 && Date.now() - hiddenAt >= AWAY_LONG
-      hiddenAt = 0
-      if (!backAfterLong && Date.now() - last < LOOK_EVERY) return
-      last = Date.now()
-      const { data } = await supabase.from('site_settings').select('key,value')
-      setNotice((data ?? []).find((r: any) => r.key === 'notice')?.value ?? null)
-      setPause((data ?? []).find((r: any) => r.key === 'pause')?.value ?? null)
-      if (BUILD_ID === 'local') return
+    // The version check runs on its own, so a slow database can't push it past the opening.
+    const version = async (now = false) => {
+      if (BUILD_ID === 'local' || (!now && Date.now() - lookedVersion < LOOK_EVERY)) return
+      lookedVersion = Date.now()
       const live = await fetch('/api/version', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null)
-      if (live?.build && live.build !== 'local' && live.build !== BUILD_ID) {
-        const justOpened = !touched && Date.now() - opened < OPENED_GRACE
-        if ((justOpened || backAfterLong) && mayAutoRefresh()) return refreshToNewest()
-        setUpdate(true)
-      }
+      if (!live?.build) return
+      const action = updateAction({
+        live: live.build,
+        mine: BUILD_ID,
+        sinceOpen: Date.now() - opened,
+        touched,
+        leftSinceOpen: left,
+        sinceAuto: sinceAuto(),
+      })
+      if (action === 'reload') refreshToNewest()
+      else if (action === 'offer') setUpdate(true)
+      else if (live.build === BUILD_ID) keepSavedCopy()
     }
+    const notices = async () => {
+      if (Date.now() - lookedNotice < LOOK_EVERY) return
+      lookedNotice = Date.now()
+      const { data, error } = await supabase.from('site_settings').select('key,value')
+      if (error) return
+      setNotice((data ?? []).find((r: any) => r.key === 'notice')?.value ?? null)
+      setPause((data ?? []).find((r: any) => r.key === 'pause')?.value ?? null)
+    }
+    const look = () => {
+      if (document.visibilityState !== 'visible') {
+        left = true
+        return
+      }
+      version()
+      notices()
+    }
+    // sw.js: opened from the saved copy, and the fresh one has arrived since
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'crumbs-fresh') version(true)
+    }
+    navigator.serviceWorker?.addEventListener('message', onMessage)
     look()
     try {
       setHidden(sessionStorage.getItem('crumbs-notice-hidden'))
@@ -92,6 +122,7 @@ export function SiteNotice({ supabase, demo }: { supabase: any; demo: boolean })
     document.addEventListener('visibilitychange', look)
     return () => {
       document.removeEventListener('visibilitychange', look)
+      navigator.serviceWorker?.removeEventListener('message', onMessage)
       window.removeEventListener('pointerdown', touch)
       window.removeEventListener('keydown', touch)
     }
@@ -130,7 +161,7 @@ export function SiteNotice({ supabase, demo }: { supabase: any; demo: boolean })
             refreshToNewest()
           }}
         >
-          Update ready — tap to refresh
+          Update ready. Tap to refresh
         </button>
       )}
     </>

@@ -87,7 +87,7 @@ export function CommunityMenu({
         return (
           <div key={dish.id} className="flex flex-col">
             {heading && (
-              <p className="mt-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <p className="section-label mt-1">
                 {COURSE[heading]}
               </p>
             )}

@@ -31,16 +31,19 @@ export function OfflineBanner() {
     }
   }, [])
   if (!offline && !waiting && !photos) return null
-  const extra = photos ? `, ${photos} photo${photos === 1 ? '' : 's'}` : ''
+  const parts = [
+    waiting ? `${waiting} log${waiting === 1 ? '' : 's'}` : null,
+    photos ? `${photos} photo${photos === 1 ? '' : 's'}` : null,
+  ].filter(Boolean)
+  // Round 165: a small pill above the tab bar. The old banner covered the group name, the menu and
+  // your profile for as long as there was no signal.
   return (
-    <div
-      role="status"
-      className={`fixed inset-x-0 top-0 z-[60] px-4 py-2 text-center text-sm font-semibold text-white ${offline ? 'bg-destructive' : 'bg-primary'}`}
-      style={{ paddingTop: 'calc(8px + env(safe-area-inset-top))' }}
-    >
+    <div role="status" className="offline-pill">
       {offline
-        ? `You're offline. Visits and photos are sent when you're back${waiting || photos ? ` (${waiting} waiting${extra})` : ''}; other changes are kept as drafts to review.`
-        : `Sending ${waiting ? `${waiting} saved log${waiting === 1 ? '' : 's'}` : ''}${waiting && photos ? ' and ' : ''}${photos ? `${photos} photo${photos === 1 ? '' : 's'}` : ''}…`}
+        ? parts.length
+          ? `No signal. ${parts.join(' and ')} waiting to send`
+          : 'No signal. Changes are kept on this phone'
+        : `Sending ${parts.join(' and ')}…`}
     </div>
   )
 }

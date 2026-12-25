@@ -1544,7 +1544,7 @@ export function PlaceSheet({
                 course && (
                   <h4
                     key={`h-${course}`}
-                    className="mt-1 text-sm font-bold uppercase tracking-wide text-muted-foreground"
+                    className="section-label mt-1"
                   >
                     {COURSE_LABEL[course]}
                   </h4>

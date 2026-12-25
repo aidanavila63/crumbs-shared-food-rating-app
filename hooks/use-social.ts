@@ -162,7 +162,12 @@ export function useSocialStore({
         apply(setActivity as any, 80, true),
       )
       .subscribe()
+    const quietly = () => {
+      load()
+    }
+    window.addEventListener('crumbs:refresh', quietly)
     return () => {
+      window.removeEventListener('crumbs:refresh', quietly)
       supabase.removeChannel(channel)
     }
   }, [demo, enabled, groupId, load, supabase])

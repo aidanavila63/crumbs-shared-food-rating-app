@@ -114,7 +114,7 @@ export function ContributionsCard({
           {tier.emoji}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="section-label">
             Building Crumbs
           </p>
           <p className="font-serif text-2xl font-bold">{tier.name}</p>

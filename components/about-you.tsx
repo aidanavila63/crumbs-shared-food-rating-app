@@ -7,10 +7,26 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { MONTHS, birthdayValue } from '@/lib/birthday'
 import { haptic } from '@/lib/motion'
+import { isOffline } from '@/lib/offline-drafts'
 import { OnGroup, OnboardPage, TopPill } from './onboarding'
 
 /** Accounts made from this day on get the screen; everyone else can add a birthday in Settings. */
 const SINCE = '2026-11-28'
+
+/** Round 165: once answered, this phone remembers, so opening Crumbs doesn't wait to ask again. */
+const KNOWN = 'crumbs-about-done'
+const known = (userId: string) => {
+  try {
+    return localStorage.getItem(KNOWN) === userId
+  } catch {
+    return false
+  }
+}
+const remember = (userId: string) => {
+  try {
+    localStorage.setItem(KNOWN, userId)
+  } catch {}
+}
 
 type Me = { display_name: string | null; birthday: string | null }
 
@@ -18,6 +34,12 @@ export function useAboutYou(supabase: any, userId: string | undefined, demo: boo
   const [state, setState] = useState<{ needed: boolean | null; me: Me | null }>({ needed: demo ? false : null, me: null })
   useEffect(() => {
     if (demo || !userId) return
+    // answered before, or no signal (it can wait): never hold up opening the app
+    if (known(userId) || isOffline()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setState({ needed: false, me: null })
+      return
+    }
     let live = true
     supabase
       .from('profiles')
@@ -28,7 +50,9 @@ export function useAboutYou(supabase: any, userId: string | undefined, demo: boo
         if (!live) return
         // before the Round 150 SQL (no column): never block anyone
         if (error || !data) return setState({ needed: false, me: null })
-        setState({ needed: !data.about_asked_at && String(data.created_at ?? '') >= SINCE, me: data })
+        const needed = !data.about_asked_at && String(data.created_at ?? '') >= SINCE
+        if (!needed) remember(userId)
+        setState({ needed, me: data })
       })
     return () => {
       live = false

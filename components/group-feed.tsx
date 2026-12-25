@@ -231,7 +231,7 @@ export function MemoriesCard({
       })}
       {marks.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="section-label">
             Milestones
           </p>
           {marks.map(({ place, visit }) => (

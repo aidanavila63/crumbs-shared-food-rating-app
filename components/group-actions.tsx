@@ -160,6 +160,7 @@ export function GroupActions({
                   setOpen(null)
                   onLeft?.(id)
                 }}
+                onReload={onReload}
               />
             )}
           </div>

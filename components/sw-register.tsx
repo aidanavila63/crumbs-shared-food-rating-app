@@ -13,14 +13,27 @@ function clearBadge() {
   } catch {}
 }
 
+/** An app left open for days still picks up a newer service worker (Round 163). */
+const LOOK_EVERY = 30 * 60_000
+
 export function SwRegister() {
   useEffect(() => {
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js').catch(() => {})
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})
+    }
+    let looked = Date.now()
+    const onShow = () => {
+      clearBadge()
+      if (document.visibilityState !== 'visible' || Date.now() - looked < LOOK_EVERY) return
+      looked = Date.now()
+      navigator.serviceWorker
+        ?.getRegistration()
+        .then((registration) => registration?.update())
+        .catch(() => {})
     }
     clearBadge()
-    document.addEventListener('visibilitychange', clearBadge)
-    return () => document.removeEventListener('visibilitychange', clearBadge)
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
   }, [])
   return null
 }

@@ -20,6 +20,7 @@ export function LeaveGroup({
   supabase,
   demo,
   onLeft,
+  onReload,
 }: {
   group: Group
   members: Profile[]
@@ -27,6 +28,8 @@ export function LeaveGroup({
   supabase: any
   demo: boolean
   onLeft?: (groupId: string) => void
+  /** the group has a new owner: read it again */
+  onReload?: () => void
 }) {
   const owner = userId === group.created_by
   const others = owner && userId ? heirs(members, userId) : []
@@ -66,7 +69,7 @@ export function LeaveGroup({
     toast.success(`${group.name} is ${name}’s now`)
     if (andLeave) return leave()
     setMode(null)
-    window.location.reload()
+    onReload?.()
   }
 
   async function remove() {

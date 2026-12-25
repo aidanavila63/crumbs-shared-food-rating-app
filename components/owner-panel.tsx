@@ -268,14 +268,22 @@ export function OwnerPanel({ supabase, demo }: { supabase: any; demo: boolean })
             setRound((n) => n + 1)
           }}
         >
-          <OwnerRestaurant id={open.id} supabase={supabase} demo={demo} />
+          <OwnerRestaurant
+            id={open.id}
+            supabase={supabase}
+            demo={demo}
+            onLeft={() => {
+              setOpen(null)
+              setRound((n) => n + 1)
+            }}
+          />
         </Overlay>
       )}
     </div>
   )
 }
 
-function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; demo: boolean }) {
+function OwnerRestaurant({ id, supabase, demo, onLeft }: { id: string; supabase: any; demo: boolean; onLeft: () => void }) {
   const [r, setR] = useState<Restaurant | null>(demo ? demoRestaurant() : null)
   const [menu, setMenu] = useState<MenuDish[]>(demo ? demoMenu() : [])
   const [sections, setSections] = useState<MenuSection[]>(demo ? demoSections() : [])
@@ -583,7 +591,7 @@ function OwnerRestaurant({ id, supabase, demo }: { id: string; supabase: any; de
     { id: 'instagram', group: 'Grow', title: 'Instagram kit', icon: <Camera size={19} />, sub: 'Story pictures: specials, open, closed',
       body: () => <OwnerInstagram restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} /> },
     { id: 'team', group: 'Grow', title: 'Team', icon: <Users size={19} />, sub: 'Who can edit this page',
-      body: () => <OwnerTeam restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} onLeft={() => window.location.reload()} /> },
+      body: () => <OwnerTeam restaurantId={r.id} name={r.name} supabase={supabase} demo={demo} onLeft={onLeft} /> },
     // #302 / #351 (Round 132): owners shape what gets built; tagged Owner in Admin
     { id: 'ideas', group: 'Grow', title: 'Suggest something', icon: <MessageSquarePlus size={19} />, sub: 'What you’d like these tools to do',
       body: () => (

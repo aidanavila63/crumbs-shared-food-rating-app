@@ -6,7 +6,8 @@ import { pendingDeletes } from '@/lib/undoable'
 import { createClient } from '@/lib/supabase'
 import { isDemo } from '@/lib/demo'
 import type { Facts, Hours } from '@/lib/place-info'
-import { cacheGroup, cachedGroup, isNetworkError, isOffline, readCachedGroup } from '@/lib/offline-drafts'
+import { cacheGroup, cachedGroup, forgetCopies, isNetworkError, isOffline, readCachedGroup, savedUser } from '@/lib/offline-drafts'
+import { notInstalled, same, steady } from '@/lib/steady'
 import { MAX_PLACES_LIVE, mergePlaces, placeOfChange } from '@/lib/live-places'
 import { withPrivateSpends, type PrivateSpend } from '@/lib/private-spend'
 import { orderSpaces } from '@/lib/spaces'
@@ -240,6 +241,11 @@ export type List = {
   /** U10 (Round 95): the trip's currency (ISO code, e.g. EUR) */
   currency?: string | null
 }
+
+/** Round 165: other stores (reactions, plans) refresh quietly when they hear this. */
+export const REFRESH_EVENT = 'crumbs:refresh'
+/** Away at least this long (or a change came in meanwhile): refresh quietly on return. */
+const AWAY = 3 * 60_000
 
 const demo = isDemo()
 const demoUser = { id: 'demo-user', email: 'demo@crumbs.test' }
@@ -499,15 +505,32 @@ export function useCrumbsData() {
   useEffect(() => {
     placesRef.current = places
   }, [places])
+  const membersRef = useRef<Profile[]>([])
+  useEffect(() => {
+    membersRef.current = members
+  }, [members])
+  // Round 165: what's on screen belongs to this group. A change to its name or settings is not
+  // another group, so it never starts the loading screen again.
+  const groupId = group?.id ?? null
+  const groupOwner = group?.created_by ?? null
+  const userId: string | null = user?.id ?? null
+  const groupIdRef = useRef<string | null>(null)
+  const loadNumber = useRef(0)
+  const shownNumber = useRef(0)
+  const loadedAt = useRef(0)
+  /** which group's saved copy is on screen */
+  const copyFor = useRef<string | null>(null)
 
   const load = useCallback(async () => {
-    if (demo || !user || !group) return
-    if (!loadedOnce.current) setLoading(true)
+    if (demo || !userId || !groupId) return
+    const number = ++loadNumber.current
+    // the loading outline is only for a group with nothing on screen yet (not even its saved copy)
+    if (!loadedOnce.current && copyFor.current !== groupId) setLoading(true)
     // Everything that only needs the group id goes out together (was 4 round trips in a row).
     const [
       { data: placeRows, error: placesError },
       { data: listRows, error: listsError },
-      { data: memberRows },
+      { data: memberRows, error: membersError },
       meals,
       safeProfiles,
       myProfile,
@@ -519,39 +542,43 @@ export function useCrumbsData() {
         supabase
           .from('places')
           .select(PLACE_SELECT)
-          .eq('group_id', group.id)
+          .eq('group_id', groupId)
           .order('pinned', { ascending: false })
           .order('created_at', { ascending: false }),
-        supabase.from('lists').select('*,list_places(*)').eq('group_id', group.id),
-        supabase.from('group_members').select('*').eq('group_id', group.id),
+        supabase.from('lists').select('*,list_places(*)').eq('group_id', groupId),
+        supabase.from('group_members').select('*').eq('group_id', groupId),
         // Is the v4 database update in? (home_meals only exists after it.)
         supabase
           .from('home_meals')
           .select(
             '*,home_meal_ratings(user_id,score,notes),home_meal_cooks(id,meal_id,cooked_on,cooked_by)',
           )
-          .eq('group_id', group.id)
+          .eq('group_id', groupId)
           .order('created_at', { ascending: false }),
         // Round 75: group-mates' names, photos and the few things the app shows about them come
         // from one database function; your own row comes in full; your saved areas live in a
         // table only you can read; the group's shared locations in another. Each of these is
         // missing until 20261114_audit_fixes.sql has run — then the old way below is used.
-        supabase.rpc('group_profiles', { target_group: group.id }),
-        supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-        supabase.from('private_places').select('areas').eq('user_id', user.id).maybeSingle(),
-        supabase.from('group_locations').select('id,group_id,name,lat,lng,km,created_by').eq('group_id', group.id).order('created_at'),
+        supabase.rpc('group_profiles', { target_group: groupId }),
+        supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+        supabase.from('private_places').select('areas').eq('user_id', userId).maybeSingle(),
+        supabase.from('group_locations').select('id,group_id,name,lat,lng,km,created_by').eq('group_id', groupId).order('created_at'),
         // Round 80: your own private amounts (none, or missing before 20261119_round80.sql)
-        supabase.from('private_spends').select('visit_id,amount').eq('user_id', user.id),
+        supabase.from('private_spends').select('visit_id,amount').eq('user_id', userId),
         // Round 81: recipes people shared into this group (they live in their owner's My Crumbs)
         supabase
           .from('home_meal_shares')
           .select(
             'home_meals(*,home_meal_ratings(user_id,score,notes),home_meal_cooks(id,meal_id,cooked_on,cooked_by))',
           )
-          .eq('group_id', group.id),
+          .eq('group_id', groupId),
       ])
     if (placesError) throw placesError
     if (listsError) throw listsError
+    // Round 165: a request that failed this once must not empty the screen. What was there stays,
+    // and the next update tries again.
+    if (membersError) throw membersError
+    if (myProfile.error && !notInstalled(myProfile.error)) throw myProfile.error
     const ids = (memberRows ?? []).map((row: any) => row.user_id)
     const roles = Object.fromEntries((memberRows ?? []).map((row: any) => [row.user_id, row.role]))
     const joined = Object.fromEntries(
@@ -563,82 +590,142 @@ export function useCrumbsData() {
       if (!safeProfiles.error && Array.isArray(safeProfiles.data)) {
         const mine = (myProfile.data ?? null) as Profile | null
         rows = (safeProfiles.data as Profile[]).map((row) =>
-          row.id === user.id && mine ? { ...row, ...mine } : row,
+          row.id === userId && mine ? { ...row, ...mine } : row,
         )
       } else {
-        const { data } = await supabase.from('profiles').select('*').in('id', ids)
+        if (safeProfiles.error && !notInstalled(safeProfiles.error)) throw safeProfiles.error
+        const { data, error } = await supabase.from('profiles').select('*').in('id', ids)
+        if (error) throw error
         rows = (data ?? []) as Profile[]
       }
-      const areas = !myPlaces.error && Array.isArray(myPlaces.data?.areas) ? (myPlaces.data.areas as Area[]) : null
+      const areas = !myPlaces.error
+        ? Array.isArray(myPlaces.data?.areas)
+          ? (myPlaces.data.areas as Area[])
+          : null
+        : notInstalled(myPlaces.error)
+          ? null
+          : (membersRef.current.find((m) => m.id === userId)?.areas ?? null)
       profileRows = rows.map((row) => ({
         ...row,
         // private places: yours come from your own table; nobody else's are ever loaded
-        areas: row.id === user.id ? (areas?.length ? areas : (row.areas ?? [])) : [],
-        role: row.id === group.created_by ? 'owner' : (roles[row.id] ?? 'member'),
+        areas: row.id === userId ? (areas?.length ? areas : (row.areas ?? [])) : [],
+        role: row.id === groupOwner ? 'owner' : (roles[row.id] ?? 'member'),
         joined_at: joined[row.id] ?? null,
       }))
     }
-    setGroupLocations(sharedSpots.error ? [] : ((sharedSpots.data ?? []) as GroupLocation[]))
-    setLocationsReady(!sharedSpots.error)
-    setV4(!meals.error)
-    const allMeals = meals.error
-      ? []
-      : withSharedMeals(
+    // You switched groups meanwhile, or a newer answer is already on screen: drop this one.
+    if (groupIdRef.current !== groupId || number < shownNumber.current) return
+    shownNumber.current = number
+    if (!sharedSpots.error || notInstalled(sharedSpots.error)) {
+      const spots = (sharedSpots.data ?? []) as GroupLocation[]
+      setGroupLocations((current) => steady(current, spots))
+      setLocationsReady(!sharedSpots.error)
+    }
+    const v4Now = !notInstalled(meals.error)
+    setV4(v4Now)
+    const mealsKnown = !meals.error && (!sharedMeals.error || notInstalled(sharedMeals.error))
+    const allMeals = mealsKnown
+      ? withSharedMeals(
           (meals.data ?? []) as HomeMeal[],
-          sharedMeals.error ? [] : ((sharedMeals.data ?? []) as unknown as { home_meals: HomeMeal | null }[]),
+          (sharedMeals.data ?? []) as unknown as { home_meals: HomeMeal | null }[],
         )
-    setHomeMeals(allMeals)
-    setMembers(profileRows)
-    privateSpends.current = mySpends.error ? [] : ((mySpends.data ?? []) as PrivateSpend[])
-    setPlaces(
-      withPrivateSpends(
-        ((placeRows ?? []) as Place[]).filter((place) => !pendingDeletes.has(place.id)),
-        privateSpends.current,
-      ),
+      : []
+    if (mealsKnown || !v4Now) setHomeMeals((current) => steady(current, allMeals))
+    setMembers((current) => steady(current, profileRows))
+    if (!mySpends.error || notInstalled(mySpends.error))
+      privateSpends.current = (mySpends.data ?? []) as PrivateSpend[]
+    const nextPlaces = withPrivateSpends(
+      ((placeRows ?? []) as Place[]).filter((place) => !pendingDeletes.has(place.id)),
+      privateSpends.current,
     )
-    setLists(((listRows ?? []) as List[]).filter((list) => !pendingDeletes.has(list.id)))
+    setPlaces((current) => steady(current, nextPlaces))
+    const nextLists = ((listRows ?? []) as List[]).filter((list) => !pendingDeletes.has(list.id))
+    setLists((current) => steady(current, nextLists))
     setOfflineCopy(null)
     // #166 keep a copy on the phone for when there's no signal
-    cacheGroup(group.id, {
-      places: placeRows ?? [],
-      lists: listRows ?? [],
-      members: profileRows,
-      homeMeals: allMeals,
-      v4: !meals.error,
-    })
+    if (mealsKnown || !v4Now)
+      cacheGroup(groupId, {
+        places: placeRows ?? [],
+        lists: listRows ?? [],
+        members: profileRows,
+        homeMeals: allMeals,
+        v4: v4Now,
+      })
+    loadedAt.current = Date.now()
     loadedOnce.current = true
-    liveFor.current = group.id
+    liveFor.current = groupId
     setLoading(false)
-  }, [group, supabase, user])
+  }, [groupId, groupOwner, supabase, userId])
 
   useEffect(() => {
     if (demo) return
-    // #166 With no signal, checking the sign-in with the server fails — that must not sign you
-    // out. Fall back to the sign-in saved on this phone (the cached group copy then opens).
-    const fromPhone = async () => (await supabase.auth.getSession()).data.session?.user ?? null
-    supabase.auth
-      .getUser()
-      .then(async ({ data, error }: any) => {
-        let next = data.user
-        if (!next && (isOffline() || isNetworkError(error))) next = await fromPhone()
-        setUser((prev: any) => (prev?.id === next?.id ? prev : next))
-        setLoading(false)
-      })
-      .catch(async () => {
-        const next = await fromPhone().catch(() => null)
-        setUser((prev: any) => (prev?.id === next?.id ? prev : next))
-        setLoading(false)
-      })
+    // Round 165: the sign-in saved on this phone opens the app straight away; the server is asked
+    // in the background. Only a clear "not signed in" from the server signs you out: no signal
+    // (#166) or a failed check doesn't. (Round 164: with no signal, getUser()/getSession() can wait
+    // minutes trying to renew an old sign-in, so the saved one is read directly.)
+    let live = true
+    const accept = (next: any) => {
+      if (!live) return
+      setUser((prev: any) => (prev?.id === next?.id ? prev : next))
+      setLoading(false)
+    }
+    const saved = savedUser(supabase)
+    saved.then((next) => next && accept(next))
+    const check = async () => {
+      if (isOffline()) return accept(await saved)
+      const { data, error } = await supabase.auth.getUser().catch((e: any) => ({ data: { user: null }, error: e }))
+      if (data.user) return accept(data.user)
+      const refused = !error || error.name === 'AuthSessionMissingError' || [400, 401, 403].includes(error.status)
+      if (refused) forgetCopies()
+      accept(refused ? null : await savedUser(supabase))
+    }
+    check()
+    window.addEventListener('online', check)
     // Token refreshes fire this too; only react when the person actually changes. Only a real
     // sign-out clears you (a failed refresh while offline doesn't).
-    const auth = supabase.auth.onAuthStateChange((event: string, session: any) =>
+    const auth = supabase.auth.onAuthStateChange((event: string, session: any) => {
+      if (event === 'SIGNED_OUT') forgetCopies()
       setUser((prev: any) => {
         if (!session && event !== 'SIGNED_OUT') return prev
         return prev?.id === (session?.user?.id ?? undefined) ? prev : (session?.user ?? null)
-      }),
-    )
-    return () => auth.data.subscription.unsubscribe()
+      })
+    })
+    return () => {
+      live = false
+      window.removeEventListener('online', check)
+      auth.data.subscription.unsubscribe()
+    }
   }, [supabase])
+
+  /** Your groups, read again in the background (the one on screen stays, with fresh details). */
+  const refreshGroups = useCallback(async (): Promise<Group[]> => {
+    if (demo || !userId) return []
+    const { data, error } = await supabase.from('group_members').select('groups(*)').eq('user_id', userId)
+    const kept = cachedGroup<{ groups: Group[] }>('groups')?.groups ?? []
+    if (error) {
+      // #166 / Round 165: no signal or a failed request keeps the groups you have
+      if (!isOffline() && !isNetworkError(error)) {
+        console.error(error)
+        if (!kept.length) toast.error(error.message)
+      }
+      setGroups((current) => (current.length ? current : kept))
+      setGroup((current) => current ?? kept[0] ?? null)
+      setGroupsLoaded(true)
+      return kept
+    }
+    const list = orderSpaces((data ?? []).map((row: any) => row.groups).filter(Boolean) as Group[])
+    cacheGroup('groups', { groups: list })
+    setGroups((current) => steady(current, list))
+    // the live list wins: the same group with fresh details, or another if you've left it
+    setGroup((current) => {
+      const fresh = current ? list.find((g) => g.id === current.id) : undefined
+      if (fresh) return same(fresh, current) ? current : fresh
+      const saved = localStorage.getItem('crumbs-group')
+      return list.find((g) => g.id === saved) ?? list[0] ?? null
+    })
+    setGroupsLoaded(true)
+    return list
+  }, [supabase, userId])
 
   useEffect(() => {
     if (demo) return
@@ -662,41 +749,23 @@ export function useCrumbsData() {
       setGroup((current) => current ?? known.find((g) => g.id === saved) ?? known[0] ?? null)
       setGroupsLoaded(true)
     }
-    supabase
-      .from('group_members')
-      .select('groups(*)')
-      .eq('user_id', user.id)
-      .then(({ data, error }: any) => {
-        let list = orderSpaces((data ?? []).map((row: any) => row.groups).filter(Boolean) as Group[])
-        // #166 offline: use the groups saved on this phone last time
-        if (error && (isOffline() || isNetworkError(error)))
-          list = cachedGroup<{ groups: Group[] }>('groups')?.groups ?? []
-        else if (error) toast.error(error.message)
-        else cacheGroup('groups', { groups: list })
-        setGroups(list)
-        // the live list wins: the same group with fresh details, or another if you've left it
-        setGroup((current) => {
-          if (error && !list.length) return current
-          const fresh = current ? list.find((g) => g.id === current.id) : undefined
-          if (fresh) return JSON.stringify(fresh) === JSON.stringify(current) ? current : fresh
-          return list.find((g) => g.id === saved) ?? list[0] ?? null
-        })
-        setGroupsLoaded(true)
-      })
-  }, [user, supabase])
-  const groupIdRef = useRef<string | null>(null)
+    refreshGroups()
+  }, [user, supabase, refreshGroups])
   useEffect(() => {
     loadedOnce.current = false
-    groupIdRef.current = group?.id ?? null
-    if (group) localStorage.setItem('crumbs-group', group.id)
-  }, [group])
+    groupIdRef.current = groupId
+    copyFor.current = null
+    if (groupId) localStorage.setItem('crumbs-group', groupId)
+  }, [groupId])
   useEffect(() => {
     // E16 (Round 77): show the copy saved on this phone straight away while the live data loads
     // (it replaces the copy a moment later), instead of skeletons until every request is back.
-    if (group && !demo && !loadedOnce.current && liveFor.current !== group.id) {
-      const id = group.id
+    if (groupId && !demo && !loadedOnce.current && liveFor.current !== groupId) {
+      const id = groupId
       readCachedGroup<any>(id).then((copy) => {
         if (!copy || loadedOnce.current || id !== groupIdRef.current || liveFor.current === id) return
+        copyFor.current = id
+        if (isOffline()) setOfflineCopy(copy.at)
         setPlaces(copy.places ?? [])
         setLists(copy.lists ?? [])
         setMembers(copy.members ?? [])
@@ -708,8 +777,13 @@ export function useCrumbsData() {
     load().catch(async (error) => {
       console.error(error)
       // #166 no signal: show the copy saved on this phone (read-only, edits become drafts)
-      const copy = group ? await readCachedGroup<any>(group.id) : null
-      if (copy && (isOffline() || isNetworkError(error))) {
+      if (groupIdRef.current !== groupId) return
+      const quiet = isOffline() || isNetworkError(error)
+      // Round 165: this group is already on screen: keep it, the next update tries again
+      if (loadedOnce.current && !quiet) return
+      const copy = groupId ? await readCachedGroup<any>(groupId) : null
+      if (groupIdRef.current !== groupId) return
+      if (copy && quiet) {
         setPlaces(copy.places ?? [])
         setLists(copy.lists ?? [])
         setMembers(copy.members ?? [])
@@ -719,7 +793,7 @@ export function useCrumbsData() {
       } else toast.error(error?.message || 'Could not load your places')
       setLoading(false)
     })
-  }, [load])
+  }, [load, groupId])
   // Many realtime events can arrive at once (one rating = several rows); reload once.
   const loadRef = useRef(load)
   useEffect(() => {
@@ -733,28 +807,31 @@ export function useCrumbsData() {
   const flush = useCallback(async () => {
     const pending = changed.current
     changed.current = new Set()
-    const groupId = group?.id
     if (pending === 'all' || pending.size > MAX_PLACES_LIVE || !groupId) return loadRef.current()
     if (!pending.size) return
     const ids = [...pending]
     const [{ data, error }, spends] = await Promise.all([
       supabase.from('places').select(PLACE_SELECT).in('id', ids),
-      user ? supabase.from('private_spends').select('visit_id,amount').eq('user_id', user.id) : { data: null, error: null },
+      userId ? supabase.from('private_spends').select('visit_id,amount').eq('user_id', userId) : { data: null, error: null },
     ])
     if (error) return loadRef.current()
+    if (groupIdRef.current !== groupId) return
     if (!spends.error && spends.data) privateSpends.current = spends.data as PrivateSpend[]
     setPlaces((current) =>
-      mergePlaces(
+      steady(
         current,
-        ids,
-        withPrivateSpends(
-          ((data ?? []) as Place[]).filter((p) => !pendingDeletes.has(p.id)),
-          privateSpends.current,
+        mergePlaces(
+          current,
+          ids,
+          withPrivateSpends(
+            ((data ?? []) as Place[]).filter((p) => !pendingDeletes.has(p.id)),
+            privateSpends.current,
+          ),
+          groupId,
         ),
-        groupId,
       ),
     )
-  }, [group?.id, supabase, user])
+  }, [groupId, supabase, userId])
   const flushRef = useRef(flush)
   useEffect(() => {
     flushRef.current = flush
@@ -777,25 +854,45 @@ export function useCrumbsData() {
     (table: string) => (payload: any) => scheduleLoad(placeOfChange(table, payload, placesRef.current)),
     [scheduleLoad],
   )
+  // Round 165: coming back after a few minutes, or the signal returning, refreshes the data in the
+  // background. The app itself stays as you left it.
   useEffect(() => {
+    if (demo) return
+    let leftAt = 0
+    const refresh = () => {
+      stale.current = false
+      scheduleLoad(null)
+      refreshGroups().catch((error) => console.error(error))
+      window.dispatchEvent(new Event(REFRESH_EVENT))
+    }
     const onShow = () => {
-      if (document.hidden || !stale.current) return
+      if (document.hidden) {
+        leftAt = Date.now()
+        return
+      }
+      const away = leftAt ? Date.now() - leftAt : 0
+      leftAt = 0
+      if (away >= AWAY) return refresh()
+      if (!stale.current) return
       stale.current = false
       scheduleLoad(null)
     }
     document.addEventListener('visibilitychange', onShow)
+    window.addEventListener('online', refresh)
     return () => {
       document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('online', refresh)
       clearTimeout(reloadTimer.current)
     }
-  }, [scheduleLoad])
+  }, [scheduleLoad, refreshGroups])
   useEffect(() => {
-    if (demo || !group) return
+    if (demo || !groupId) return
+    let joined = false
     const channel = supabase
-      .channel(`crumbs-live-${group.id}`)
+      .channel(`crumbs-live-${groupId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'places', filter: `group_id=eq.${group.id}` },
+        { event: '*', schema: 'public', table: 'places', filter: `group_id=eq.${groupId}` },
         placeChanged('places'),
       )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'place_ratings' }, placeChanged('place_ratings'))
@@ -807,12 +904,12 @@ export function useCrumbsData() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'list_places' }, () => scheduleLoad(null))
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'home_meals', filter: `group_id=eq.${group.id}` },
+        { event: '*', schema: 'public', table: 'home_meals', filter: `group_id=eq.${groupId}` },
         () => scheduleLoad(null),
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'home_meal_shares', filter: `group_id=eq.${group.id}` },
+        { event: '*', schema: 'public', table: 'home_meal_shares', filter: `group_id=eq.${groupId}` },
         () => scheduleLoad(null),
       )
       .on(
@@ -827,36 +924,43 @@ export function useCrumbsData() {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'group_members', filter: `group_id=eq.${group.id}` },
+        { event: '*', schema: 'public', table: 'group_members', filter: `group_id=eq.${groupId}` },
         () => scheduleLoad(null),
       )
       // Group settings / look changed by the owner or an admin: apply straight away.
       .on(
         'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'groups', filter: `id=eq.${group.id}` },
+        { event: 'UPDATE', schema: 'public', table: 'groups', filter: `id=eq.${groupId}` },
         (payload: any) => {
           const next = payload.new as Group
-          setGroup((current) =>
-            current && current.id === next.id ? { ...current, ...next } : current,
-          )
+          setGroup((current) => {
+            if (!current || current.id !== next.id) return current
+            const merged = { ...current, ...next }
+            return same(merged, current) ? current : merged
+          })
           setGroups((current) =>
-            current.map((item) => (item.id === next.id ? { ...item, ...next } : item)),
+            steady(current, current.map((item) => (item.id === next.id ? { ...item, ...next } : item))),
           )
         },
       )
-      .subscribe()
+      .subscribe((status: string) => {
+        if (status !== 'SUBSCRIBED') return
+        // joined again after the connection dropped: catch up on what was missed
+        if (joined && Date.now() - loadedAt.current > 15_000) scheduleLoad(null)
+        joined = true
+      })
     return () => {
       supabase.removeChannel(channel)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group?.id, scheduleLoad, placeChanged, supabase])
+  }, [groupId, scheduleLoad, placeChanged, supabase])
 
   const mutate = useCallback(
     async (work: () => Promise<any>) => {
       if (demo) return null
       const result = await work()
       if (result?.error) throw result.error
-      await load()
+      // the change is saved: a failed re-read isn't a failed change
+      await load().catch((error) => console.error(error))
       return result?.data
     },
     [load],
@@ -886,6 +990,7 @@ export function useCrumbsData() {
     loading,
     demo,
     load,
+    refreshGroups,
     mutate,
     offlineCopy,
   }

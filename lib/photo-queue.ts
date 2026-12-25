@@ -11,8 +11,12 @@ const EVENT = 'crumbs-photo-queue'
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' })
+    // Version 2 (Round 165): on some phones another feature made this database first, without the
+    // photos' store, and waiting photos could never be kept. Photos already waiting stay.
+    const req = indexedDB.open(DB, 2)
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' })
+    }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
   })

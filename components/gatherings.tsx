@@ -170,7 +170,7 @@ export function Gatherings({ groupId, userId, names, members, supabase, demo }: 
               {maybe.length > 0 && <span className="text-muted-foreground"> · maybe {maybe.map((r) => nameOf(r.user_id)).join(', ')}</span>}
             </p>
             <div className="flex flex-col">
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">Who brings what</span>
+              <span className="section-label text-primary">Who brings what</span>
               {list.map((i) => (
                 <div key={i.id} className="flex items-center gap-2 border-b border-[var(--border)] py-2 last:border-0">
                   <span className="min-w-0 flex-1">

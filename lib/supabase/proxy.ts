@@ -23,7 +23,10 @@ export async function updateSession(request: NextRequest) {
     },
   })
   try {
-    await supabase.auth.getUser()
+    // Round 165: only renews a sign-in that's about to run out (that needs the network); one that's
+    // still good is read from the cookie, so opening Crumbs doesn't wait for the sign-in service.
+    // Nothing here decides who may see what: the database and server routes check that themselves.
+    await supabase.auth.getSession()
   } catch (error) {
     console.error('Session refresh failed', error)
   }

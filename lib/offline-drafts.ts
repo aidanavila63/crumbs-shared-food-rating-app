@@ -59,6 +59,21 @@ export const isNetworkError = (error: any) =>
   !!error &&
   /fetch|network|Failed to fetch|Load failed|NetworkError/i.test(String(error?.message ?? error))
 
+/**
+ * Round 164/165: who is signed in according to this phone, read straight from where the sign-in is
+ * kept. Never waits on the network (auth.getUser()/getSession() can, for minutes, with no signal).
+ */
+export async function savedUser(supabase: any): Promise<any | null> {
+  try {
+    const auth = supabase.auth
+    const kept = await auth.storage.getItem(auth.storageKey)
+    const session = typeof kept === 'string' ? JSON.parse(kept) : kept
+    return session?.user?.id ? session.user : null
+  } catch {
+    return null
+  }
+}
+
 /** Runs one draft against the database. */
 export async function applyDraft(supabase: any, d: Draft) {
   let q = supabase.from(d.table)
@@ -99,7 +114,10 @@ export async function writeOrDraft(
 // E20 (Round 77): the copy lives in IndexedDB (room for a big group; localStorage holds ~5 MB per
 // site and a big group's copy was silently skipped), written at most every 30 s per group.
 // Small things (the list of groups) stay in localStorage. Older copies there are still read.
-const DB = 'crumbs-offline'
+// Round 165: its own database. It shared 'crumbs-offline' with the waiting photos (lib/photo-queue.ts)
+// at the same version, so whichever opened first made its store and the other never got one: the
+// copy was silently never saved.
+const DB = 'crumbs-copies'
 const STORE = 'copies'
 const lastSaved = new Map<string, number>()
 
@@ -146,6 +164,24 @@ export function cacheGroup(groupId: string, data: Record<string, unknown>, { for
           localStorage.removeItem(`crumbs-cache-${groupId}`)
         } catch {}
       }
+    } catch {
+      db.close()
+    }
+  })
+}
+
+/** Signed out: the copies of your groups leave this phone too. */
+export function forgetCopies() {
+  lastSaved.clear()
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('crumbs-cache-')) localStorage.removeItem(key)
+  } catch {}
+  return openDb().then((db) => {
+    if (!db) return
+    try {
+      const tx = db.transaction(STORE, 'readwrite')
+      tx.objectStore(STORE).clear()
+      tx.oncomplete = () => db.close()
     } catch {
       db.close()
     }

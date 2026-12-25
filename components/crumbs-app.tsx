@@ -112,6 +112,32 @@ function PaneSkeleton() {
     </div>
   )
 }
+/** Round 165: the app's own outline while it opens, so it fills in instead of jumping from a blank page. */
+function AppOpening() {
+  return (
+    <main className="app-main min-h-screen bg-background pb-28" aria-busy="true">
+      <p className="sr-only" role="status">
+        Loading Crumbs…
+      </p>
+      <div className="app-column mx-auto max-w-6xl px-4 sm:px-8" aria-hidden="true">
+        <div className="app-header">
+          <span className="skeleton opening-line" />
+          <span className="skeleton opening-dot" />
+          <span className="skeleton opening-dot" />
+        </div>
+        <span className="skeleton opening-title" />
+        <span className="skeleton opening-tabs" />
+        <span className="skeleton opening-tabs" />
+        <span className="opening-cards">
+          <span className="skeleton" />
+          <span className="skeleton" />
+          <span className="skeleton" />
+        </span>
+        <span className="skeleton opening-list" />
+      </div>
+    </main>
+  )
+}
 const MapTab = dynamic(() => import('./map-tab').then((m) => m.MapTab), { ssr: false, loading: () => <PaneSkeleton /> })
 const ListsTab = dynamic(() => import('./lists-tab').then((m) => m.ListsTab), { ssr: false, loading: () => <PaneSkeleton /> })
 const DecideTab = dynamic(() => import('./decide-tab').then((m) => m.DecideTab), { ssr: false, loading: () => <PaneSkeleton /> })
@@ -180,6 +206,7 @@ export function CrumbsApp() {
 
 function CrumbsShell() {
   const data = useCrumbsData()
+  const { refreshGroups } = data
   // Round 76: signed-out visitors see the landing page first; "Sign in" (or /?signin=1) shows the box.
   // (Read once on the phone; while the first screen is still "Loading…" so nothing flickers.)
   const [emailSent, setEmailSent] = useState(false)
@@ -589,6 +616,28 @@ function CrumbsShell() {
     window.addEventListener('crumbs:add', onAdd)
     return () => window.removeEventListener('crumbs:add', onAdd)
   }, [])
+  // Round 165: a notification tapped while Crumbs is open shows its place here, without reloading
+  // the app (sw.js sends the place's id). If it's in another of your groups, that group opens.
+  const openPlace = useRef<(id: string) => void>(() => {})
+  useEffect(() => {
+    openPlace.current = async (id) => {
+      setHub([])
+      setSelectedId(id)
+      if (data.demo || data.places.some((place) => place.id === id)) return
+      const { data: row } = await data.supabase.from('places').select('group_id').eq('id', id).maybeSingle()
+      const target = data.groups.find((g) => g.id === row?.group_id)
+      if (target && target.id !== data.group?.id) data.setGroup(target)
+      else if (target) data.load().catch(() => {})
+    }
+  })
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const id = event.data?.type === 'crumbs-open' ? event.data.place : null
+      if (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)) openPlace.current(id)
+    }
+    navigator.serviceWorker?.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
+  }, [])
   const launched = useRef(false)
   const [surprising, setSurprising] = useState(false)
   const [query, setQuery] = useState('')
@@ -843,10 +892,13 @@ function CrumbsShell() {
     const timer = setInterval(async () => {
       if (document.visibilityState !== 'visible') return
       const { data: access } = await data.supabase.rpc('my_access')
-      if (access?.status === 'approved') window.location.reload()
+      if (access?.status !== 'approved') return
+      // Round 165: straight into the app, no reload
+      const mine = await refreshGroups()
+      if (!mine.length) loadGate()
     }, 15_000)
     return () => clearInterval(timer)
-  }, [askedIn, data.user, data.group, data.supabase])
+  }, [askedIn, data.user, data.group, data.supabase, refreshGroups, loadGate])
   const [note, setNote] = useState('')
   async function askIn() {
     setBusy(true)
@@ -881,10 +933,10 @@ function CrumbsShell() {
         .select('group_id')
         .eq('user_id', uid)
         .limit(1)
-      if (rows?.length) window.location.reload()
+      if (rows?.length) refreshGroups()
     }, 15_000)
     return () => clearInterval(timer)
-  }, [waitingOn, data.user, data.group, data.supabase])
+  }, [waitingOn, data.user, data.group, data.supabase, refreshGroups])
   useEffect(() => {
     if (!data.user || !data.group || data.loading || launched.current || typeof window === 'undefined')
       return
@@ -898,11 +950,8 @@ function CrumbsShell() {
       params.delete('place')
       const rest = params.toString()
       window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`)
-      const wanted = data.places.find((p) => p.id === placeId)
-      if (wanted) {
-        setSelected(wanted)
-        return
-      }
+      openPlace.current(placeId)
+      return
     }
     // #212 scanned a restaurant's "Find us on Crumbs" poster: add it (or open it if it's saved)
     // (or "Save to try" on a public restaurant page, remembered across signing in)
@@ -992,12 +1041,7 @@ function CrumbsShell() {
     window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.user, data.group, data.loading])
-  if (!data.user && data.loading)
-    return (
-      <main className="grid min-h-screen place-items-center bg-background">
-        <p className="text-muted-foreground">Loading Crumbs…</p>
-      </main>
-    )
+  if (!data.user && data.loading) return <AppOpening />
   // Round 76: someone who isn't signed in sees what Crumbs is first; the sign-in box is one tap
   // away (or straight there from a "Sign in" link: /?signin=1).
   if (!data.user && !signingIn && !linkExpired) return <Landing onSignIn={() => setSigningIn(true)} />
@@ -1065,12 +1109,7 @@ function CrumbsShell() {
         onSignOut={() => data.supabase.auth.signOut()}
       />
     )
-  if (!data.groupsLoaded || (about.needed === null && data.user))
-    return (
-      <main className="grid min-h-screen place-items-center bg-background">
-        <p className="text-muted-foreground">Loading Crumbs…</p>
-      </main>
-    )
+  if (!data.groupsLoaded || (about.needed === null && data.user)) return <AppOpening />
   // Round 112: Almost there / You're on the list / Start your food map in the onboarding look.
   // No approver's name anywhere (Aidan), and plain wording.
   if (!data.group) {
@@ -1272,6 +1311,12 @@ function CrumbsShell() {
     )
   }
   // Food crawls (#26) live in Decide & Plan, not in the Lists view.
+  const listParts = placeSections(
+    shownPlaces,
+    filtered,
+    !picking && filter === 'All' && sort === 'Newest' && !deferredQuery.trim(),
+  )
+  const firstRows = listParts.findIndex((part) => part.key !== 'want' && part.title)
   const plainLists = data.lists.filter((list) => list.kind !== 'crawl')
   const setPlainLists = (next: typeof data.lists) =>
     data.setLists([...next, ...data.lists.filter((list) => list.kind === 'crawl')])
@@ -1314,6 +1359,7 @@ function CrumbsShell() {
               data.setGroups((current) => current.map((item) => (item.id === group.id ? group : item)))
             }}
             onReload={() => {
+              refreshGroups().catch(() => {})
               data.load().catch(() => {})
             }}
             locations={data.groupLocations}
@@ -1364,13 +1410,13 @@ function CrumbsShell() {
         {askLocation && !touring && <LocationPrompt onDone={() => setAskLocation(false)} />}
         {data.offlineCopy && (
           <p className="next-time-note mb-4 text-sm">
-            📴 No signal. Showing the copy saved on this phone (
+            Showing the copy saved on this phone on{' '}
             {new Date(data.offlineCopy).toLocaleString(undefined, {
               weekday: 'short',
               hour: 'numeric',
               minute: '2-digit',
             })}
-            ). Changes you make are kept as drafts to review when you’re back.
+            . Changes you make are kept as drafts to review when you’re back online.
           </p>
         )}
         {!data.demo && <DraftsReview supabase={data.supabase} onApplied={() => data.load().catch(() => {})} />}
@@ -1517,7 +1563,7 @@ function CrumbsShell() {
                     <div className="surface-soft rise-panel flex flex-col gap-2 text-sm">
                       {filtered.length > 0 && (
                         <div className="flex flex-col gap-1">
-                          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          <p className="section-label">
                             Places
                           </p>
                           {filtered.slice(0, 5).map((place) => (
@@ -1530,7 +1576,7 @@ function CrumbsShell() {
                       )}
                       {found && found.dishes.length > 0 && (
                         <div className="flex flex-col gap-1">
-                          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          <p className="section-label">
                             Dishes
                           </p>
                           {found.dishes.map(({ dish, place }) => (
@@ -1543,7 +1589,7 @@ function CrumbsShell() {
                       )}
                       {found && found.lists.length > 0 && (
                         <div className="flex flex-col gap-1">
-                          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          <p className="section-label">
                             Lists
                           </p>
                           {found.lists.map((l) => (
@@ -1555,7 +1601,7 @@ function CrumbsShell() {
                       )}
                       {found && found.plans.length > 0 && (
                         <div className="flex flex-col gap-1">
-                          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          <p className="section-label">
                             Plans
                           </p>
                           {found.plans.map((p) => (
@@ -1567,7 +1613,7 @@ function CrumbsShell() {
                       )}
                       {found && found.meals.length > 0 && (
                         <div className="flex flex-col gap-1">
-                          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          <p className="section-label">
                             Home cooking
                           </p>
                           {found.meals.map((m) => (
@@ -1647,7 +1693,7 @@ function CrumbsShell() {
                     </p>
                   )}
                   {/* #318 choose several places */}
-                  {!data.loading && filtered.length > 1 && !picking && (
+                  {!data.loading && filtered.length > 1 && !picking && !listParts.some((part) => part.key !== 'want' && part.title) && (
                     <button className="pick-start" onClick={() => setPicking(new Set())}>
                       Select
                     </button>
@@ -1674,8 +1720,8 @@ function CrumbsShell() {
                     </div>
                   ) : filtered.length ? (
                     <>
-                      {placeSections(shownPlaces, filtered, !picking && filter === 'All' && sort === 'Newest' && !deferredQuery.trim()).map(
-                        (part) =>
+                      {listParts.map(
+                        (part, partIndex) =>
                           part.key === 'want' ? (
                             // Round 107: Want to try as photo cards you swipe sideways
                             <section key="want" className="flex flex-col gap-3">
@@ -1703,7 +1749,13 @@ function CrumbsShell() {
                             </section>
                           ) : (
                             <section key={part.key} className="flex flex-col gap-2">
-                              {part.title && <PfHead title={part.title} />}
+                              {part.title && (
+                                <PfHead
+                                  title={part.title}
+                                  action={!picking && filtered.length > 1 && partIndex === firstRows ? 'Select' : undefined}
+                                  onAction={() => setPicking(new Set())}
+                                />
+                              )}
                               <div className="pf-group place-section">
                                 <div className="place-list place-rows">
                                   {part.places.map((place) => (

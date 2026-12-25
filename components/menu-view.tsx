@@ -682,7 +682,7 @@ export function MenuView({
   )
 
   return (
-    <div style={{ width: '100%', maxWidth: wide ? 'none' : 520, margin: '0 auto', height: height === AUTO ? undefined : height, overflowY: height === AUTO ? 'visible' : 'auto', overflowX: 'hidden', boxSizing: 'border-box', padding: fr.pad, background: fr.bg, fontFamily: bf, color: t.ink }}>
+    <div className="menu-root" style={{ width: '100%', maxWidth: wide ? 'none' : 520, margin: '0 auto', height: height === AUTO ? undefined : height, overflowY: height === AUTO ? 'visible' : 'auto', overflowX: 'hidden', boxSizing: 'border-box', padding: fr.pad, background: fr.bg, fontFamily: bf, color: t.ink }}>
       <div style={{ position: 'relative', minHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: look.bg, borderRadius: fr.radius, boxShadow: fr.shadow, overflow: 'hidden' }}>
         {isReceipt && <div aria-hidden="true" style={{ height: 8, flex: 'none', marginTop: -2, background: `linear-gradient(135deg, ${fr.bg} 25%, transparent 25%) -6px 0 / 12px 12px, linear-gradient(225deg, ${fr.bg} 25%, transparent 25%) -6px 0 / 12px 12px` }} />}
         <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', margin: isPaper ? '18px 16px 22px' : 0, background: isPaper ? (t.dark ? mix(S, '#FFFFFF', 0.06) : mix(S, '#FFFFFF', 0.7)) : 'transparent', borderRadius: isPaper ? 6 : 0, boxShadow: isPaper ? '0 6px 24px rgba(0,0,0,0.16)' : 'none', overflow: 'hidden' }}>

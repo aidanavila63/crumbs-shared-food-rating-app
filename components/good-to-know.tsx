@@ -343,7 +343,7 @@ export function GoodToKnow({
         <div className="rise-panel flex flex-col gap-3 border-t border-[var(--border)] pt-3">
           {[...new Set(ATTRS.map((a) => a.group))].map((group) => (
             <div key={group} className="flex flex-col gap-1">
-              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <p className="section-label">
                 {group}
               </p>
               {ATTRS.filter((a) => a.group === group).map((a) => {
@@ -383,7 +383,7 @@ export function GoodToKnow({
             </div>
           ))}
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <p className="section-label">
               Notes for everyone
             </p>
             <div className="chip-row">

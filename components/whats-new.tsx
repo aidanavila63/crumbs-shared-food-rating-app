@@ -7,6 +7,16 @@ export type WhatsNewEntry = { id: string; date: string; lines: string[] }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: '2026-12-r165',
+    date: 'December 25, 2026',
+    lines: [
+      'Crumbs stays put while you use it: new data arrives in the background, and the app only reloads as it opens or when you tap “Update ready”',
+      'Tapping a notification while Crumbs is open goes straight to that place, in whichever of your groups it’s in',
+      'Crumbs opens faster, and opens with no signal',
+      'Crumbs’ own lettering on every screen, clearer buttons and tidier Places, Lists and Home pages',
+    ],
+  },
+  {
     id: '2026-11-r159',
     date: 'November 29, 2026',
     lines: [

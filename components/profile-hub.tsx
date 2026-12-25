@@ -286,7 +286,7 @@ export function ProfileHub({
               )}
             </div>
             {/* O6 (Round 95): invites to help run a restaurant page */}
-            <ManagerInvites supabase={settings.supabase} demo={settings.demo} />
+            <ManagerInvites supabase={settings.supabase} demo={settings.demo} onJoined={settings.onReload} />
             <div className="hub-grid">
               {buttons.map((button, index) => (
                 <button

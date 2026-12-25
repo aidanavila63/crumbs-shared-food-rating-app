@@ -159,13 +159,12 @@ export function ListsTab({
   return (
     <section className="flex flex-col gap-4">
       {/* Round 107: the big "Lists" title above says it; this is just the new-list row */}
-      <div className="pf-group py-3">
-        <div className="flex gap-2">
+      <div className="list-new">
           <input
             aria-label="New list name"
             onKeyDown={(event) => event.key === 'Enter' && create()}
             className="field"
-            placeholder="Date night"
+            placeholder="New list, like Date night"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
@@ -179,11 +178,10 @@ export function ListsTab({
           <button className="primary min-w-16" onClick={create}>
             Add
           </button>
-        </div>
       </div>
       {!active && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="section-label">
             Smart lists
           </p>
           <div className="smart-row">
@@ -201,7 +199,7 @@ export function ListsTab({
                   {list.emoji}
                 </span>
                 <span className="text-sm font-bold">{list.name}</span>
-                <span className="text-xs text-muted-foreground">{list.places.length} places</span>
+                <span className="text-xs text-muted-foreground">{list.places.length} {list.places.length === 1 ? 'place' : 'places'}</span>
               </button>
             ))}
           </div>

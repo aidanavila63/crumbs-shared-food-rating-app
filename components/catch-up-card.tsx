@@ -40,7 +40,7 @@ export function CatchUpCard({
       </div>
       {c.favourites.length > 0 && (
         <div className="flex flex-col gap-1">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="section-label">
             Their favourites
           </p>
           {c.favourites.map((p) => (
@@ -59,7 +59,7 @@ export function CatchUpCard({
       )}
       {c.dishes.length > 0 && (
         <div className="flex flex-col gap-1">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="section-label">
             Must-try dishes
           </p>
           {c.dishes.map(({ dish, place, points }) => (

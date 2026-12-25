@@ -181,7 +181,7 @@ export function RecipeFinder({
   ) =>
     list === null ? null : list.length ? (
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <p className="section-label">
           {title}
         </p>
         {list.map((r) => (

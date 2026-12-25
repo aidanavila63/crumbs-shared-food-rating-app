@@ -1,10 +1,9 @@
 # Crumbs devlog
 
-## Current state (Nov 29 — read this first)
-- **Live:** Rounds 1–159 (`main` at `ed661af`, pushed Nov 29 evening). 42 SQL files; the newest is `20261206_round124`, which Rounds 124–159 keep adding to (re-run it after 155–159 if not done yet).
-- **Round 161 (this patch): run `20261206_round124.sql` again** — it now records the date of each run, so Admin › Database updates shows today's date after a re-run (it kept the first run's date, Nov 28, which made it look like the re-run hadn't happened).
-- **Round 160 (pushed as 387bc6e, CI green):** fixes CI. The database tests failed now and then on Round 159's push (`round124_test` 53 errors, expected 51): a test picked "the second person" on a team where both joined in the same instant. No app change; no need to re-run the SQL for it.
-- **Next:** #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418 (to be decided), 419, 421, 423, #361 Crumbs Crawl. More screenshot fixes from Aidan are coming. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging. His to-do list with steps: https://claude.ai/artifact/XhoSk9fB6NEZX1ZgFSXuHN
+## Current state (Dec 25 — read this first)
+- **Live before this patch:** Rounds 1–161 (`main` at `d8878bb`, checked Dec 25).
+- **Round 165 (this patch, no SQL)** goes straight on top of 161. It **replaces `crumbs-round162.patch`, `crumbs-round163.patch` and `crumbs-round164.patch`** (sent Dec 7, never pushed): what they fixed is rebuilt in here, so don't apply them.
+- **Next:** testing 155–159 and 165 on his phone; #414 guest link once the Turnstile keys are in Vercel; later 407 owner challenges and 422 more cities' inspections. Parked: 417, 418, 419, 421, 423, #361 Crumbs Crawl. Still needs him: Turnstile keys (U7, U21, #414), an email sender, staging. His to-do list with steps: https://claude.ai/artifact/XhoSk9fB6NEZX1ZgFSXuHN · public rollout plan (launch blockers L1–L14): https://claude.ai/artifact/5juBtWZQZ7c1Wm5MVeD748
 
 ## Earlier state (Nov 17)
 - `main` is live on Vercel with **Rounds 1–83**. Aidan applied `crumbs-rounds77-83.patch` and pushed on Nov 17 (7893900..a216922), ran all seven SQL files (Admin → Database updates: 28 of 28, newest `20261122_round83`) and tested everything on his phone: all good. A long group name ends in "…" in the header, as designed; he may want look-and-feel changes later.
@@ -1682,3 +1681,31 @@ No SQL to run (the one SQL change is a tie-break that only matters when two peop
 - Aidan saw "run 11/28/2026" in Admin › Database updates after re-running the file on Nov 29. The file's last line skipped its own record when it was already there, so the date stayed at the first run. `20261206_round124.sql` is re-run every round, so its record now updates to the time of each run. Other SQL files are run once and keep their first date.
 **Checks:** DB suite all files pass (the file is loaded twice there).
 **Not verified:** the date in Admin after his re-run.
+
+## Round 165 - No more reloading while you use it, faster opening, the right fonts (Dec 25, Claude)
+No SQL. Apply on `d8878bb`. Replaces the unpushed patches for Rounds 162–164.
+Aidan: "occasionally the entire app will refresh, even without switching from one app to home screen and back. It should only do that on open, and data updating is in the background." Plus: refresh the look and flow.
+**Why it reloaded (each one reproduced on `d8878bb` with a fake backend first):**
+- Any change to the group's own row (name, settings, cover) counted as a different group, so the whole screen went back to the loading outline.
+- A newer version reloaded the app on returning after 10+ minutes, and up to 15 seconds after opening.
+- Tapping a notification reloaded the open app. So did handing over a group, joining or leaving a restaurant's team, and being let in.
+- One failed background request (members, profile, home cooking) emptied that part of the app until the next load; a failed sign-in check while opening showed the landing page.
+- A slow update could put one group's places under another group's name after switching.
+**Now:**
+- `hooks/use-crumbs-data.ts`: loads depend on the group's id, not its details. Late or outdated answers are dropped. A failed request keeps what's on screen (`notInstalled` in `lib/steady.ts` tells "the SQL hasn't run" from "failed this once"). Rows that didn't change keep their identity (`steady`), so nothing redraws. After 3+ minutes away, when the signal returns, or when live updates reconnect, the data refreshes quietly (also reactions, comments and plans, through the `crumbs:refresh` event). `refreshGroups()` replaces the reloads.
+- `lib/update-policy.ts` + `site-notice.tsx`: a newer version may reload the app by itself only in the first 8 seconds, untouched and never left, at most once in 10 minutes. Otherwise it's the "Update ready" button, and the next open is up to date.
+- `public/sw.js` (`crumbs-v11`): a tapped notification tells the open app which place to show (`crumbs-open`; it switches group if needed). From 163/164: saves run inside the event, the saved copy is only replaced once its files are here, its files are never cleared out, `crumbs-fresh` and `crumbs-save`.
+**Opening:**
+- The saved sign-in opens the app at once and is checked in the background (`savedUser`). "A bit about you" is remembered per phone, so it no longer holds up opening.
+- **The saved copy of a group was never saved:** `offline-drafts.ts` and `photo-queue.ts` used one IndexedDB name (`crumbs-offline`) with different stores, so whichever came second failed silently. Copies now live in `crumbs-copies`; the photos' database is version 2 and adds its store if it's missing (waiting photos stay). Signing out clears the copies.
+- `lib/supabase/proxy.ts` renews a sign-in only when it's about to run out (`getSession`), instead of asking the sign-in service before every page.
+- An outline of the app replaces the "Loading Crumbs…" text page. With a slow fake server, places were on screen after 0.4 s instead of 2.7 s.
+**Look:**
+- **The whole app was showing in Times** (seen on the live site too): the font variables were on `<body>` but the theme reads them on `<html>`. Moved. Headlines are Young Serif and text is Figtree everywhere.
+- No more fake bold on Young Serif (`font-synthesis-weight: none`; menus keep theirs through `.menu-root`). Section labels share one sentence-case style (`.section-label`) instead of about 30 all-caps ones.
+- Full-size + icons on the add buttons; room above page titles; Select sits beside "Been"; the new-list row isn't clipped; the week strip lines up; Decide's tabs line up with the other screens; plain backgrounds on panels; "Your restaurants" isn't cut off; dark mode: readable wait/patio lines and a visible selected tab.
+- No signal: a small pill above the tab bar instead of a red banner over the header.
+- Home-screen splash colour matches the app (`manifest`).
+**Rules from this:** never `window.location.reload()` for a data change (use `load()` / `refreshGroups()`); font variables stay on `<html>`; one IndexedDB name per feature.
+**Checks:** unit tests 372 pass (new `tests/round165.test.ts`, `tests/sw-harness.ts`); typecheck; eslint 0 errors (53 warnings, none new); production build; click-through smoke test; in Chrome with a fake backend: every case above stays put, one reload when opening on an old version and never a second, airplane-mode open with fonts and places, signal returning, a notification for a place in another group, sign-out clearing the copies; screenshots in light, dark and at computer width.
+**Not verified:** on his iPhone (an iPhone can also reload a web app by itself when it runs low on memory, which no code can fully stop); against the live database; a real push notification; the Google map. The database tests weren't run (no SQL changed). The first open after this goes live can still show the old version once.

@@ -171,7 +171,12 @@ export function useDecide({
       )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'plan_rsvps' }, load)
       .subscribe()
+    const quietly = () => {
+      load()
+    }
+    window.addEventListener('crumbs:refresh', quietly)
     return () => {
+      window.removeEventListener('crumbs:refresh', quietly)
       supabase.removeChannel(channel)
     }
   }, [demo, enabled, groupId, load, supabase])

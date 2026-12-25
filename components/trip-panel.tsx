@@ -195,14 +195,14 @@ function TripByDay({ list, lists, places, supabase, demo, onLists }: {
         const list = byDay.get(d) ?? []
         return (
           <div key={d} className="flex flex-col">
-            <span className="text-xs font-bold uppercase tracking-wider text-primary">Day {i + 1} · {dayName(d)}</span>
+            <span className="section-label text-primary">Day {i + 1} · {dayName(d)}</span>
             {list.length ? list.map(row) : <span className="py-1 text-sm text-muted-foreground">Nothing yet</span>}
           </div>
         )
       })}
       {loose.length > 0 && (
         <div className="flex flex-col">
-          <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">No day yet</span>
+          <span className="section-label">No day yet</span>
           {loose.map(row)}
         </div>
       )}

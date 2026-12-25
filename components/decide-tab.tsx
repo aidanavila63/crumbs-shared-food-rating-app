@@ -259,7 +259,7 @@ export function DecideTab({
       <div>
         {/* Round 108: the same big serif title as Places */}
         <h1 className="app-title">Decide</h1>
-        {nearSlot && <div className="mt-2">{nearSlot}</div>}
+        {nearSlot && <div className="mt-2 empty:hidden">{nearSlot}</div>}
       </div>
       {/* D4 (Round 83): Decide · Plan · For you */}
       <UnderlineTabs

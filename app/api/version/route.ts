@@ -1,5 +1,5 @@
 // Round 77 (third pass #5): which build is live. An open app compares it with its own and offers
-// "Update ready — tap to refresh". Never cached.
+// "Update ready. Tap to refresh". Never cached.
 export const dynamic = 'force-dynamic'
 
 export function GET() {

@@ -4,8 +4,8 @@
   "description": "Your shared food map",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#EEF3EE",
-  "theme_color": "#EEF3EE",
+  "background_color": "#F3F1EC",
+  "theme_color": "#F3F1EC",
   "icons": [
     {
       "src": "/icon-192.png",

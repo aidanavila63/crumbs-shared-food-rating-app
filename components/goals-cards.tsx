@@ -263,7 +263,7 @@ export function PassportCard({ places, lists = [] }: { places: Place[]; lists?: 
             style={{ rotate: `${((i * 37) % 13) - 6}deg` }}
           >
             <span className="block font-serif text-lg font-bold leading-tight">{s.city}</span>
-            <span className="block text-[0.65rem] uppercase tracking-wide">
+            <span className="section-label block">
               {new Date(`${s.first}T12:00:00`).toLocaleDateString(undefined, {
                 month: 'short',
                 year: 'numeric',

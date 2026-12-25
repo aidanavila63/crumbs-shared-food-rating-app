@@ -172,7 +172,7 @@ export function OwnerTeam({
 type Invite = { restaurant_id: string; name: string; by: string }
 
 /** On your profile: "Maya invited you to help run Hana Ramen" → Yes / No thanks. */
-export function ManagerInvites({ supabase, demo }: { supabase: any; demo: boolean }) {
+export function ManagerInvites({ supabase, demo, onJoined }: { supabase: any; demo: boolean; onJoined?: () => void }) {
   const [invites, setInvites] = useState<Invite[]>([])
   useEffect(() => {
     if (demo) return
@@ -192,7 +192,7 @@ export function ManagerInvites({ supabase, demo }: { supabase: any; demo: boolea
     if (yes) {
       haptic('success')
       toast.success(`You help run ${invite.name} now. It’s under Your restaurants`)
-      setTimeout(() => window.location.reload(), 1200)
+      onJoined?.()
     }
   }
   return (

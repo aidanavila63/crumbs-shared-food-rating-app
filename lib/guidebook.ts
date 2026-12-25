@@ -115,7 +115,7 @@ export const GUIDE: { title: string; emoji: string; points: string[] }[] = [
       'Settings → Sign out on every device if you lost a phone or used a shared computer.',
       'Settings → Your data downloads everything you’ve added; you can delete your account there too.',
       'An expired sign-in link asks you for a new one. Links work once, for an hour.',
-      'When a newer Crumbs is out, “Update ready” appears at the bottom: tap it to refresh.',
+      'When a newer Crumbs is out while you’re using it, “Update ready” appears at the bottom. Tap it, or carry on: the next time Crumbs opens it’s up to date.',
     ],
   },
   {

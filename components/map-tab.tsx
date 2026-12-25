@@ -418,7 +418,7 @@ export function MapTab({
         {showFilters && (
           <div className="surface map-filters absolute bottom-24 left-3 right-3 z-20 flex flex-col gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Show</p>
+              <p className="section-label">Show</p>
               <div className="chip-row mt-1">
                 {[
                   [false, 'Pins'],
@@ -439,7 +439,7 @@ export function MapTab({
               </div>
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <p className="section-label">
                 Rating
               </p>
               <div className="chip-row mt-1">
@@ -456,7 +456,7 @@ export function MapTab({
               </div>
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <p className="section-label">
                 Price
               </p>
               <div className="chip-row mt-1">
@@ -480,7 +480,7 @@ export function MapTab({
             </div>
             {cuisines.length > 0 && (
               <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                <p className="section-label">
                   Cuisine
                 </p>
                 <div className="chip-row mt-1">
@@ -505,7 +505,7 @@ export function MapTab({
               </div>
             )}
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <p className="section-label">
                 Pin colours
               </p>
               <div className="chip-row mt-1">
